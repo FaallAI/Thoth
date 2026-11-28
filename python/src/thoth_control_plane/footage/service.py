@@ -1373,7 +1373,9 @@ class FootageBuilder:
         admitted_hashes = await self._verify_admitted(workflow, root, state)
         main_hashes = await self._main_hashes(main, root)
         await self._main_recording(main, root, state)
-        if state.card is not None:
+        # A commentary main shows the commentator, not the event: its frame would make Vision
+        # read every event clip as commentary (wf_0c1e0f15).
+        if state.card is not None and state.card.main_kind != "commentary":
             state.reference = await self._reference(main, root)
         candidates = await asyncio.to_thread(self._store.candidates, workflow)
         clips = [c for c in candidates if c.media_kind == "video"]  # photos are checked apart
@@ -1589,7 +1591,8 @@ class FootageBuilder:
             "shows_object": answer.shows_object,
             "description": answer.description,
         }
-        relation = relation_of(answer, state.reference is not None)
+        commentary = state.card is not None and state.card.main_kind == "commentary"
+        relation = relation_of(answer, state.reference is not None or commentary)
         if not shown:
             # One clip may talk about the subject without showing them; never the incident.
             if relation == "same_event":

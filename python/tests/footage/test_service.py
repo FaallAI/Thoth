@@ -2773,6 +2773,20 @@ def test_a_discussed_figure_opens_two_years_on_a_commentary_card(store: FootageS
     assert builder._off_story(DENIAL, old, main, _ffi(main_kind="incident"))
 
 
+@pytest.mark.parametrize(("kind", "shown"), [("commentary", False), ("incident", True)])
+async def test_only_an_incident_card_shows_vision_the_main_reference(
+    kind: str, shown: bool, store: FootageStore, tmp_path: Path
+) -> None:  # wf_0c1e0f15: the commentator's room frame made Vision call FFI clips commentary
+    judge = Judge()
+    search = Search(_hits(_video(1, caption=STAGE), query="FFI 2026 3 jari"))
+    await _builder(
+        store, search=search, judge=judge, card=Cards(_ffi(main_kind=kind)), context_enabled=True
+    ).build(_inputs(tmp_path, _video_main(tmp_path)))
+    assert judge.references
+    assert all((reference is not None) == shown for reference in judge.references)
+    assert _relations(store) == {_url(1): "related"}  # still reusable from the library
+
+
 async def test_round_two_keeps_the_commentary_kind(store: FootageStore, tmp_path: Path) -> None:
     card = _ffi()
     refined = card.model_copy(update={"main_kind": "incident", "queries": []})  # omitted
