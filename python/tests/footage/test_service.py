@@ -2732,7 +2732,7 @@ async def test_every_long_video_gets_its_captions(
 STAGE = "Sineas acungkan 3 jari di panggung FFI 2026"
 DENIAL = "Fadli Zon bantah pemerkosaan massal Mei 1998"
 IRINI = "Irini Dewi Wanti tanggapi kritik panggung FFI 2026"
-ERNEST = "Ernest Prakasa stand up lucu"
+ERNEST = "Ernest Prakasa bicara soal kritik Piala Citra"
 
 
 def _ffi(**update: Any) -> Any:
@@ -2785,6 +2785,53 @@ async def test_only_an_incident_card_shows_vision_the_main_reference(
     assert judge.references
     assert all((reference is not None) == shown for reference in judge.references)
     assert _relations(store) == {_url(1): "related"}  # still reusable from the library
+
+
+BEGINU = "Ernest Prakasa, Anak-anak Stand Up Prospeknya Mau Ke Mana? | Beginu"
+
+
+def test_the_commentators_name_alone_opens_no_window_on_a_commentary_card(
+    store: FootageStore,
+) -> None:  # wf_0c1e0f15: an unrelated Ernest Prakasa stand-up podcast took the sections
+    main = _report()  # published 2026-10-10
+    old = "2026-06-12T08:00:00Z"  # 120 days before the main
+    builder = _builder(store)
+    assert builder._off_story(BEGINU, main.post.published_at, main, _ffi())
+    assert builder._off_story(BEGINU, old, main, _ffi())
+    assert not builder._off_story("Ernest Prakasa kritik Kemenbud soal FFI 2026", old, main, _ffi())
+    assert not builder._off_story(BEGINU, old, main, _ffi(main_kind="incident"))
+
+
+def test_sections_of_two_long_videos_take_turns_in_their_queue() -> None:
+    from collections import Counter
+
+    from thoth_control_plane.footage.service import (
+        PER_QUERY,
+        SECTION_MARK,
+        SECTIONS,
+        _interleave_parents,
+        select_batch,
+    )
+
+    def cut(parent: str, at: int) -> Any:
+        url = f"https://www.youtube.com/watch?v={parent}{SECTION_MARK}{at}.0"
+        return _view(url=url, source="section", story_score=0.9)
+
+    podcast = [cut("beginu", at) for at in (60, 240, 420)]
+    ceremony = [cut("ffi2026", at) for at in (30, 210)]
+    queue = _interleave_parents([*podcast, *ceremony])
+    assert [c.url for c in queue] == [
+        podcast[0].url,
+        ceremony[0].url,
+        podcast[1].url,
+        ceremony[1].url,
+        podcast[2].url,
+    ]
+    batch = select_batch({SECTIONS: queue}, Counter(), 0, size=4, per_query=PER_QUERY)
+    assert {c.url.partition(SECTION_MARK)[0] for c in batch} == {
+        "https://www.youtube.com/watch?v=beginu",
+        "https://www.youtube.com/watch?v=ffi2026",
+    }
 
 
 async def test_round_two_keeps_the_commentary_kind(store: FootageStore, tmp_path: Path) -> None:

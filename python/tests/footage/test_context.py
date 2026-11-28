@@ -326,6 +326,29 @@ def test_a_discussed_name_needs_a_context_word() -> None:
     assert not names_discussed_with_context(norm_text("Fadli Zon bantah soal 1998"), incident)
 
 
+BEGINU = "Ernest Prakasa, Anak-anak Stand Up Prospeknya Mau Ke Mana? | Beginu"
+PULANG_KAMPUNG = "Film Pulang Kampung bisa ditonton oleh SEMUA UMUR! @ernestprakasa"
+
+
+def test_the_commentators_name_alone_is_off_a_commentary_story() -> None:  # wf_0c1e0f15
+    from thoth_control_plane.footage.context import names_subject_with_context
+
+    ffi = card("ffi_card")
+    for text in (BEGINU, PULANG_KAMPUNG):
+        assert context_reason(text, ffi) == "story", text
+        assert not names_subject_with_context(norm_text(text), ffi), text
+    for text in (
+        "Ernest Prakasa Respons Pernyataan Kemenbud soal Sineas Bersuara",
+        "Ernest Prakasa kritik panggung FFI 2026",
+    ):
+        assert context_reason(text, ffi) is None, text
+        assert names_subject_with_context(norm_text(text), ffi), text
+    assert context_reason("Mutant datang ke podcast", card("mutant_card")) is None
+    incident = ffi.model_copy(update={"main_kind": "incident"})
+    assert context_reason(BEGINU, incident) is None
+    assert not names_subject_with_context(norm_text("Ernest Prakasa kritik FFI 2026"), incident)
+
+
 def test_has_event_term_matches_whole_words_only() -> None:
     ffi, mutant = card("ffi_card"), card("mutant_card")
     assert has_event_term(norm_text("Ernest Prakasa kritik FFI 2026"), ffi)

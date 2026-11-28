@@ -65,6 +65,7 @@ from thoth_control_plane.footage.context import (
     in_window,
     names_discussed_with_context,
     names_subject,
+    names_subject_with_context,
     related_terms,
     same_event,
     subject_names,
@@ -363,6 +364,16 @@ def quota_key(candidate: CandidateView) -> str:
     if candidate.source == "section":
         return SECTIONS
     return candidate.query
+
+
+def _interleave_parents(items: Sequence[CandidateView]) -> list[CandidateView]:
+    """One candidate per parent video per round, each parent in its first item's order, so the
+    sections of one long video cannot fill a queue's quota ahead of another's (wf_0c1e0f15)."""
+    parents: dict[str, list[CandidateView]] = {}
+    for item in items:
+        parents.setdefault(item.url.partition(SECTION_MARK)[0], []).append(item)
+    rounds = itertools.zip_longest(*parents.values())
+    return [item for row in rounds for item in row if item is not None]
 
 
 def select_batch(
@@ -749,8 +760,14 @@ class FootageBuilder:
     ) -> bool:
         # Spec 10.5/10.12: naming the subject opens two years; event words alone keep 30 days.
         # A commentary's discussed figure with a context word opens two years too (2026-11-26).
+        # On a commentary card the commentator's name alone opens nothing (wf_0c1e0f15).
         said = norm(text)
-        if names_subject(said, card) or names_discussed_with_context(said, card):
+        on_person = (
+            names_subject_with_context(said, card) or names_discussed_with_context(said, card)
+            if card.main_kind == "commentary"
+            else names_subject(said, card)
+        )
+        if on_person:
             return not in_window(
                 published_at, main.post.published_at, self._clock(), before=PERSON_WINDOW
             )
@@ -1143,6 +1160,8 @@ class FootageBuilder:
         ]
         for c in sorted(joined, key=lambda c: c.story_score or 0.0):
             queues.setdefault(quota_key(c), []).insert(0, c)
+        for query in (SECTIONS, OCR_TRACED):
+            queues[query] = _interleave_parents(queues.get(query, []))
         queued.update(c.url for c in joined)
         logger.info("footage ocr trace credits=%d added=%d", traced, len(joined))
         return len(joined)
@@ -1390,6 +1409,8 @@ class FootageBuilder:
             )
             for query in [*queries, SECTIONS, OCR_TRACED]
         }
+        for query in (SECTIONS, OCR_TRACED):
+            queues[query] = _interleave_parents(queues[query])
         queued = {c.url for c in pending}
         total_pending = len(pending)  # grows when frame credits bring originals mid-run
         per_query = MAX_FOOTAGE if carousel else PER_QUERY

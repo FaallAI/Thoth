@@ -347,6 +347,21 @@ def names_discussed_with_context(said: str, card: ContextCard) -> bool:
         return False
     if not any(mentions(said, name) for name in discussed_names(card)):
         return False
+    return _has_context_word(said, card)
+
+
+def names_subject_with_context(said: str, card: ContextCard) -> bool:
+    """On a commentary card: normalised `said` names the commentator (people[0]) and one context
+    word, so an unrelated stand-up or film promo of theirs stays off the story (wf_0c1e0f15)."""
+    return (
+        card.main_kind == "commentary"
+        and names_subject(said, card)
+        and _has_context_word(said, card)
+    )
+
+
+def _has_context_word(said: str, card: ContextCard) -> bool:
+    """An event, related or query term, or a spoken word, that is no card name."""
     queries = {term for query in card.queries for term in _terms(query)}
     terms = (set(event_terms(card)) | related_terms(card) | queries) - _named_words(card)
     return any(_says(said, term) for term in terms | set(card.spoken))
@@ -445,10 +460,12 @@ def context_reason(text: str, card: ContextCard) -> Literal["story"] | None:
     or three terms, so a generic event vlog is off the story (spec 2026-11-27 ocr video credit,
     3.4)."""
     said = norm(text)
-    if names_subject(said, card):
-        return None
     commentary = card.main_kind == "commentary"
-    if commentary and names_discussed_with_context(said, card):
+    if not commentary and names_subject(said, card):
+        return None
+    if commentary and (
+        names_subject_with_context(said, card) or names_discussed_with_context(said, card)
+    ):
         return None
     signals = _topic_signals(card) if commentary else set()
     named = _named_words(card)
