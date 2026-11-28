@@ -29,12 +29,16 @@ All notable changes to this project will be documented in this changelog.
 - `graphify update .`: done.
 - Every new test went RED first: the store accepted `ocr_trace`, the traced original was stored `ocr_trace`, the commentary run sent a main frame, `_off_story` kept `beginu`, and `names_subject_with_context` and `_interleave_parents` did not exist.
 
+**Delivery (2026-11-29, operator "push dizinkan lalu deploy"; the Codex review was skipped at the operator's word):**
+- Pushed to PR #147 (`db7aa309..6d9fa637`); CI green (container image, CodeQL, dependency review).
+- Deployed to stage1 from the branch image `6d9fa637`; no workflow was running.
+  - **Images:** thoth `f85e95f2884b`, renderer `41c44530ab7a`, web `4db274c57f40`; pulled digests match the CI publish log.
+  - **Checks:** no migration (editor 0036); web 200, 0 worker errors, 0 API 5xx, pins match the running images.
+  - **Rollback:** pins backup `pins-e8820193.env`.
+
 **Next steps (each its own operator gate):**
-1. Codex review of `db7aa309..HEAD`.
-2. Push to PR #147; wait for CI green.
-3. Deploy the branch image to stage1.
-4. Live re-run of the Ernest FFI post, cost estimate first: no Postgres `IntegrityError`, OCR-traced FFI originals queued, stage clips judged without the commentator frame, `beginu` off the story, sections of several videos screened.
-5. Merge PR #147.
+1. Live re-run of the Ernest FFI post, cost estimate first: no Postgres `IntegrityError`, OCR-traced FFI originals queued, stage clips judged without the commentator frame, `beginu` off the story, sections of several videos screened.
+2. Merge PR #147.
 
 ## 2026-11-28 - Decisions: Mammoth-1 comment judge, stored decision requests (PR #147)
 
