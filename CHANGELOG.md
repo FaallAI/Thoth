@@ -2,6 +2,40 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-11-28 - Footage: commentary Vision reference, commentator story gate, OCR trace source (PR #147)
+
+**Why** (live run `wf_0c1e0f158117e1b1e7fecf60`, Ernest Prakasa on FFI 2026; brainstorm item 130; plan `2026-11-28-commentary-vision-story-and-ocr-source-fix`): footage admitted only two sections of an unrelated Ernest Prakasa stand-up podcast (`beginu`). Three causes:
+- OCR credit tracing saved traced originals with `source="ocr_trace"`, which the Postgres `footage_candidates_source_check` (migration 0033) refuses (`IntegrityError`, `gkpj`). The SQLite store did not check, so the tests passed.
+- On a `commentary` card, Vision got the main's frame (the commentator in his room) as image 1. It described 20 real FFI stage clips as "a man speaks to the camera in a room with bookshelves" and rejected them `commentary`.
+- On a `commentary` card, a bare mention of the commentator (people[0]) passed the story gate and opened the two-year window. The 66-min podcast was cut into 3 sections, filled `SECTIONS` (`PER_QUERY = 2`), and left the FFI ceremony sections `pending`.
+
+**Changes:**
+- **OCR trace source:** traced originals are stored as `source="trace"` with `query="ocr_trace"`; `quota_key` puts every candidate with that query (traced original or its section) in the OCR queue.
+- **Store:** `add_candidates` refuses a source outside `CANDIDATE_SOURCES` (the 0033 CHECK set), so SQLite tests fail where Postgres would.
+- **Vision reference:** a `commentary` card sends no main frame to Vision. Its clips are still `related` (the scene question is not asked), so library reuse keeps working. `incident` cards are unchanged.
+- **Commentator story gate:** on a `commentary` card the commentator's name needs one context word (an event, related or query term, or a spoken word) both in `context_reason` and in `_off_story` (`names_subject_with_context`). "Ernest Prakasa, Anak-anak Stand Up Prospeknya Mau Ke Mana? | Beginu" and "Film Pulang Kampung ... @ernestprakasa" are off the story; "Ernest Prakasa Respons Pernyataan Kemenbud soal Sineas Bersuara" stays on. `incident` cards are unchanged.
+- **Section turns:** the `SECTIONS` and `ocr_trace` queues take one candidate per parent video per round (`_interleave_parents`), at the start of the checks and after an OCR trace adds clips, so one long video cannot fill a queue's two slots.
+- No migration, no OpenAPI, dashboard, renderer or OCR engine change.
+
+**Rulings during implementation:**
+- Without a reference, `relation_of` returned `unknown`, which broke two existing commentary assertions and library reuse (only `related` is reused); on a commentary card the relation is still asked.
+- The test constant `ERNEST` became "Ernest Prakasa bicara soal kritik Piala Citra": the plan's "... soal kritik" has no context word on the test card. The face check reads only the query; no assertion changed.
+- The plan's incident example "Saiful datang ke podcast" names nobody on `mutant_card`; the test uses "Mutant datang ke podcast".
+
+**Verification:**
+- `make lint`: exit 0.
+- `make test`: exit 0, 5383 passed, 251 skipped.
+- `make dashboard-test`: exit 0, 2033 pass, 0 fail. `make dashboard-build`: exit 0.
+- `graphify update .`: done.
+- Every new test went RED first: the store accepted `ocr_trace`, the traced original was stored `ocr_trace`, the commentary run sent a main frame, `_off_story` kept `beginu`, and `names_subject_with_context` and `_interleave_parents` did not exist.
+
+**Next steps (each its own operator gate):**
+1. Codex review of `db7aa309..HEAD`.
+2. Push to PR #147; wait for CI green.
+3. Deploy the branch image to stage1.
+4. Live re-run of the Ernest FFI post, cost estimate first: no Postgres `IntegrityError`, OCR-traced FFI originals queued, stage clips judged without the commentator frame, `beginu` off the story, sections of several videos screened.
+5. Merge PR #147.
+
 ## 2026-11-28 - Decisions: Mammoth-1 comment judge, stored decision requests (PR #147)
 
 **Why** (operator: Jev is weak in Indonesian; brainstorm items 125-127): OpenRouter's Decisions API now serves about 45 models on the same contract. Five Thoth thresholds were tuned on Jev's numbers (repost 0.35, handle 0.5, reaction contribution 0.5, reaction discussion 0.5, comment keep 0.5), so a swap needs measurement first.
