@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from thoth_control_plane.acquisition.models import DiscoveredVideo
 from thoth_control_plane.footage.frames import is_duplicate
 from thoth_control_plane.footage.models import (
+    CANDIDATE_SOURCES,
     REJECT_REASONS,
     AdmittedClip,
     CandidateView,
@@ -245,6 +246,8 @@ class FootageStore:
                     raise ValueError("a candidate has a reason exactly when it is rejected")
                 if item.reason is not None and item.reason not in REJECT_REASONS:
                     raise ValueError(f"unknown footage reason {item.reason}")
+                if item.source not in CANDIDATE_SOURCES:
+                    raise ValueError(f"unknown footage source {item.source}")
                 known.add(item.url)
                 session.add(
                     FootageCandidateRow(

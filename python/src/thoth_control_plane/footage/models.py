@@ -32,6 +32,9 @@ RejectReason = Literal[
     "subject_absent",  # spec 10.12: the story's subject is not on screen
 ]
 REJECT_REASONS: frozenset[str] = frozenset(get_args(RejectReason))
+# The `source` CHECK of footage_candidates (migration 0033).
+CandidateSource = Literal["search", "carousel", "creator", "section", "trace", "library"]
+CANDIDATE_SOURCES: frozenset[str] = frozenset(get_args(CandidateSource))
 
 
 class FootageObject(StrictModel):

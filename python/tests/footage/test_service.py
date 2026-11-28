@@ -3188,7 +3188,8 @@ def _view(**fields: Any) -> Any:
 def test_ocr_traced_clips_and_their_sections_have_their_own_queue() -> None:
     from thoth_control_plane.footage.service import OCR_TRACED, SECTIONS, quota_key
 
-    assert quota_key(_view(source="ocr_trace", query=OCR_TRACED)) == OCR_TRACED
+    assert quota_key(_view(source="trace", query=OCR_TRACED)) == OCR_TRACED
+    assert quota_key(_view(source="trace", query="FFI 2026 3 jari")) == "FFI 2026 3 jari"
     assert quota_key(_view(source="section", query=OCR_TRACED)) == OCR_TRACED
     assert quota_key(_view(source="section", query="FFI 2026 3 jari")) == SECTIONS
     assert quota_key(_view(source="search", query="FFI 2026 3 jari")) == "FFI 2026 3 jari"
@@ -3219,7 +3220,8 @@ async def test_a_subtitled_repost_credit_brings_its_clean_original_in_the_same_r
         "subtitle",
     )
     assert ("youtube", "festivalfilmindonesia") in creator.calls
-    assert rows[CEREMONY_URL].source == "ocr_trace" and rows[CEREMONY_URL].reason == "duration"
+    ceremony = rows[CEREMONY_URL]
+    assert (ceremony.source, ceremony.query, ceremony.reason) == ("trace", OCR_TRACED, "duration")
     cuts = [c for c in rows.values() if c.url.startswith(f"{CEREMONY_URL}#t=")]
     assert cuts and all(c.source == "section" and c.query == OCR_TRACED for c in cuts)
     assert any(c.status == "admitted" for c in cuts)

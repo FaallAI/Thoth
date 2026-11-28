@@ -181,7 +181,7 @@ OCR_TRACED = "ocr_trace"
 MAX_TRACE_QUERY = 80
 MAX_TRACE_LISTINGS = 3  # creator listings are browser work; a run traces few accounts
 COPY_SHARES = (0.2, 0.5, 0.8)  # the frames a copy is first tried on, and read for text
-ORIGINAL_SOURCES = ("creator", "trace", OCR_TRACED)
+ORIGINAL_SOURCES = ("creator", "trace")
 
 T = TypeVar("T")
 
@@ -358,10 +358,10 @@ def relation_of(answer: FootageAnswer, asked: bool) -> Relation:
 def quota_key(candidate: CandidateView) -> str:
     """The queue a candidate is screened and counted under: a section and a frame-traced clip
     each have their own, and a section of a frame-traced video stays with it."""
-    if candidate.source == "section":
-        return OCR_TRACED if candidate.query == OCR_TRACED else SECTIONS
-    if candidate.source == OCR_TRACED:
+    if candidate.query == OCR_TRACED:
         return OCR_TRACED
+    if candidate.source == "section":
+        return SECTIONS
     return candidate.query
 
 
@@ -1103,7 +1103,7 @@ class FootageBuilder:
                 identity,
                 main,
                 card,
-                source=OCR_TRACED,
+                source="trace",
                 query=OCR_TRACED,
             )
             if platform == "youtube" and not any(row.status == "pending" for row in rows):
@@ -1116,7 +1116,7 @@ class FootageBuilder:
                     identity,
                     main,
                     card,
-                    source=OCR_TRACED,
+                    source="trace",
                     query=OCR_TRACED,
                 )
             if not rows:
