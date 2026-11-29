@@ -22,6 +22,15 @@ PublishDecision = Literal["approve", "decline"]
 Credit = Annotated[str, Field(min_length=1, max_length=120)]
 
 
+class GallerySnapshot(StrictModel):
+    """What an approval freezes: the item as its creator approved it."""
+
+    slug: str
+    name: str
+    description: str = ""
+    payload: dict[str, Any]
+
+
 class GalleryItem(StrictModel):
     """One published version: its payload is a `StyleTemplate` or a `SkillDraft`, as JSON."""
 

@@ -71,3 +71,38 @@ async def test_two_workspaces_may_use_the_same_template_id(
     two = await styles.get("style_news", "ws_two")
     assert one is not None and two is not None
     assert (one.name, two.name) == ("One's news", "Two's news")
+
+
+async def test_a_save_bumps_the_revision_and_refuses_a_stale_base(
+    styles: PostgresStyleTemplateRepository,
+) -> None:
+    from thoth_control_plane.infrastructure.style_template_repository import (
+        StyleRevisionConflict,
+    )
+
+    mine = BUILT_IN_STYLES["style_a"].model_copy(
+        update={"template_id": "tpl_" + "a" * 24, "origin": "custom", "name": "v1"}
+    )
+    assert (await styles.save("ws_one", mine, base_revision=None)).revision == 1
+    second = await styles.save("ws_one", mine.model_copy(update={"name": "v2"}), base_revision=1)
+    assert second.revision == 2
+    with pytest.raises(StyleRevisionConflict):
+        await styles.save("ws_one", mine, base_revision=1)
+    assert (await styles.get(mine.template_id, "ws_one")).name == "v2"
+
+
+async def test_archiving_marks_every_revision(styles: PostgresStyleTemplateRepository) -> None:
+    store("ws_one", "tpl_old", 1, "Old v1")
+    store("ws_one", "tpl_old", 2, "Old v2")
+    store("ws_two", "tpl_keep", 1, "Kept")
+
+    assert await styles.archive("ws_one", "tpl_old") is True
+
+    assert [s.template_id for s in await styles.list_for("ws_one")] == ["style_a", "style_b"]
+    assert await styles.get("tpl_old", "ws_one") is None
+    kept = await styles.get("tpl_old", "ws_one", include_archived=True)
+    assert kept is not None and kept.name == "Old v2"
+    with editor_sessions(DATABASE_URL).begin() as session:
+        rows = session.query(StyleTemplateRow).filter_by(template_id="tpl_old").all()
+        assert all(row.archived_at is not None for row in rows) and len(rows) == 2
+    assert [(ws, t.name) for ws, t in await styles.list_all_for_admin()] == [("ws_two", "Kept")]

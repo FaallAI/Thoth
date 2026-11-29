@@ -342,6 +342,8 @@ class StyleTemplateRow(EditorBase):
     revision: Mapped[int] = mapped_column(Integer, primary_key=True)
     body: Mapped[Any] = mapped_column(JSONB)
     created_at: Mapped[datetime] = _created_at()
+    #: Editor migration 0037: set on every revision of an archived template.
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class WorkspaceAssetRow(EditorBase):
