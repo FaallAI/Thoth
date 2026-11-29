@@ -2,6 +2,28 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-11-29 - Style templates slice 1: PR #148 and the stage1 branch deploy
+
+**Why** (operator, 2026-11-29: "push dan pr di izinkan lalu deploy setelah ci green"): the operator tries the branch image before the merge.
+
+**What happened:**
+- `feat/style-templates-and-skills` was pushed and PR #148 opened at `4e99af53`.
+- CI on `4e99af53` passed: offline quality gates, the non-live stack smoke, Publish image, CodeQL and dependency review.
+- The published digests are thoth `f059eeac`, renderer `199a99cc` and web `4b7fca00`. The deploy pinned exactly these.
+- The deploy ran detached in WSL, with no workflow running. The rollback copy of the pins is `bu/pins/pins-27e53ac6.env`.
+- `make deploy` exited 0 and applied editor migration `0037`. `workspace_skills` and `gallery_items` are empty.
+- Worker, api, web and remotion-renderer run the new digests, the worker log has no error lines and the api has no 5xx responses.
+- A read-only check with the `e2e-audit` read token got 200 from `/api/v1/styles` (the built-ins carry `origin`), `/skills`, `/gallery`, `/gallery/publish-requests` and `/templates`.
+
+**Stage1 now runs code not yet in `master`.**
+- A deploy from `master` before PR #148 merges would drop slice 1.
+- To roll back, run `bu/pins/rollback-to-27e53ac6.sh`. It restores the pins and runs `compose up` with no migrate step, because 0037 is additive and the old chain refuses head 0037.
+
+**Next steps (each its own operator gate):**
+1. Live Slice 1 acceptance on stage1, with a cost estimate first: Prompt to Template on one project, a SKILL.md import followed by a narration script check, and a gallery publish request, creator approval and install.
+2. Merge PR #148; fixes from the try go on the same branch.
+3. Follow-ups: the understand-anything graph rebuild; Stage 8 Discovery renumbers its migration to 0038.
+
 ## 2026-11-29 - Style templates slice 1: Codex review fixes
 
 **Why** (Codex review of `master..5ccfcd4f`, operator executor prompt 2026-11-29): one security blocker and four important findings in slice 1, fixed test-first on `feat/style-templates-and-skills` before any push.
