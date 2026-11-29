@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Awaitable, Callable
-from typing import Annotated, Protocol
+from typing import Annotated, Any, Literal, Protocol
+from uuid import uuid4
 
 from pydantic import Field
 
@@ -28,9 +29,17 @@ from thoth_control_plane.domain import EditDocument
 from thoth_control_plane.domain.edit_document_operations import EditDocumentPatch
 from thoth_control_plane.domain.edit_document_v2 import EditDocumentV2
 from thoth_control_plane.domain.models import OpaqueId, StrictModel
-from thoth_control_plane.domain.narration import NarrationState
+from thoth_control_plane.domain.narration import BeatId, NarrationState
 from thoth_control_plane.domain.style_apply import style_operations
-from thoth_control_plane.domain.style_templates import StyleOrigin, StyleTemplate
+from thoth_control_plane.domain.style_templates import (
+    BUILT_IN_STYLES,
+    BeatLook,
+    CaptionRules,
+    CutRules,
+    NarrationRules,
+    StyleOrigin,
+    StyleTemplate,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -185,3 +194,132 @@ class StyleService:
             except Exception as error:  # the draft is back; its old narration may not be
                 logger.warning("style undo kept the narration as it was: %s", error)
         return document
+
+
+# Workspace templates (spec 2026-11-29, 2.1 and 5.1): built-in ones are read and duplicated, a
+# workspace's own ones are edited revision by revision and archived.
+
+#: The fields a person edits; the id, revision, origin and gallery source are the server's.
+TEMPLATE_FIELDS = ("name", "description", "beats", "cuts", "captions", "narration")
+
+
+class StyleTemplateView(StyleTemplate):
+    #: A workspace's own template can be edited; a built-in one only duplicated.
+    editable: bool = False
+
+
+class StyleTemplateBody(StrictModel):
+    name: Annotated[str, Field(min_length=1, max_length=120)]
+    description: Annotated[str, Field(max_length=400)] = ""
+    beats: dict[BeatId, BeatLook]
+    cuts: CutRules
+    captions: CaptionRules
+    narration: NarrationRules
+
+
+class CreateStyleTemplateRequest(StyleTemplateBody):
+    #: "prompt" when the person saves a generated template.
+    origin: Literal["custom", "prompt"] = "custom"
+
+
+class UpdateStyleTemplateRequest(StyleTemplateBody):
+    base_revision: Annotated[int, Field(gt=0)]
+
+
+class StyleTemplateRefused(Exception):
+    def __init__(self, code: str, status: int = 422) -> None:
+        super().__init__(code)
+        self.code = code
+        self.status = status
+
+
+def new_template_id() -> str:
+    return f"tpl_{uuid4().hex[:24]}"
+
+
+def view(template: StyleTemplate) -> StyleTemplateView:
+    return StyleTemplateView(**dict(template), editable=template.origin != "built_in")
+
+
+def build_template(template_id: str, revision: int, origin: str, body: Any, **extra: Any) -> Any:
+    """A template from a person's fields; ValidationError when it is not a whole template."""
+    fields = {name: getattr(body, name) for name in TEMPLATE_FIELDS}
+    return StyleTemplate(
+        template_id=template_id, revision=revision, origin=origin, **fields, **extra
+    )
+
+
+class StyleTemplateService:
+    def __init__(self, templates: Any) -> None:
+        self._templates = templates
+
+    async def list(self, workspace_id: str) -> list[StyleTemplateView]:
+        return [view(t) for t in await self._templates.list_for(workspace_id)]
+
+    async def get(self, workspace_id: str, template_id: str) -> StyleTemplateView:
+        template = await self._templates.get(template_id, workspace_id)
+        if template is None:
+            raise StyleNotFound()
+        return view(template)
+
+    async def _save(
+        self, workspace_id: str, template: StyleTemplate, base: int | None
+    ) -> StyleTemplateView:
+        from thoth_control_plane.infrastructure.style_template_repository import (
+            StyleRevisionConflict,
+        )
+
+        try:
+            saved = await self._templates.save(workspace_id, template, base_revision=base)
+        except StyleRevisionConflict as error:
+            raise StyleTemplateRefused("style_revision_conflict", 409) from error
+        logger.info(
+            "style template saved template=%s revision=%d", saved.template_id, saved.revision
+        )
+        return view(saved)
+
+    async def create(
+        self, workspace_id: str, body: CreateStyleTemplateRequest, **extra: Any
+    ) -> StyleTemplateView:
+        template = build_template(new_template_id(), 1, body.origin, body, **extra)
+        return await self._save(workspace_id, template, None)
+
+    async def install(self, workspace_id: str, template: StyleTemplate, **extra: Any) -> Any:
+        """A gallery snapshot as the workspace's own new template."""
+        copy = build_template(new_template_id(), 1, "gallery", template, **extra)
+        return await self._save(workspace_id, copy, None)
+
+    async def duplicate(self, workspace_id: str, template_id: str) -> StyleTemplateView:
+        source = await self.get(workspace_id, template_id)
+        copy = source.model_copy(update={"name": f"{source.name[:115]} copy"})
+        return await self._save(
+            workspace_id, build_template(new_template_id(), 1, "custom", copy), None
+        )
+
+    async def _own(self, workspace_id: str, template_id: str) -> StyleTemplate:
+        if template_id in BUILT_IN_STYLES:
+            raise StyleTemplateRefused("built_in_style")
+        template = await self._templates.get(template_id, workspace_id)
+        if template is None:
+            raise StyleNotFound()
+        return template
+
+    async def update(
+        self, workspace_id: str, template_id: str, body: UpdateStyleTemplateRequest
+    ) -> StyleTemplateView:
+        current = await self._own(workspace_id, template_id)
+        template = build_template(
+            template_id,
+            body.base_revision + 1,
+            current.origin,
+            body,
+            source_gallery_id=current.source_gallery_id,
+            source_gallery_version=current.source_gallery_version,
+            creator_credit=current.creator_credit,
+        )
+        return await self._save(workspace_id, template, body.base_revision)
+
+    async def archive(self, workspace_id: str, template_id: str) -> None:
+        await self._own(workspace_id, template_id)
+        await self._templates.archive(workspace_id, template_id)
+        logger.info("style template archived template=%s", template_id)

@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/v1/admin/gallery/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Gallery Candidates
+         * @description Every workspace's private templates and skills, for the operator's review.
+         */
+        get: operations["list_gallery_candidates_api_v1_admin_gallery_candidates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/plans": {
         parameters: {
             query?: never;
@@ -171,6 +191,84 @@ export interface paths {
          * @description Buy or renew a plan (spec 2.1): owners and admins of the workspace only.
          */
         post: operations["checkout_api_v1_billing_checkout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gallery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Gallery */
+        get: operations["list_gallery_api_v1_gallery_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gallery/publish-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Publish Requests
+         * @description The caller's workspace's requests; a platform admin sees every one.
+         */
+        get: operations["list_publish_requests_api_v1_gallery_publish_requests_get"];
+        put?: never;
+        /**
+         * Request Publish
+         * @description A platform admin's ask; it waits for the creator, unless the item is the admin's own.
+         */
+        post: operations["request_publish_api_v1_gallery_publish_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gallery/publish-requests/{request_id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide Publish Request */
+        post: operations["decide_publish_request_api_v1_gallery_publish_requests__request_id__decide_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gallery/{gallery_id}/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Install Gallery Item
+         * @description The frozen snapshot copied into the caller's workspace as its own editable item.
+         */
+        post: operations["install_gallery_item_api_v1_gallery__gallery_id__install_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -408,7 +506,8 @@ export interface paths {
         put?: never;
         /**
          * Propose Story Assist
-         * @description One text proposal for a beat; nothing changes until the editor applies it.
+         * @description One text proposal for a beat; nothing changes until the editor applies it. The caller's
+         *     workspace skills for Story Assist go into the prompt (spec 2026-11-29, 4.3).
          */
         post: operations["propose_story_assist_api_v1_projects__project_id__edit_documents__document_id__assist_post"];
         delete?: never;
@@ -518,7 +617,8 @@ export interface paths {
         };
         /**
          * Preview Narration Cuts
-         * @description A styled draft's cuts from its waiting script, before any voice (spec 2026-11-10).
+         * @description A styled draft's cuts from its waiting script, before any voice (spec 2026-11-10); a
+         *     custom template resolves in the caller's workspace (spec 2026-11-29).
          */
         get: operations["preview_narration_cuts_api_v1_projects__project_id__edit_documents__document_id__narration_preview_get"];
         put?: never;
@@ -1362,6 +1462,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/skills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Skills */
+        get: operations["list_skills_api_v1_skills_get"];
+        put?: never;
+        /** Create Skill */
+        post: operations["create_skill_api_v1_skills_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/skills/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Skill
+         * @description A pasted or uploaded `SKILL.md`: frontmatter between `---` lines, then the instructions.
+         */
+        post: operations["import_skill_api_v1_skills_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/skills/{skill_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Skill */
+        get: operations["get_skill_api_v1_skills__skill_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Skill */
+        delete: operations["delete_skill_api_v1_skills__skill_id__delete"];
+        options?: never;
+        head?: never;
+        /** Patch Skill */
+        patch: operations["patch_skill_api_v1_skills__skill_id__patch"];
+        trace?: never;
+    };
     "/api/v1/source-accounts": {
         parameters: {
             query?: never;
@@ -1534,6 +1691,83 @@ export interface paths {
         get: operations["list_style_presets_api_v1_style_presets_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/styles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Templates */
+        get: operations["list_templates_api_v1_styles_get"];
+        put?: never;
+        /** Create Template */
+        post: operations["create_template_api_v1_styles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/styles/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate Template
+         * @description Prompt to template: an unsaved proposal; POST /styles saves it (spec 2026-11-29, 4.2).
+         */
+        post: operations["generate_template_api_v1_styles_generate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/styles/{template_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Template */
+        get: operations["get_template_api_v1_styles__template_id__get"];
+        /** Update Template */
+        put: operations["update_template_api_v1_styles__template_id__put"];
+        post?: never;
+        /**
+         * Archive Template
+         * @description Archive every revision; drafts that use the template keep narrating with it.
+         */
+        delete: operations["archive_template_api_v1_styles__template_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/styles/{template_id}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Duplicate Template */
+        post: operations["duplicate_template_api_v1_styles__template_id__duplicate_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2189,6 +2423,47 @@ export interface components {
              */
             kind: "attach_asset";
         };
+        /** BeatLook */
+        BeatLook: {
+            /**
+             * Arrow
+             * @default false
+             */
+            arrow: boolean;
+            /**
+             * Background
+             * @default none
+             * @enum {string}
+             */
+            background: "none" | "blur_fill";
+            /**
+             * Dim
+             * @default 0
+             */
+            dim: number;
+            /** Fit */
+            fit?: ("cover" | "contain" | "fill") | null;
+            /** Heading Place */
+            heading_place?: ("title_top" | "title" | "title_lower" | "card") | null;
+            /**
+             * Highlight
+             * @default false
+             */
+            highlight: boolean;
+            /**
+             * Move
+             * @default none
+             * @enum {string}
+             */
+            move: "none" | "push_in" | "pan_across" | "scroll_down" | "pull_out";
+            /** Tall Move */
+            tall_move?: ("none" | "push_in" | "pan_across" | "scroll_down" | "pull_out") | null;
+            /**
+             * Use
+             * @default true
+             */
+            use: boolean;
+        };
         /** BeatText */
         BeatText: {
             /** Text */
@@ -2253,6 +2528,16 @@ export interface components {
             text: string;
             /** Words */
             words?: components["schemas"]["CaptionWord"][];
+        };
+        /** CaptionRules */
+        CaptionRules: {
+            /**
+             * Style
+             * @enum {string}
+             */
+            style: "boxed" | "kinetic" | "word_highlight";
+            /** Words Per Caption */
+            words_per_caption: number;
         };
         /**
          * CaptionWord
@@ -2436,6 +2721,29 @@ export interface components {
             /** Source Key */
             source_key: string;
         };
+        /** CreateStyleTemplateRequest */
+        CreateStyleTemplateRequest: {
+            /** Beats */
+            beats: {
+                [key: string]: components["schemas"]["BeatLook"];
+            };
+            captions: components["schemas"]["CaptionRules"];
+            cuts: components["schemas"]["CutRules"];
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Name */
+            name: string;
+            narration: components["schemas"]["NarrationRules"];
+            /**
+             * Origin
+             * @default custom
+             * @enum {string}
+             */
+            origin: "custom" | "prompt";
+        };
         /** CreateToken */
         CreateToken: {
             /**
@@ -2480,6 +2788,69 @@ export interface components {
              * @default 1
              */
             width: number;
+        };
+        /** CutRules */
+        CutRules: {
+            /**
+             * Card Between Facts
+             * @default false
+             */
+            card_between_facts: boolean;
+            /**
+             * Cut On Sentences
+             * @default true
+             */
+            cut_on_sentences: boolean;
+            /**
+             * Cycle Materials
+             * @default true
+             */
+            cycle_materials: boolean;
+            /** Max Shot Seconds */
+            max_shot_seconds: number;
+            /**
+             * Min Shot Seconds
+             * @default 1
+             */
+            min_shot_seconds: number;
+            /** Pick Cap Seconds */
+            pick_cap_seconds?: number | null;
+            /**
+             * Planned
+             * @default true
+             */
+            planned: boolean;
+        };
+        /**
+         * DeliveryRules
+         * @description How a style's narration is stressed: Eleven v4 audio tags and stability (spec 2026-11-24).
+         */
+        DeliveryRules: {
+            /**
+             * Guide
+             * @default Use tags sparingly before contrast words, key names, numbers, or surprising turns.
+             */
+            guide: string;
+            /**
+             * Max Tags Per Beat
+             * @default 3
+             */
+            max_tags_per_beat: number;
+            /**
+             * Stability
+             * @default 0.48
+             */
+            stability: number;
+            /**
+             * Tags
+             * @default [
+             *       "curious",
+             *       "emphatically",
+             *       "intrigued",
+             *       "seriously"
+             *     ]
+             */
+            tags: string[];
         };
         /**
          * DocumentRevisionConflictBody
@@ -2705,6 +3076,116 @@ export interface components {
             platform?: string | null;
             /** Title */
             title?: string | null;
+        };
+        /**
+         * GalleryCandidate
+         * @description A workspace's private item, as the platform admin's review sees it.
+         */
+        GalleryCandidate: {
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Item Id */
+            item_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "style_template" | "skill";
+            /** Name */
+            name: string;
+            /** Revision */
+            revision: number;
+            /** Source Workspace Id */
+            source_workspace_id: string;
+        };
+        /** GalleryInstallResult */
+        GalleryInstallResult: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "style_template" | "skill";
+            skill?: components["schemas"]["WorkspaceSkill"] | null;
+            template?: components["schemas"]["StyleTemplateView"] | null;
+        };
+        /**
+         * GalleryItem
+         * @description One published version: its payload is a `StyleTemplate` or a `SkillDraft`, as JSON.
+         */
+        GalleryItem: {
+            /** Creator Credit */
+            creator_credit: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Gallery Id */
+            gallery_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "style_template" | "skill";
+            /** Name */
+            name: string;
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /** Slug */
+            slug: string;
+            /** Version */
+            version: number;
+        };
+        /** GalleryPublishRequest */
+        GalleryPublishRequest: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at?: string | null;
+            /** Decided By */
+            decided_by?: string | null;
+            /** Gallery Id */
+            gallery_id?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "style_template" | "skill";
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Proposed Credit */
+            proposed_credit: string;
+            /** Request Id */
+            request_id: string;
+            /** Requested By */
+            requested_by: string;
+            /** Source Item Id */
+            source_item_id: string;
+            /** Source Revision */
+            source_revision: number;
+            /** Source Workspace Id */
+            source_workspace_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "declined";
         };
         /**
          * GlancePeaks
@@ -3068,6 +3549,31 @@ export interface components {
              * @default 3
              */
             words_per_second: number;
+        };
+        /** NarrationRules */
+        NarrationRules: {
+            /**
+             * Card Line Max Words
+             * @default 6
+             */
+            card_line_max_words: number;
+            /**
+             * Card Lines
+             * @default false
+             */
+            card_lines: boolean;
+            /**
+             * Card Seconds
+             * @default 2
+             */
+            card_seconds: number;
+            delivery?: components["schemas"]["DeliveryRules"];
+            /** Max Sfx Cues */
+            max_sfx_cues?: number | null;
+            /** Starter */
+            starter: string;
+            /** Target Seconds */
+            target_seconds?: number | null;
         };
         /** NarrationScript */
         NarrationScript: {
@@ -3542,6 +4048,35 @@ export interface components {
             duplicates: number;
             /** Invalid Lines */
             invalid_lines: number[];
+        };
+        /** PublishDecisionRequest */
+        PublishDecisionRequest: {
+            /** Creator Credit */
+            creator_credit?: string | null;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approve" | "decline";
+        };
+        /** PublishRequestCreate */
+        PublishRequestCreate: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "style_template" | "skill";
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Proposed Credit */
+            proposed_credit: string;
+            /** Source Item Id */
+            source_item_id: string;
+            /** Source Workspace Id */
+            source_workspace_id: string;
         };
         /** QuotaChange */
         QuotaChange: {
@@ -4450,6 +4985,95 @@ export interface components {
             /** Word Index */
             word_index?: number | null;
         };
+        /** SkillCreate */
+        SkillCreate: {
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Instructions */
+            instructions: string;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug?: string | null;
+            /** Targets */
+            targets?: ("narration_script" | "planner" | "story_assist" | "prompt_edit")[];
+            /** Template Id */
+            template_id?: string | null;
+        };
+        /** SkillImport */
+        SkillImport: {
+            /** Markdown */
+            markdown: string;
+        };
+        /** SkillPatch */
+        SkillPatch: {
+            /** Description */
+            description?: string | null;
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Instructions */
+            instructions?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Targets */
+            targets?: ("narration_script" | "planner" | "story_assist" | "prompt_edit")[] | null;
+            /** Template Id */
+            template_id?: string | null;
+        };
+        /** SkillView */
+        SkillView: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Creator Credit */
+            creator_credit?: string | null;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Instructions */
+            instructions: string;
+            /** Markdown */
+            markdown: string;
+            /** Name */
+            name: string;
+            /**
+             * Origin
+             * @default custom
+             * @enum {string}
+             */
+            origin: "built_in" | "custom" | "gallery";
+            /** Revision */
+            revision: number;
+            /** Skill Id */
+            skill_id: string;
+            /** Slug */
+            slug: string;
+            /** Source Gallery Id */
+            source_gallery_id?: string | null;
+            /** Source Gallery Version */
+            source_gallery_version?: number | null;
+            /** Targets */
+            targets?: ("narration_script" | "planner" | "story_assist" | "prompt_edit")[];
+            /** Template Id */
+            template_id?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /**
          * SlipClip
          * @description Move the content inside a video or audio clip; the clip keeps its place (Tier 3a).
@@ -4975,6 +5599,20 @@ export interface components {
             /** Preset Id */
             preset_id: string;
         };
+        /** StyleGenerateRequest */
+        StyleGenerateRequest: {
+            /** Base Template Id */
+            base_template_id?: string | null;
+            /** Project Id */
+            project_id: string;
+            /** Prompt */
+            prompt: string;
+        };
+        /** StyleGenerateResult */
+        StyleGenerateResult: {
+            summary: components["schemas"]["StyleSummary"];
+            template: components["schemas"]["StyleTemplate"];
+        };
         /** StylePreset */
         StylePreset: {
             /** Description */
@@ -4986,10 +5624,97 @@ export interface components {
         };
         /** StyleSummary */
         StyleSummary: {
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Editable
+             * @default false
+             */
+            editable: boolean;
             /** Name */
             name: string;
+            /**
+             * Origin
+             * @default built_in
+             * @enum {string}
+             */
+            origin: "built_in" | "custom" | "prompt" | "gallery";
             /** Revision */
             revision: number;
+            /** Template Id */
+            template_id: string;
+        };
+        /** StyleTemplate */
+        StyleTemplate: {
+            /** Beats */
+            beats: {
+                [key: string]: components["schemas"]["BeatLook"];
+            };
+            captions: components["schemas"]["CaptionRules"];
+            /** Creator Credit */
+            creator_credit?: string | null;
+            cuts: components["schemas"]["CutRules"];
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Name */
+            name: string;
+            narration: components["schemas"]["NarrationRules"];
+            /**
+             * Origin
+             * @default built_in
+             * @enum {string}
+             */
+            origin: "built_in" | "custom" | "prompt" | "gallery";
+            /** Revision */
+            revision: number;
+            /** Source Gallery Id */
+            source_gallery_id?: string | null;
+            /** Source Gallery Version */
+            source_gallery_version?: number | null;
+            /** Template Id */
+            template_id: string;
+        };
+        /** StyleTemplateView */
+        StyleTemplateView: {
+            /** Beats */
+            beats: {
+                [key: string]: components["schemas"]["BeatLook"];
+            };
+            captions: components["schemas"]["CaptionRules"];
+            /** Creator Credit */
+            creator_credit?: string | null;
+            cuts: components["schemas"]["CutRules"];
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Editable
+             * @default false
+             */
+            editable: boolean;
+            /** Name */
+            name: string;
+            narration: components["schemas"]["NarrationRules"];
+            /**
+             * Origin
+             * @default built_in
+             * @enum {string}
+             */
+            origin: "built_in" | "custom" | "prompt" | "gallery";
+            /** Revision */
+            revision: number;
+            /** Source Gallery Id */
+            source_gallery_id?: string | null;
+            /** Source Gallery Version */
+            source_gallery_version?: number | null;
             /** Template Id */
             template_id: string;
         };
@@ -5440,6 +6165,25 @@ export interface components {
             /** Operation Id */
             operation_id: string;
         };
+        /** UpdateStyleTemplateRequest */
+        UpdateStyleTemplateRequest: {
+            /** Base Revision */
+            base_revision: number;
+            /** Beats */
+            beats: {
+                [key: string]: components["schemas"]["BeatLook"];
+            };
+            captions: components["schemas"]["CaptionRules"];
+            cuts: components["schemas"]["CutRules"];
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Name */
+            name: string;
+            narration: components["schemas"]["NarrationRules"];
+        };
         /**
          * UpgradeTimelineRequest
          * @description An explicit, user-initiated upgrade of one document to schema version 2.
@@ -5784,6 +6528,55 @@ export interface components {
             /** Workspace Id */
             workspace_id: string;
         };
+        /** WorkspaceSkill */
+        WorkspaceSkill: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Creator Credit */
+            creator_credit?: string | null;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Instructions */
+            instructions: string;
+            /** Name */
+            name: string;
+            /**
+             * Origin
+             * @default custom
+             * @enum {string}
+             */
+            origin: "built_in" | "custom" | "gallery";
+            /** Revision */
+            revision: number;
+            /** Skill Id */
+            skill_id: string;
+            /** Slug */
+            slug: string;
+            /** Source Gallery Id */
+            source_gallery_id?: string | null;
+            /** Source Gallery Version */
+            source_gallery_version?: number | null;
+            /** Targets */
+            targets?: ("narration_script" | "planner" | "story_assist" | "prompt_edit")[];
+            /** Template Id */
+            template_id?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** WorkspaceView */
         WorkspaceView: {
             /** Name */
@@ -5802,6 +6595,37 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_gallery_candidates_api_v1_admin_gallery_candidates_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GalleryCandidate"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_plans_api_v1_admin_plans_get: {
         parameters: {
             query?: never;
@@ -6162,6 +6986,175 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CheckoutView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_gallery_api_v1_gallery_get: {
+        parameters: {
+            query?: {
+                kind?: ("style_template" | "skill") | null;
+            };
+            header?: {
+                Authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GalleryItem"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_publish_requests_api_v1_gallery_publish_requests_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GalleryPublishRequest"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_publish_api_v1_gallery_publish_requests_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishRequestCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GalleryPublishRequest"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_publish_request_api_v1_gallery_publish_requests__request_id__decide_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GalleryPublishRequest"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    install_gallery_item_api_v1_gallery__gallery_id__install_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path: {
+                gallery_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GalleryInstallResult"];
                 };
             };
             /** @description Validation Error */
@@ -9162,6 +10155,210 @@ export interface operations {
             };
         };
     };
+    list_skills_api_v1_skills_get: {
+        parameters: {
+            query?: {
+                target?: ("narration_script" | "planner" | "story_assist" | "prompt_edit") | null;
+            };
+            header?: {
+                Authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceSkill"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_skill_api_v1_skills_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkillCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceSkill"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_skill_api_v1_skills_import_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkillImport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceSkill"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_skill_api_v1_skills__skill_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path: {
+                skill_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_skill_api_v1_skills__skill_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path: {
+                skill_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_skill_api_v1_skills__skill_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path: {
+                skill_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkillPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceSkill"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_source_accounts_api_v1_source_accounts_get: {
         parameters: {
             query?: never;
@@ -9553,6 +10750,241 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StylePreset"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_templates_api_v1_styles_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StyleTemplateView"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_template_api_v1_styles_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateStyleTemplateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StyleTemplateView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generate_template_api_v1_styles_generate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StyleGenerateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StyleGenerateResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_template_api_v1_styles__template_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StyleTemplateView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_template_api_v1_styles__template_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateStyleTemplateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StyleTemplateView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_template_api_v1_styles__template_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    duplicate_template_api_v1_styles__template_id__duplicate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StyleTemplateView"];
                 };
             };
             /** @description Validation Error */

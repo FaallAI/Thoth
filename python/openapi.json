@@ -1045,6 +1045,107 @@
         "title": "AttachImportAsset",
         "type": "object"
       },
+      "BeatLook": {
+        "additionalProperties": false,
+        "properties": {
+          "arrow": {
+            "default": false,
+            "title": "Arrow",
+            "type": "boolean"
+          },
+          "background": {
+            "default": "none",
+            "enum": [
+              "none",
+              "blur_fill"
+            ],
+            "title": "Background",
+            "type": "string"
+          },
+          "dim": {
+            "default": 0.0,
+            "maximum": 0.8,
+            "minimum": 0.0,
+            "title": "Dim",
+            "type": "number"
+          },
+          "fit": {
+            "anyOf": [
+              {
+                "enum": [
+                  "cover",
+                  "contain",
+                  "fill"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit"
+          },
+          "heading_place": {
+            "anyOf": [
+              {
+                "enum": [
+                  "title_top",
+                  "title",
+                  "title_lower",
+                  "card"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heading Place"
+          },
+          "highlight": {
+            "default": false,
+            "title": "Highlight",
+            "type": "boolean"
+          },
+          "move": {
+            "default": "none",
+            "enum": [
+              "none",
+              "push_in",
+              "pan_across",
+              "scroll_down",
+              "pull_out"
+            ],
+            "title": "Move",
+            "type": "string"
+          },
+          "tall_move": {
+            "anyOf": [
+              {
+                "enum": [
+                  "none",
+                  "push_in",
+                  "pan_across",
+                  "scroll_down",
+                  "pull_out"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tall Move"
+          },
+          "use": {
+            "default": true,
+            "title": "Use",
+            "type": "boolean"
+          }
+        },
+        "title": "BeatLook",
+        "type": "object"
+      },
       "BeatText": {
         "additionalProperties": false,
         "properties": {
@@ -1239,6 +1340,32 @@
           "text"
         ],
         "title": "CaptionCue",
+        "type": "object"
+      },
+      "CaptionRules": {
+        "additionalProperties": false,
+        "properties": {
+          "style": {
+            "enum": [
+              "boxed",
+              "kinetic",
+              "word_highlight"
+            ],
+            "title": "Style",
+            "type": "string"
+          },
+          "words_per_caption": {
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Words Per Caption",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "style",
+          "words_per_caption"
+        ],
+        "title": "CaptionRules",
         "type": "object"
       },
       "CaptionWord": {
@@ -1805,6 +1932,67 @@
         "title": "CreateStudioImport",
         "type": "object"
       },
+      "CreateStyleTemplateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "beats": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/BeatLook"
+            },
+            "propertyNames": {
+              "enum": [
+                "hook",
+                "main",
+                "evidence",
+                "reactions",
+                "footage",
+                "outro"
+              ]
+            },
+            "title": "Beats",
+            "type": "object"
+          },
+          "captions": {
+            "$ref": "#/components/schemas/CaptionRules"
+          },
+          "cuts": {
+            "$ref": "#/components/schemas/CutRules"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 400,
+            "title": "Description",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "narration": {
+            "$ref": "#/components/schemas/NarrationRules"
+          },
+          "origin": {
+            "default": "custom",
+            "enum": [
+              "custom",
+              "prompt"
+            ],
+            "title": "Origin",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "beats",
+          "cuts",
+          "captions",
+          "narration"
+        ],
+        "title": "CreateStyleTemplateRequest",
+        "type": "object"
+      },
       "CreateToken": {
         "additionalProperties": false,
         "properties": {
@@ -1889,6 +2077,104 @@
           }
         },
         "title": "Crop",
+        "type": "object"
+      },
+      "CutRules": {
+        "additionalProperties": false,
+        "properties": {
+          "card_between_facts": {
+            "default": false,
+            "title": "Card Between Facts",
+            "type": "boolean"
+          },
+          "cut_on_sentences": {
+            "default": true,
+            "title": "Cut On Sentences",
+            "type": "boolean"
+          },
+          "cycle_materials": {
+            "default": true,
+            "title": "Cycle Materials",
+            "type": "boolean"
+          },
+          "max_shot_seconds": {
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Max Shot Seconds",
+            "type": "number"
+          },
+          "min_shot_seconds": {
+            "default": 1.0,
+            "maximum": 10.0,
+            "minimum": 0.2,
+            "title": "Min Shot Seconds",
+            "type": "number"
+          },
+          "pick_cap_seconds": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 0.2,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pick Cap Seconds"
+          },
+          "planned": {
+            "default": true,
+            "title": "Planned",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "max_shot_seconds"
+        ],
+        "title": "CutRules",
+        "type": "object"
+      },
+      "DeliveryRules": {
+        "additionalProperties": false,
+        "description": "How a style's narration is stressed: Eleven v4 audio tags and stability (spec 2026-11-24).",
+        "properties": {
+          "guide": {
+            "default": "Use tags sparingly before contrast words, key names, numbers, or surprising turns.",
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Guide",
+            "type": "string"
+          },
+          "max_tags_per_beat": {
+            "default": 3,
+            "maximum": 6.0,
+            "minimum": 1.0,
+            "title": "Max Tags Per Beat",
+            "type": "integer"
+          },
+          "stability": {
+            "default": 0.48,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Stability",
+            "type": "number"
+          },
+          "tags": {
+            "default": [
+              "curious",
+              "emphatically",
+              "intrigued",
+              "seriously"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          }
+        },
+        "title": "DeliveryRules",
         "type": "object"
       },
       "DocumentRevisionConflictBody": {
@@ -2750,6 +3036,259 @@
           }
         },
         "title": "FootageImport",
+        "type": "object"
+      },
+      "GalleryCandidate": {
+        "additionalProperties": false,
+        "description": "A workspace's private item, as the platform admin's review sees it.",
+        "properties": {
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "style_template",
+              "skill"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "source_workspace_id": {
+            "title": "Source Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "source_workspace_id",
+          "item_id",
+          "revision",
+          "name"
+        ],
+        "title": "GalleryCandidate",
+        "type": "object"
+      },
+      "GalleryInstallResult": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "style_template",
+              "skill"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "skill": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkspaceSkill"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "template": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StyleTemplateView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "GalleryInstallResult",
+        "type": "object"
+      },
+      "GalleryItem": {
+        "additionalProperties": false,
+        "description": "One published version: its payload is a `StyleTemplate` or a `SkillDraft`, as JSON.",
+        "properties": {
+          "creator_credit": {
+            "title": "Creator Credit",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "gallery_id": {
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,127}$",
+            "title": "Gallery Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "style_template",
+              "skill"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "title": "Payload",
+            "type": "object"
+          },
+          "published_at": {
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "gallery_id",
+          "version",
+          "kind",
+          "slug",
+          "name",
+          "creator_credit",
+          "payload",
+          "published_at"
+        ],
+        "title": "GalleryItem",
+        "type": "object"
+      },
+      "GalleryPublishRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "gallery_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gallery Id"
+          },
+          "kind": {
+            "enum": [
+              "style_template",
+              "skill"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Note",
+            "type": "string"
+          },
+          "proposed_credit": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Proposed Credit",
+            "type": "string"
+          },
+          "request_id": {
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,127}$",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "requested_by": {
+            "title": "Requested By",
+            "type": "string"
+          },
+          "source_item_id": {
+            "title": "Source Item Id",
+            "type": "string"
+          },
+          "source_revision": {
+            "minimum": 1.0,
+            "title": "Source Revision",
+            "type": "integer"
+          },
+          "source_workspace_id": {
+            "title": "Source Workspace Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "approved",
+              "declined"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "kind",
+          "source_workspace_id",
+          "source_item_id",
+          "source_revision",
+          "proposed_credit",
+          "status",
+          "requested_by",
+          "created_at"
+        ],
+        "title": "GalleryPublishRequest",
         "type": "object"
       },
       "GlancePeaks": {
@@ -3616,6 +4155,70 @@
           }
         },
         "title": "NarrationPreset",
+        "type": "object"
+      },
+      "NarrationRules": {
+        "additionalProperties": false,
+        "properties": {
+          "card_line_max_words": {
+            "default": 6,
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Card Line Max Words",
+            "type": "integer"
+          },
+          "card_lines": {
+            "default": false,
+            "title": "Card Lines",
+            "type": "boolean"
+          },
+          "card_seconds": {
+            "default": 2.0,
+            "exclusiveMinimum": 0.0,
+            "maximum": 10.0,
+            "title": "Card Seconds",
+            "type": "number"
+          },
+          "delivery": {
+            "$ref": "#/components/schemas/DeliveryRules"
+          },
+          "max_sfx_cues": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Sfx Cues"
+          },
+          "starter": {
+            "maxLength": 12000,
+            "minLength": 1,
+            "title": "Starter",
+            "type": "string"
+          },
+          "target_seconds": {
+            "anyOf": [
+              {
+                "maximum": 180.0,
+                "minimum": 10.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Seconds"
+          }
+        },
+        "required": [
+          "starter"
+        ],
+        "title": "NarrationRules",
         "type": "object"
       },
       "NarrationScript": {
@@ -5048,6 +5651,82 @@
           "invalid_lines"
         ],
         "title": "ProxyImportSummary",
+        "type": "object"
+      },
+      "PublishDecisionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "creator_credit": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creator Credit"
+          },
+          "decision": {
+            "enum": [
+              "approve",
+              "decline"
+            ],
+            "title": "Decision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "PublishDecisionRequest",
+        "type": "object"
+      },
+      "PublishRequestCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "style_template",
+              "skill"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Note",
+            "type": "string"
+          },
+          "proposed_credit": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Proposed Credit",
+            "type": "string"
+          },
+          "source_item_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Source Item Id",
+            "type": "string"
+          },
+          "source_workspace_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Source Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "source_workspace_id",
+          "source_item_id",
+          "proposed_credit"
+        ],
+        "title": "PublishRequestCreate",
         "type": "object"
       },
       "QuotaChange": {
@@ -7381,6 +8060,322 @@
         "title": "SfxCue",
         "type": "object"
       },
+      "SkillCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "default": "",
+            "maxLength": 300,
+            "pattern": "^[^\\r\\n]*$",
+            "title": "Description",
+            "type": "string"
+          },
+          "instructions": {
+            "maxLength": 8000,
+            "minLength": 1,
+            "title": "Instructions",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[^\\r\\n]+$",
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug"
+          },
+          "targets": {
+            "items": {
+              "enum": [
+                "narration_script",
+                "planner",
+                "story_assist",
+                "prompt_edit"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Targets",
+            "type": "array"
+          },
+          "template_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,127}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Id"
+          }
+        },
+        "required": [
+          "name",
+          "instructions"
+        ],
+        "title": "SkillCreate",
+        "type": "object"
+      },
+      "SkillImport": {
+        "additionalProperties": false,
+        "properties": {
+          "markdown": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "title": "Markdown",
+            "type": "string"
+          }
+        },
+        "required": [
+          "markdown"
+        ],
+        "title": "SkillImport",
+        "type": "object"
+      },
+      "SkillPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "pattern": "^[^\\r\\n]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "instructions": {
+            "anyOf": [
+              {
+                "maxLength": 8000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructions"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "pattern": "^[^\\r\\n]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "targets": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "narration_script",
+                    "planner",
+                    "story_assist",
+                    "prompt_edit"
+                  ],
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Targets"
+          },
+          "template_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,127}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Id"
+          }
+        },
+        "title": "SkillPatch",
+        "type": "object"
+      },
+      "SkillView": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "creator_credit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creator Credit"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 300,
+            "pattern": "^[^\\r\\n]*$",
+            "title": "Description",
+            "type": "string"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "instructions": {
+            "maxLength": 8000,
+            "minLength": 1,
+            "title": "Instructions",
+            "type": "string"
+          },
+          "markdown": {
+            "title": "Markdown",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[^\\r\\n]+$",
+            "title": "Name",
+            "type": "string"
+          },
+          "origin": {
+            "default": "custom",
+            "enum": [
+              "built_in",
+              "custom",
+              "gallery"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "skill_id": {
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,127}$",
+            "title": "Skill Id",
+            "type": "string"
+          },
+          "slug": {
+            "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
+            "title": "Slug",
+            "type": "string"
+          },
+          "source_gallery_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Gallery Id"
+          },
+          "source_gallery_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Gallery Version"
+          },
+          "targets": {
+            "items": {
+              "enum": [
+                "narration_script",
+                "planner",
+                "story_assist",
+                "prompt_edit"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Targets",
+            "type": "array"
+          },
+          "template_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,127}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Id"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "slug",
+          "instructions",
+          "skill_id",
+          "revision",
+          "created_at",
+          "updated_at",
+          "markdown"
+        ],
+        "title": "SkillView",
+        "type": "object"
+      },
       "SlipClip": {
         "additionalProperties": false,
         "description": "Move the content inside a video or audio clip; the clip keeps its place (Tier 3a).",
@@ -9299,6 +10294,57 @@
         "title": "StyleChoice",
         "type": "object"
       },
+      "StyleGenerateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "base_template_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,127}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Template Id"
+          },
+          "project_id": {
+            "pattern": "^(?:[A-Za-z][A-Za-z0-9_-]{0,127}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "prompt": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Prompt",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "prompt"
+        ],
+        "title": "StyleGenerateRequest",
+        "type": "object"
+      },
+      "StyleGenerateResult": {
+        "additionalProperties": false,
+        "properties": {
+          "summary": {
+            "$ref": "#/components/schemas/StyleSummary"
+          },
+          "template": {
+            "$ref": "#/components/schemas/StyleTemplate"
+          }
+        },
+        "required": [
+          "template",
+          "summary"
+        ],
+        "title": "StyleGenerateResult",
+        "type": "object"
+      },
       "StylePreset": {
         "additionalProperties": false,
         "properties": {
@@ -9331,10 +10377,31 @@
       "StyleSummary": {
         "additionalProperties": false,
         "properties": {
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "editable": {
+            "default": false,
+            "title": "Editable",
+            "type": "boolean"
+          },
           "name": {
             "maxLength": 120,
             "minLength": 1,
             "title": "Name",
+            "type": "string"
+          },
+          "origin": {
+            "default": "built_in",
+            "enum": [
+              "built_in",
+              "custom",
+              "prompt",
+              "gallery"
+            ],
+            "title": "Origin",
             "type": "string"
           },
           "revision": {
@@ -9354,6 +10421,227 @@
           "revision"
         ],
         "title": "StyleSummary",
+        "type": "object"
+      },
+      "StyleTemplate": {
+        "additionalProperties": false,
+        "properties": {
+          "beats": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/BeatLook"
+            },
+            "propertyNames": {
+              "enum": [
+                "hook",
+                "main",
+                "evidence",
+                "reactions",
+                "footage",
+                "outro"
+              ]
+            },
+            "title": "Beats",
+            "type": "object"
+          },
+          "captions": {
+            "$ref": "#/components/schemas/CaptionRules"
+          },
+          "creator_credit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creator Credit"
+          },
+          "cuts": {
+            "$ref": "#/components/schemas/CutRules"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 400,
+            "title": "Description",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "narration": {
+            "$ref": "#/components/schemas/NarrationRules"
+          },
+          "origin": {
+            "default": "built_in",
+            "enum": [
+              "built_in",
+              "custom",
+              "prompt",
+              "gallery"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "revision": {
+            "exclusiveMinimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "source_gallery_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Gallery Id"
+          },
+          "source_gallery_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Gallery Version"
+          },
+          "template_id": {
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,127}$",
+            "title": "Template Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "template_id",
+          "name",
+          "revision",
+          "beats",
+          "cuts",
+          "captions",
+          "narration"
+        ],
+        "title": "StyleTemplate",
+        "type": "object"
+      },
+      "StyleTemplateView": {
+        "additionalProperties": false,
+        "properties": {
+          "beats": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/BeatLook"
+            },
+            "propertyNames": {
+              "enum": [
+                "hook",
+                "main",
+                "evidence",
+                "reactions",
+                "footage",
+                "outro"
+              ]
+            },
+            "title": "Beats",
+            "type": "object"
+          },
+          "captions": {
+            "$ref": "#/components/schemas/CaptionRules"
+          },
+          "creator_credit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creator Credit"
+          },
+          "cuts": {
+            "$ref": "#/components/schemas/CutRules"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 400,
+            "title": "Description",
+            "type": "string"
+          },
+          "editable": {
+            "default": false,
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "narration": {
+            "$ref": "#/components/schemas/NarrationRules"
+          },
+          "origin": {
+            "default": "built_in",
+            "enum": [
+              "built_in",
+              "custom",
+              "prompt",
+              "gallery"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "revision": {
+            "exclusiveMinimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "source_gallery_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Gallery Id"
+          },
+          "source_gallery_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Gallery Version"
+          },
+          "template_id": {
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,127}$",
+            "title": "Template Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "template_id",
+          "name",
+          "revision",
+          "beats",
+          "cuts",
+          "captions",
+          "narration"
+        ],
+        "title": "StyleTemplateView",
         "type": "object"
       },
       "TemplateRef": {
@@ -10434,6 +11722,64 @@
         "title": "TrimClipStart",
         "type": "object"
       },
+      "UpdateStyleTemplateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "base_revision": {
+            "exclusiveMinimum": 0.0,
+            "title": "Base Revision",
+            "type": "integer"
+          },
+          "beats": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/BeatLook"
+            },
+            "propertyNames": {
+              "enum": [
+                "hook",
+                "main",
+                "evidence",
+                "reactions",
+                "footage",
+                "outro"
+              ]
+            },
+            "title": "Beats",
+            "type": "object"
+          },
+          "captions": {
+            "$ref": "#/components/schemas/CaptionRules"
+          },
+          "cuts": {
+            "$ref": "#/components/schemas/CutRules"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 400,
+            "title": "Description",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "narration": {
+            "$ref": "#/components/schemas/NarrationRules"
+          }
+        },
+        "required": [
+          "name",
+          "beats",
+          "cuts",
+          "captions",
+          "narration",
+          "base_revision"
+        ],
+        "title": "UpdateStyleTemplateRequest",
+        "type": "object"
+      },
       "UpgradeTimelineRequest": {
         "additionalProperties": false,
         "description": "An explicit, user-initiated upgrade of one document to schema version 2.",
@@ -11462,6 +12808,141 @@
         "title": "WorkspaceCostView",
         "type": "object"
       },
+      "WorkspaceSkill": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "creator_credit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creator Credit"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 300,
+            "pattern": "^[^\\r\\n]*$",
+            "title": "Description",
+            "type": "string"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "instructions": {
+            "maxLength": 8000,
+            "minLength": 1,
+            "title": "Instructions",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[^\\r\\n]+$",
+            "title": "Name",
+            "type": "string"
+          },
+          "origin": {
+            "default": "custom",
+            "enum": [
+              "built_in",
+              "custom",
+              "gallery"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "skill_id": {
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,127}$",
+            "title": "Skill Id",
+            "type": "string"
+          },
+          "slug": {
+            "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
+            "title": "Slug",
+            "type": "string"
+          },
+          "source_gallery_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Gallery Id"
+          },
+          "source_gallery_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Gallery Version"
+          },
+          "targets": {
+            "items": {
+              "enum": [
+                "narration_script",
+                "planner",
+                "story_assist",
+                "prompt_edit"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Targets",
+            "type": "array"
+          },
+          "template_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,127}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Id"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "slug",
+          "instructions",
+          "skill_id",
+          "revision",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "WorkspaceSkill",
+        "type": "object"
+      },
       "WorkspaceView": {
         "additionalProperties": false,
         "properties": {
@@ -11501,6 +12982,57 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/admin/gallery/candidates": {
+      "get": {
+        "description": "Every workspace's private templates and skills, for the operator's review.",
+        "operationId": "list_gallery_candidates_api_v1_admin_gallery_candidates_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GalleryCandidate"
+                  },
+                  "title": "Response List Gallery Candidates Api V1 Admin Gallery Candidates Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Gallery Candidates"
+      }
+    },
     "/api/v1/admin/plans": {
       "get": {
         "operationId": "list_plans_api_v1_admin_plans_get",
@@ -12193,6 +13725,305 @@
         "tags": [
           "billing"
         ]
+      }
+    },
+    "/api/v1/gallery": {
+      "get": {
+        "operationId": "list_gallery_api_v1_gallery_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "style_template",
+                    "skill"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GalleryItem"
+                  },
+                  "title": "Response List Gallery Api V1 Gallery Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Gallery"
+      }
+    },
+    "/api/v1/gallery/publish-requests": {
+      "get": {
+        "description": "The caller's workspace's requests; a platform admin sees every one.",
+        "operationId": "list_publish_requests_api_v1_gallery_publish_requests_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GalleryPublishRequest"
+                  },
+                  "title": "Response List Publish Requests Api V1 Gallery Publish Requests Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Publish Requests"
+      },
+      "post": {
+        "description": "A platform admin's ask; it waits for the creator, unless the item is the admin's own.",
+        "operationId": "request_publish_api_v1_gallery_publish_requests_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishRequestCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GalleryPublishRequest"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Publish"
+      }
+    },
+    "/api/v1/gallery/publish-requests/{request_id}/decide": {
+      "post": {
+        "operationId": "decide_publish_request_api_v1_gallery_publish_requests__request_id__decide_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "pattern": "^gpr_[0-9a-f]{24}$",
+              "title": "Request Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GalleryPublishRequest"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Publish Request"
+      }
+    },
+    "/api/v1/gallery/{gallery_id}/install": {
+      "post": {
+        "description": "The frozen snapshot copied into the caller's workspace as its own editable item.",
+        "operationId": "install_gallery_item_api_v1_gallery__gallery_id__install_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "gallery_id",
+            "required": true,
+            "schema": {
+              "pattern": "^gal_[0-9a-f]{24}$",
+              "title": "Gallery Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GalleryInstallResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Install Gallery Item"
       }
     },
     "/api/v1/inbox": {
@@ -13302,7 +15133,7 @@
     },
     "/api/v1/projects/{project_id}/edit-documents/{document_id}/assist": {
       "post": {
-        "description": "One text proposal for a beat; nothing changes until the editor applies it.",
+        "description": "One text proposal for a beat; nothing changes until the editor applies it. The caller's\nworkspace skills for Story Assist go into the prompt (spec 2026-11-29, 4.3).",
         "operationId": "propose_story_assist_api_v1_projects__project_id__edit_documents__document_id__assist_post",
         "parameters": [
           {
@@ -13843,7 +15674,7 @@
     },
     "/api/v1/projects/{project_id}/edit-documents/{document_id}/narration/preview": {
       "get": {
-        "description": "A styled draft's cuts from its waiting script, before any voice (spec 2026-11-10).",
+        "description": "A styled draft's cuts from its waiting script, before any voice (spec 2026-11-10); a\ncustom template resolves in the caller's workspace (spec 2026-11-29).",
         "operationId": "preview_narration_cuts_api_v1_projects__project_id__edit_documents__document_id__narration_preview_get",
         "parameters": [
           {
@@ -18084,6 +19915,356 @@
         "summary": "Get Prompt Starter"
       }
     },
+    "/api/v1/skills": {
+      "get": {
+        "operationId": "list_skills_api_v1_skills_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "target",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "narration_script",
+                    "planner",
+                    "story_assist",
+                    "prompt_edit"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Target"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WorkspaceSkill"
+                  },
+                  "title": "Response List Skills Api V1 Skills Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Skills"
+      },
+      "post": {
+        "operationId": "create_skill_api_v1_skills_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkillCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceSkill"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Skill"
+      }
+    },
+    "/api/v1/skills/import": {
+      "post": {
+        "description": "A pasted or uploaded `SKILL.md`: frontmatter between `---` lines, then the instructions.",
+        "operationId": "import_skill_api_v1_skills_import_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkillImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceSkill"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Skill"
+      }
+    },
+    "/api/v1/skills/{skill_id}": {
+      "delete": {
+        "operationId": "delete_skill_api_v1_skills__skill_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "skill_id",
+            "required": true,
+            "schema": {
+              "pattern": "^skl_[0-9a-f]{24}$",
+              "title": "Skill Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Skill"
+      },
+      "get": {
+        "operationId": "get_skill_api_v1_skills__skill_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "skill_id",
+            "required": true,
+            "schema": {
+              "pattern": "^skl_[0-9a-f]{24}$",
+              "title": "Skill Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Skill"
+      },
+      "patch": {
+        "operationId": "patch_skill_api_v1_skills__skill_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "skill_id",
+            "required": true,
+            "schema": {
+              "pattern": "^skl_[0-9a-f]{24}$",
+              "title": "Skill Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkillPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceSkill"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Patch Skill"
+      }
+    },
     "/api/v1/source-accounts": {
       "get": {
         "operationId": "list_source_accounts_api_v1_source_accounts_get",
@@ -18747,6 +20928,391 @@
           }
         },
         "summary": "List Style Presets"
+      }
+    },
+    "/api/v1/styles": {
+      "get": {
+        "operationId": "list_templates_api_v1_styles_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StyleTemplateView"
+                  },
+                  "title": "Response List Templates Api V1 Styles Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Templates"
+      },
+      "post": {
+        "operationId": "create_template_api_v1_styles_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStyleTemplateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StyleTemplateView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Template"
+      }
+    },
+    "/api/v1/styles/generate": {
+      "post": {
+        "description": "Prompt to template: an unsaved proposal; POST /styles saves it (spec 2026-11-29, 4.2).",
+        "operationId": "generate_template_api_v1_styles_generate_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StyleGenerateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StyleGenerateResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Generate Template"
+      }
+    },
+    "/api/v1/styles/{template_id}": {
+      "delete": {
+        "description": "Archive every revision; drafts that use the template keep narrating with it.",
+        "operationId": "archive_template_api_v1_styles__template_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,127}$",
+              "title": "Template Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Archive Template"
+      },
+      "get": {
+        "operationId": "get_template_api_v1_styles__template_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,127}$",
+              "title": "Template Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StyleTemplateView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Template"
+      },
+      "put": {
+        "operationId": "update_template_api_v1_styles__template_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,127}$",
+              "title": "Template Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateStyleTemplateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StyleTemplateView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Template"
+      }
+    },
+    "/api/v1/styles/{template_id}/duplicate": {
+      "post": {
+        "operationId": "duplicate_template_api_v1_styles__template_id__duplicate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,127}$",
+              "title": "Template Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StyleTemplateView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Duplicate Template"
       }
     },
     "/api/v1/usage": {
