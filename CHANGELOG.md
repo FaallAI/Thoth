@@ -2,6 +2,80 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-11-29 - Style templates slice 1: custom templates, prompt to template, SKILL.md skills, creator-approved gallery
+
+**Why** (operator, 2026-11-29, brainstorm items 133-134; spec `2026-11-29-style-templates-and-skills-design`, plan `2026-11-29-style-templates-and-skills`): Thoth shipped two read-only built-in styles, and four runtime seams resolved only `BUILT_IN_STYLES`. A workspace could not make its own template, draft one from a prompt, install reusable AI instructions, or share templates and skills. Stage 8 Discovery is parked unpushed on `feat/stage8-discovery` (`11ac2506`).
+
+**Changes:**
+- **Migration 0037 (additive):** `style_templates.archived_at`, plus `workspace_skills`, `gallery_items` (frozen versions, PK `(gallery_id, version)`) and `gallery_publish_requests`. The stores enforce every CHECK in Python too, so SQLite tests fail where PostgreSQL would.
+- **Templates:** `StyleTemplate.origin` takes `built_in | custom | prompt | gallery` (default `built_in`), plus description and gallery source fields; old rows still decode. The repositories add `save` (optimistic revision), `archive` (every revision, so an older one never resurfaces), `list_all_for_admin` and `get(include_archived=)`.
+- **All four seams resolve custom templates:**
+  - narration `write_script`, voice stability and the draft write (archived ones too);
+  - Cut Preview (no more `409 no_script`);
+  - Prompt Lab style variants (`tpl_<24 hex>`);
+  - the style starter.
+- **Skills (`SKILL.md`):**
+  - A stdlib-only frontmatter parser and renderer.
+  - Enabled skills go into the script prompt, the planner model's system prompt and Story Assist, after the stage prompt and before the fact rules and the answer contract.
+  - The budgets: at most 6,000 characters per stage, and Story Assist's system prompt stays within 12,000. A skill that does not fit whole is left out.
+- **Prompt to template:** `StyleGenerateWorkflow` / `run_style_generate` on the prompt-proposal queue, 60 s, 1 attempt.
+  - The model gets the `StyleTemplate` JSON schema as its field guide, plus the base template.
+  - The answer is validated strictly and returned unsaved, with a fresh `tpl_*` id.
+  - The project in the body is checked against the caller's workspace (404); the model is taken from the story_assist stage, falling back to narration_script.
+- **API (19 routes):** `/styles*` (7), `/skills*` (6), `/gallery*` (5), and `/admin/gallery/candidates` (1).
+  - Publishing needs `platform_actor`; only the source workspace's owner or admin decides.
+  - An approval freezes the revision that was reviewed (a moved source is `409 publish_request_stale`).
+  - An admin's own item publishes at once, with an approved record.
+  - The public gallery item never names a workspace. CORS allows `DELETE`.
+  - OpenAPI changes are additive: +12 paths, +22 schemas, 3 optional `StyleSummary` fields.
+- **Dashboard `/templates` (EN and ID), three tabs:**
+  - **Templates:** duplicate, a structured editor, archive, and Generate with prompt (which asks for a project when there is none).
+  - **Skills:** SKILL.md import by paste or file with a preview, a form, an on/off switch, export, delete, and a warning when a stage's active skills exceed the budget.
+  - **Gallery:** install, creator credit, approve or decline, and an admin review panel.
+
+**Rulings during implementation:** recorded in the checkpoint ledger; the notable ones:
+- Prompt Lab accepts built-in ids or `^tpl_[0-9a-f]{24}$`, not any OpaqueId: the existing `style_z` refusal assertion stays.
+- The skill helpers' pure half lives in `domain/skills.py`, so the planner adapter does not import the application layer.
+- Planner `skill_notes` is passed only when non-empty.
+- Unknown top-level keys in a generated answer are dropped, and the ownership fields are always set by the server.
+- The `StyleControl.test.tsx` STYLES fixture gained the three new fields: the generated TS types make defaulted fields required. No assertion changed.
+
+**Commits (`master..HEAD`):**
+- `cc40d563 docs: record the same_event and batch fairness stage1 deploy`
+- `fbbd57e8 docs: record PR #147 merge and style templates slice 1 start`
+- `f731667a feat(styles): add skills schema, markdown parser and gallery models`
+- `babdde86 feat(styles): add template archive, skill store and gallery store`
+- `2366c1b7 feat(narration): resolve custom templates and inject active skills`
+- `712e1450 feat(styles): add prompt-to-template generator workflow and service`
+- `290f7e60 feat(api): add style template, skill and gallery routes and schema`
+- `39f0c270 feat(dashboard): add templates, skills and gallery page`
+- this record.
+
+**Verification:**
+- `make lint`: exit 0 (644 files formatted).
+- `make test`: exit 0, 5478 passed, 253 skipped.
+- `make test-postgres` (throwaway PostgreSQL 16.4): exit 0, 231 passed, 0 skipped.
+- `make dashboard-test` (Windows bun; WSL has none): 2045 pass, 0 fail. `make dashboard-build` (`tsc -b` + vite): exit 0.
+- `graphify update .`: exit 0 (38817 nodes, 87356 edges).
+- Every new behaviour test went RED first:
+  - `domain.gallery` missing (import error);
+  - `GallerySnapshot` missing;
+  - 15 of 17 seam and skill tests failing (missing ports and kwargs, `409`/`404` on a custom template);
+  - `activities.style_generate` missing;
+  - 13 API tests answering `404`;
+  - `TemplatesPage` missing plus the NAV assertion.
+- Two guard tests passed before the change, as designed: workspace-only resolution and a byte-identical prompt without skills.
+
+**Next steps (each its own operator gate):**
+1. Codex review of `master..HEAD`.
+2. Push `feat/style-templates-and-skills` and open a PR; wait for CI green.
+3. Deploy the branch image to stage1 with migration 0037 (additive; rollback restores the image pins only).
+4. Live acceptance on stage1, with a cost estimate first: Prompt to Template on one project, a SKILL.md import followed by a narration script check, and a Gallery publish request, creator approval and install.
+5. Merge the PR.
+6. Follow-ups:
+   - the understand-anything graph is 354 source files behind (`/understand --full` when wanted);
+   - Stage 8 Discovery resumes later on `feat/stage8-discovery` and renumbers its migration to 0038.
+
 ## 2026-11-29 - Footage: commentary same_event guard, batch fairness (PR #147)
 
 **Why** (live run `wf_3bde7dc370b0d118b2f38bd4`, Ernest Prakasa on FFI 2026; brainstorm item 131; plan `2026-11-29-commentary-same-event-and-batch-fairness`): the run found the operator's target clip (`@jawaposofficial/7710453760140643585`, query "Para Perasuk FFI 2026") and clean 3-jari stage clips, yet admitted none of them. Three causes:
