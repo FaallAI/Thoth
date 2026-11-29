@@ -32,12 +32,17 @@ All notable changes to this project will be documented in this changelog.
 - `graphify update .`: exit 0 (38244 nodes, 86005 edges).
 - Every new test went RED first: `_PlainFootageAnswer` did not exist (import error), the commentary clip with `same_event="yes"` was rejected, `select_batch` refused `attempted`, and batch two screened the three rejected queries' second clips before the fourth query's first. The incident case passed before and stays as a guard.
 
+**Delivery (2026-11-29, operator "push di izinkan lalu deploy"; the Codex review was skipped at the operator's word):**
+- Pushed to PR #147 (`6d9fa637..27e53ac6`). The first CI attempt failed one unrelated timing test, `test_a_busy_browser_never_holds_the_callers_loop` (gap 0.54 s > 0.2 s; no `acquisition/` change in the range, it passed on `6d9fa637` and locally). The rerun of the failed job was green.
+- Deployed to stage1 from the branch image `27e53ac6`; no workflow was running.
+  - **Images:** thoth `6ef3b18b071f`, renderer `b480827ab3fe`, web `33af49b16e85`; pulled digests match the CI publish log.
+  - **Checks:** no migration (editor 0036); web 200, 0 worker errors, 0 API 5xx, pins match the running images.
+  - **Rollback:** pins backup `pins-6d9fa637.env`.
+
 **Next steps (each its own operator gate):**
-1. Codex review of `006b879c..HEAD`.
-2. Push to PR #147; wait for CI green.
-3. Deploy the branch image to stage1.
-4. Live re-run of the Ernest FFI post, cost estimate first: clean FFI stage clips admitted `related`, "Para Perasuk FFI 2026" (`@jawaposofficial/7710453760140643585`) and `ocr_trace` screened, no poisoned library reuse.
-5. Merge PR #147.
+1. Live re-run of the Ernest FFI post, cost estimate first: clean FFI stage clips admitted `related`, "Para Perasuk FFI 2026" (`@jawaposofficial/7710453760140643585`) and `ocr_trace` screened, no poisoned library reuse.
+2. Merge PR #147.
+3. Follow-up: the browser-loop timing test flaked once on CI; watch for a repeat.
 
 ## 2026-11-28 - Footage: commentary Vision reference, commentator story gate, OCR trace source (PR #147)
 
