@@ -2787,6 +2787,37 @@ async def test_only_an_incident_card_shows_vision_the_main_reference(
     assert _relations(store) == {_url(1): "related"}  # still reusable from the library
 
 
+class _SceneJudge(Judge):
+    """Vision says every clip shows the main's scene, asked or not."""
+
+    async def judge(self, frames: Sequence[Frame], visual: str, **kw: Any) -> FootageAnswer:
+        await super().judge(frames, visual, **kw)
+        return FootageAnswer(kind="footage", shows_object="yes", same_event="yes")
+
+
+@pytest.mark.parametrize(
+    ("kind", "admitted", "relation"),
+    [("commentary", True, "related"), ("incident", False, "same_event")],
+)
+async def test_a_scene_answer_never_rejects_a_commentary_clip(
+    kind: str, admitted: bool, relation: str, store: FootageStore, tmp_path: Path
+) -> None:  # wf_3bde7dc3: same_event="yes" rejected @cillacillo_ and @pikiranrakyat stage clips
+    search = Search(_hits(_video(1, caption=STAGE), query="FFI 2026 3 jari"))
+    await _builder(
+        store,
+        search=search,
+        judge=_SceneJudge(),
+        card=Cards(_ffi(main_kind=kind)),
+        context_enabled=True,
+    ).build(_inputs(tmp_path, _video_main(tmp_path)))
+    rows = {c.url: c for c in store.candidates("wf_a")}
+    assert bool(store.admitted("wf_a")) is admitted
+    if admitted:
+        assert _relations(store) == {_url(1): relation}
+    else:
+        assert rows[_url(1)].reason == relation
+
+
 BEGINU = "Ernest Prakasa, Anak-anak Stand Up Prospeknya Mau Ke Mana? | Beginu"
 
 

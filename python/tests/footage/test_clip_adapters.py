@@ -19,6 +19,7 @@ from thoth_control_plane.footage.adapters.vision import (
     FOOTAGE_PROMPT,
     AgnoFootageJudge,
     FootageAnswer,
+    _PlainFootageAnswer,
 )
 
 
@@ -38,7 +39,7 @@ async def test_the_judge_asks_with_the_visual(monkeypatch: pytest.MonkeyPatch) -
     frames = [Frame(second=float(n), jpeg=b"x") for n in range(5)]
     answer = await AgnoFootageJudge("k", "m").judge(frames, "a flooded street")
     assert answer.kind == "footage"
-    assert seen["schema"] is FootageAnswer and seen["frames"] == 3
+    assert seen["schema"] is _PlainFootageAnswer and seen["frames"] == 3  # no scene unasked
     assert "a flooded street" in seen["prompt"]
 
 
@@ -249,6 +250,25 @@ async def test_the_scene_question_is_asked_only_with_a_reference(
     assert seen[1][1][0] is main and len(seen[1][1]) == 4
     assert answer.same_event == "yes"
     assert FootageAnswer(kind="footage", shows_object="no").same_event is None  # not asked
+
+
+async def test_an_unreferenced_check_never_carries_a_scene_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:  # wf_3bde7dc3: Vision filled same_event unasked and rejected clean FFI stage clips
+    schemas: list[Any] = []
+
+    async def fake_run(self: Any, schema: Any, prompt: str, frames: Any) -> FootageAnswer:
+        schemas.append(schema)
+        return FootageAnswer(kind="footage", shows_object="yes", same_event="yes")
+
+    monkeypatch.setattr(AgnoFootageJudge, "_run", fake_run)
+    frames = [Frame(second=1.0, jpeg=b"x")]
+    judge = AgnoFootageJudge("k", "m")
+    plain = await judge.judge(frames, "a street")
+    scene = await judge.judge(frames, "a street", reference=Frame(second=0.0, jpeg=b"m"))
+    assert "same_event" not in schemas[0].model_fields and plain.same_event is None
+    assert (plain.kind, plain.shows_object) == ("footage", "yes")
+    assert schemas[1] is FootageAnswer and scene.same_event == "yes"
 
 
 @pytest.mark.parametrize(

@@ -1612,8 +1612,11 @@ class FootageBuilder:
             "shows_object": answer.shows_object,
             "description": answer.description,
         }
+        # A commentary clip is never the main's scene: no frame of it was shown (wf_3bde7dc3).
         commentary = state.card is not None and state.card.main_kind == "commentary"
-        relation = relation_of(answer, state.reference is not None or commentary)
+        relation: Relation = (
+            "related" if commentary else relation_of(answer, state.reference is not None)
+        )
         if not shown:
             # One clip may talk about the subject without showing them; never the incident.
             if relation == "same_event":
