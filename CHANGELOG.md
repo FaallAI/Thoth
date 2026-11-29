@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-11-30 - Style templates slice 1: merge PR #148 before the live acceptance
+
+**Why** (operator, 2026-11-30: "belum ku test tapi lanjut saja ke merge pr, akan di perdalam setelah fitur lainnya selesai"): the operator merges slice 1 now and tests it in depth after the other features are done.
+
+**What happened:**
+- PR #148 merges into `master` with a merge commit, the same as PR #147.
+- The live Slice 1 acceptance has not run. It moves to the end, with the other deferred live checks.
+- Stage1 keeps the branch image `4e99af53`. Its code is the merged code; the commits after it only touch docs.
+
+**Next steps (each its own operator gate):**
+1. Live Slice 1 acceptance on stage1, with a cost estimate first: Prompt to Template on one project, a SKILL.md import followed by a narration script check, and a gallery publish request, creator approval and install.
+2. The next feature from the roadmap; slice 2 of the style template system waits for the operator.
+3. Follow-ups: the understand-anything graph rebuild (`/understand --full`, the graph is still at `ccddab63`); Stage 8 Discovery renumbers its migration to 0038.
+
 ## 2026-11-29 - Style templates slice 1: PR #148 and the stage1 branch deploy
 
 **Why** (operator, 2026-11-29: "push dan pr di izinkan lalu deploy setelah ci green"): the operator tries the branch image before the merge.
