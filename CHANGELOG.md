@@ -2,6 +2,43 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-11-29 - Footage: commentary same_event guard, batch fairness (PR #147)
+
+**Why** (live run `wf_3bde7dc370b0d118b2f38bd4`, Ernest Prakasa on FFI 2026; brainstorm item 131; plan `2026-11-29-commentary-same-event-and-batch-fairness`): the run found the operator's target clip (`@jawaposofficial/7710453760140643585`, query "Para Perasuk FFI 2026") and clean 3-jari stage clips, yet admitted none of them. Three causes:
+- Without a main frame, Vision still saw `same_event` in the answer schema and filled it `"yes"`. On a commentary card the relation was still asked, so all 5 clean FFI stage clips (`@cillacillo_`, `@pikiranrakyat`, ...) were rejected `same_event`.
+- `select_batch` ordered queries by `admitted` alone. Queries that kept nothing went first again in every batch, so query 8 ("Para Perasuk FFI 2026") and the mid-run `ocr_trace` (`@MediaCakra`) never had a turn before the 12-min deadline.
+- All 6 admitted clips were reused from `footage_library`, 4 of them poisoned by earlier buggy runs.
+
+**Changes:**
+- **Vision schema:** a check without a main frame asks with `_PlainFootageAnswer` (kind, shows_object, description; no `same_event`) and always returns `same_event=None`. A referenced (incident) check is unchanged.
+- **Commentary relation:** a `commentary` card sets `relation = "related"` directly; `answer.same_event` is never read there. `incident` cards are unchanged.
+- **Batch fairness:** `select_batch` takes an optional `attempted` counter and picks by (admitted + taken, attempted + taken). `_check_all` counts every screened candidate, kept or rejected, per `quota_key`. Without `attempted` the old order holds.
+- **Stage1 data:** the 4 poisoned `footage_library` rows (`beginu` x2 from `wf_0c1e0f15`, `wulanguritno81` and `theidnpageant` from `wf_aea765e4`) were deleted with operator approval (19 -> 15 rows), before this code change.
+- No migration, no OpenAPI, dashboard, renderer or OCR engine change.
+
+**Rulings during implementation:**
+- The existing assertion `seen["schema"] is FootageAnswer` in `test_the_judge_asks_with_the_visual` now expects `_PlainFootageAnswer`: the unreferenced call is meant to use the 3-field schema. It is as strict as before.
+- The integration test uses the default `_ffi()` card (2 card queries + 2 related queries): a card uses only its first 2 queries, so 4 card queries alone would give 2 queues.
+
+**Commits (`006b879c..HEAD`):**
+- `408bcaa4 fix(footage): ignore same_event on unreferenced and commentary checks`
+- `01783386 fix(footage): rotate screening batches by attempted count`
+- this record.
+
+**Verification:**
+- `make lint`: exit 0 (626 files formatted).
+- `make test`: exit 0, 5388 passed, 251 skipped.
+- `make dashboard-test`: exit 0, 2033 pass, 0 fail. `make dashboard-build`: exit 0.
+- `graphify update .`: exit 0 (38244 nodes, 86005 edges).
+- Every new test went RED first: `_PlainFootageAnswer` did not exist (import error), the commentary clip with `same_event="yes"` was rejected, `select_batch` refused `attempted`, and batch two screened the three rejected queries' second clips before the fourth query's first. The incident case passed before and stays as a guard.
+
+**Next steps (each its own operator gate):**
+1. Codex review of `006b879c..HEAD`.
+2. Push to PR #147; wait for CI green.
+3. Deploy the branch image to stage1.
+4. Live re-run of the Ernest FFI post, cost estimate first: clean FFI stage clips admitted `related`, "Para Perasuk FFI 2026" (`@jawaposofficial/7710453760140643585`) and `ocr_trace` screened, no poisoned library reuse.
+5. Merge PR #147.
+
 ## 2026-11-28 - Footage: commentary Vision reference, commentator story gate, OCR trace source (PR #147)
 
 **Why** (live run `wf_0c1e0f158117e1b1e7fecf60`, Ernest Prakasa on FFI 2026; brainstorm item 130; plan `2026-11-28-commentary-vision-story-and-ocr-source-fix`): footage admitted only two sections of an unrelated Ernest Prakasa stand-up podcast (`beginu`). Three causes:
