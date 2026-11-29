@@ -39,10 +39,13 @@ All notable changes to this project will be documented in this changelog.
   - **Checks:** no migration (editor 0036); web 200, 0 worker errors, 0 API 5xx, pins match the running images.
   - **Rollback:** pins backup `pins-6d9fa637.env`.
 
-**Next steps (each its own operator gate):**
-1. Live re-run of the Ernest FFI post, cost estimate first: clean FFI stage clips admitted `related`, "Para Perasuk FFI 2026" (`@jawaposofficial/7710453760140643585`) and `ocr_trace` screened, no poisoned library reuse.
-2. Merge PR #147.
-3. Follow-up: the browser-loop timing test flaked once on CI; watch for a repeat.
+**Live check and merge (2026-11-29):**
+- The operator re-ran the Ernest FFI post on stage1 and judged the footage as expected ("ya sudah di uji dan sudah sesuai ekspektasi").
+- PR #147 was merged on the operator's word, merge `7663e7fc` (pinned to head `27e53ac6`). The master tree equals `27e53ac6`, so stage1 keeps the branch image, which is the same code; rollback pins `pins-6d9fa637.env`.
+
+**Next steps:**
+1. Style Template System Slice 1 on `feat/style-templates-and-skills` (spec `2026-11-29-style-templates-and-skills-design`); Stage 8 Discovery is parked on `feat/stage8-discovery`.
+2. Follow-up: the browser-loop timing test flaked once on CI; watch for a repeat.
 
 ## 2026-11-28 - Footage: commentary Vision reference, commentator story gate, OCR trace source (PR #147)
 
