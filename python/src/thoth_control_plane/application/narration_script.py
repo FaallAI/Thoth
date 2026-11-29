@@ -26,6 +26,7 @@ from thoth_control_plane.domain.narration import (
     SfxEntry,
     TranscriptSegment,
 )
+from thoth_control_plane.domain.skills import with_skills
 from thoth_control_plane.domain.style_templates import DEFAULT_DELIVERY, DeliveryRules
 from thoth_control_plane.voice.audio_tags import (
     sanitize_script_tags,
@@ -138,8 +139,12 @@ def build_script_request(
     card_lines: bool = False,
     card_line_max_words: int = 6,
     delivery: DeliveryRules | None = None,
+    skills_prompt: str = "",
 ) -> tuple[str, str]:
-    """The system prompt (the stage's prompt plus the contract) and the user message."""
+    """The system prompt (the stage's prompt plus the contract) and the user message.
+
+    The workspace's skills follow the prompt and come before the fact rules and the contract,
+    so no skill can loosen what the answer must hold (spec 2026-11-29, 4.3)."""
     words = round(preset.target_seconds * preset.words_per_second)
     lines = [
         f"Beats to write, in order: {', '.join(beats)}",
@@ -190,7 +195,7 @@ def build_script_request(
             "read aloud."
         )
         contract = f"{contract} {CARD_CONTRACT}"
-    system = f"{prompt}\n\n{SOURCE_RULES}\n\n{contract}"
+    system = f"{with_skills(prompt, skills_prompt)}\n\n{SOURCE_RULES}\n\n{contract}"
     # Every style and every saved prompt gets stressed delivery; a model that would read a tag
     # aloud is never asked for one.
     if supports_audio_tags(preset.voice_model):

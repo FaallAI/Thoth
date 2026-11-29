@@ -35,6 +35,7 @@ from thoth_control_plane.application.prompt_proposal_ports import (
     ProviderInvalidOutput,
     ProviderUnavailable,
 )
+from thoth_control_plane.application.skills import active_skills_prompt
 from thoth_control_plane.assembly.narration_timeline import (
     NARRATION_PREFIX,
     PlacedSfx,
@@ -109,6 +110,11 @@ class NarrationPorts:
     workspace_of: Callable[[str], Awaitable[str | None]] | None = None
     #: Planner stage 1: plan(project, document, draft, materials, voices); None: no planner.
     planner: Any | None = None
+    #: The workspace's own templates: get(template, workspace, include_archived=) (spec
+    #: 2026-11-29); None: only the built-in styles resolve.
+    style_templates: Any | None = None
+    #: The workspace's skills: list_active_for_target(workspace, target); None: no skills.
+    skills: Any | None = None
 
 
 async def workspace_sfx(
@@ -149,11 +155,31 @@ async def workspace_sfx(
     ]
 
 
-def _style_of(document: Any) -> StyleTemplate | None:
-    """The style template a draft took. Only the built-in styles exist until the style editor
-    (spec 2026-11-10); an unknown one narrates as before."""
+async def _workspace(ports: NarrationPorts, project_id: str) -> str | None:
+    return await ports.workspace_of(project_id) if ports.workspace_of is not None else None
+
+
+async def _resolve_style(
+    ports: NarrationPorts, project_id: str, document: Any
+) -> StyleTemplate | None:
+    """The style template a draft took: a built-in one, else its workspace's own, archived or
+    not (spec 2026-11-29, 4.1). One that cannot be found narrates unstyled, as before."""
     applied = getattr(document, "style", None)
-    return BUILT_IN_STYLES.get(applied.template_id) if applied is not None else None
+    if applied is None:
+        return None
+    built_in = BUILT_IN_STYLES.get(applied.template_id)
+    if built_in is not None or ports.style_templates is None:
+        return built_in
+    workspace = await _workspace(ports, project_id)
+    if workspace is None:
+        return None
+    try:
+        return await ports.style_templates.get(
+            applied.template_id, workspace, include_archived=True
+        )
+    except Exception as error:
+        logger.warning("narration style unavailable; unstyled error=%s", type(error).__name__)
+        return None
 
 
 def _delivery_for(style: StyleTemplate | None) -> DeliveryRules:
@@ -242,7 +268,10 @@ class NarrationActivities:
             beats = [beat for beat in BEAT_ORDER if beat in present] or ["main"]
             transcript = await ports.store.get_transcript(step.document_id)
             _, sfx = await workspace_sfx(ports, step.project_id)
-            style = _style_of(document)
+            style = await _resolve_style(ports, step.project_id, document)
+            skills_prompt = await active_skills_prompt(
+                ports.skills, await _workspace(ports, step.project_id), "narration_script"
+            )
             prompt = PROMPT_STARTERS[STAGE].body
             if style is not None:
                 # The draft's style speaks in its own voice (spec 2026-11-10, 4).
@@ -269,6 +298,7 @@ class NarrationActivities:
                 card_lines=card_lines,
                 card_line_max_words=card_words,
                 delivery=delivery,
+                skills_prompt=skills_prompt,
             )
             script = None
             short = None  # a script far below its length, kept in case the retry is no better
@@ -347,7 +377,7 @@ class NarrationActivities:
             # Unreadable draft: voice with the moderate default rather than not at all.
             logger.warning("narration style unreadable; voicing with the default delivery")
             return DEFAULT_DELIVERY.stability
-        return _delivery_for(_style_of(document)).stability
+        return _delivery_for(await _resolve_style(self._ports, step.project_id, document)).stability
 
     async def _voice_beats(
         self,
@@ -456,11 +486,16 @@ class NarrationActivities:
         voiced: list[VoicedBeat],
         band: tuple[float, float],
     ) -> Any:
-        """The planner's plan, or None: past its deadline the draft cuts on phrases only."""
+        """The planner's plan, or None: past its deadline the draft cuts on phrases only. The
+        workspace's planner skills go along only when there are some."""
+        notes = await active_skills_prompt(
+            self._ports.skills, await _workspace(self._ports, step.project_id), "planner"
+        )
+        extra = {"skill_notes": notes} if notes else {}
         try:
             return await asyncio.wait_for(
                 self._ports.planner.plan(  # type: ignore[union-attr]
-                    step.project_id, step.document_id, document, materials, voiced, band
+                    step.project_id, step.document_id, document, materials, voiced, band, **extra
                 ),
                 PLANNER_DEADLINE_SECONDS,
             )
@@ -492,7 +527,7 @@ class NarrationActivities:
             )
         stored = await ports.store.get_intro_frames(step.document_id)
         intro = stored if stored is not None else await self._intro_frames(step, document)
-        style = _style_of(document)
+        style = await _resolve_style(ports, step.project_id, document)
         cards = (
             {beat.beat: beat.card_line for beat in script.beats if beat.card_line} if script else {}
         )
@@ -620,8 +655,12 @@ def build_narration_activities(settings: Any, media: Any) -> NarrationActivities
     from thoth_control_plane.infrastructure.prompt_provider import OpenAICompatiblePromptProvider
     from thoth_control_plane.infrastructure.prompt_repository import PostgresPromptLabRepository
     from thoth_control_plane.infrastructure.report_store import ReportStore
+    from thoth_control_plane.infrastructure.skills_store import SkillStore
     from thoth_control_plane.infrastructure.studio_import_repository import (
         PostgresStudioImportRepository,
+    )
+    from thoth_control_plane.infrastructure.style_template_repository import (
+        PostgresStyleTemplateRepository,
     )
     from thoth_control_plane.infrastructure.usage_store import UsageStore
     from thoth_control_plane.infrastructure.workflow_run_store import WorkflowRunStore
@@ -755,6 +794,8 @@ def build_narration_activities(settings: Any, media: Any) -> NarrationActivities
             ),
             workspace_of=workspace_of,
             planner=planner,
+            style_templates=PostgresStyleTemplateRepository(database),
+            skills=SkillStore.connect(database),
         )
     )
 

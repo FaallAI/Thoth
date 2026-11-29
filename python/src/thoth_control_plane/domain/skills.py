@@ -24,6 +24,8 @@ MAX_SKILLS_PER_WORKSPACE = 50
 #: The most skill text one AI stage's prompt takes, whatever the workspace has turned on.
 MAX_SKILL_PROMPT_CHARS = 6_000
 SLUG_PATTERN = r"^[a-z0-9][a-z0-9-]{1,62}$"
+#: How a stage's prompt introduces the skill block.
+SKILLS_HEADING = "## Installed Workspace Skills"
 
 Slug = Annotated[str, Field(pattern=SLUG_PATTERN)]
 SkillName = Annotated[str, Field(min_length=1, max_length=120, pattern=r"^[^\r\n]+$")]
@@ -153,3 +155,8 @@ def format_active_skills(
             return text or block[:max_chars]
         text = joined
     return text
+
+
+def with_skills(prompt: str, skills_prompt: str) -> str:
+    """The prompt followed by the skill block, or the prompt untouched when there is none."""
+    return f"{prompt}\n\n{SKILLS_HEADING}\n{skills_prompt}" if skills_prompt else prompt

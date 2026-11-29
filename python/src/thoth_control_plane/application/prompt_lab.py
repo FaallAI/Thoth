@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Sequence
 from typing import Any
 from uuid import uuid4
@@ -27,7 +28,11 @@ from thoth_control_plane.domain.prompts import (
     SavePromptTemplateRequest,
     resolve_prompt_draft,
 )
-from thoth_control_plane.domain.style_templates import BUILT_IN_STYLES, StyleTemplate
+from thoth_control_plane.domain.style_templates import (
+    BUILT_IN_STYLES,
+    CUSTOM_TEMPLATE_ID_PATTERN,
+    StyleTemplate,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -81,10 +86,15 @@ class PromptLabService:
             raise PromptStageNotRegistered()
 
     def _require_variant(self, stage_id: str, variant: str) -> None:
-        """A variant names a style, and only a style's stage has one; the built-in styles are
-        the only ones until the style editor (deferred minor, 2026-11-10)."""
+        """A variant names a style, built-in or a workspace's own `tpl_*` (spec 2026-11-29,
+        4.1), and only a style's stage has one."""
         self._require_stage(stage_id)
-        if (stage_id == STYLE_STAGE) != (variant in BUILT_IN_STYLES):
+        if stage_id == STYLE_STAGE:
+            if variant not in BUILT_IN_STYLES and not re.fullmatch(
+                CUSTOM_TEMPLATE_ID_PATTERN, variant
+            ):
+                raise PromptStageNotRegistered()
+        elif variant:
             raise PromptStageNotRegistered()
 
     def _require_repository(self) -> PromptLabRepository:

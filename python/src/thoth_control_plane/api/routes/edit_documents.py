@@ -32,6 +32,7 @@ from thoth_control_plane.application.story_assist import (
     StoryAssistService,
     StoryAssistUnavailable,
 )
+from thoth_control_plane.auth.models import actor_workspace_id
 from thoth_control_plane.domain import Actor, EditDocument
 from thoth_control_plane.domain.edit_document_list import EditDocumentListPage
 from thoth_control_plane.domain.edit_document_operations import EditDocumentPatch
@@ -258,12 +259,15 @@ async def propose_story_assist(
     project_id: str,
     document_id: str,
     request: StoryAssistRequest,
-    _: Annotated[Actor, Depends(current_actor)],
+    actor: Annotated[Actor, Depends(current_actor)],
     service: Annotated[StoryAssistService, Depends(get_story_assist_service)],
 ) -> StoryAssistProposal | JSONResponse:
-    """One text proposal for a beat; nothing changes until the editor applies it."""
+    """One text proposal for a beat; nothing changes until the editor applies it. The caller's
+    workspace skills for Story Assist go into the prompt (spec 2026-11-29, 4.3)."""
     try:
-        return await service.propose(project_id, document_id, request)
+        return await service.propose(
+            project_id, document_id, request, actor_workspace_id(actor.actor_id)
+        )
     except EditDocumentNotFound as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND) from error
     except EditDocumentRevisionConflict as error:

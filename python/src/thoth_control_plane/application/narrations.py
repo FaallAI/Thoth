@@ -81,8 +81,11 @@ class NarrationService:
         preferences: Any,
         gateway: NarrationGateway | None,
         roles: Callable[[str, str], Awaitable[dict[str, str]]] | None = None,
+        styles: Any | None = None,
     ) -> None:
         self._roles = roles
+        #: The workspace templates (spec 2026-11-29, 4.1); None: only built-in styles preview.
+        self._styles = styles
         self._store = store
         self._documents = documents
         self._source_run = source_run
@@ -115,7 +118,15 @@ class NarrationService:
             return state
         return state.model_copy(update={"edited_beats": edited})
 
-    async def preview(self, project_id: str, document_id: str) -> EditDocumentV2:
+    async def _template(self, template_id: str, workspace_id: str | None) -> Any:
+        """A built-in style, else the workspace's own template, archived or not."""
+        if template_id in BUILT_IN_STYLES or self._styles is None or workspace_id is None:
+            return BUILT_IN_STYLES.get(template_id)
+        return await self._styles.get(template_id, workspace_id, include_archived=True)
+
+    async def preview(
+        self, project_id: str, document_id: str, workspace_id: str | None = None
+    ) -> EditDocumentV2:
         """The cut preview (spec 2026-11-10, 6): a styled draft as its waiting script will cut
         it, from the script's estimated timing. Computed on request, never saved."""
         try:
@@ -124,7 +135,9 @@ class NarrationService:
             raise NarrationRefused("no_script") from error
         document = await self._documents.get_latest(project_id, document_id)
         style = getattr(document, "style", None)
-        template = BUILT_IN_STYLES.get(style.template_id) if style is not None else None
+        template = (
+            await self._template(style.template_id, workspace_id) if style is not None else None
+        )
         if state.status != "awaiting_approval" or state.script is None or template is None:
             raise NarrationRefused("no_script")
         store = self._require()

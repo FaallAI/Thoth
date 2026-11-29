@@ -20,6 +20,7 @@ import httpx
 
 from thoth_control_plane import metering
 from thoth_control_plane.assembly.planner_shots import Sheet
+from thoth_control_plane.domain.skills import with_skills
 
 logger = logging.getLogger(__name__)
 
@@ -195,15 +196,18 @@ class PlannerModel:
         phrases: Sequence[PhraseAsk],
         shot_ids: set[str],
         card_ids: set[str],
+        skill_notes: str = "",
     ) -> list[PhraseAnswer]:
+        """`skill_notes`, the workspace's planner skills, follow the planner's own rules."""
         content = _content(sources, sheets, cards, script, phrases)
+        system = with_skills(SYSTEM_PROMPT, skill_notes)
         asked = {p.phrase_id for p in phrases}
         client = self._client or httpx.AsyncClient(timeout=TIMEOUT_SECONDS)
         try:
             for index, model in enumerate(self._models):
                 if index:
                     logger.warning("planner fallback model used model=%s", model)
-                raw = await self._answer(client, model, content)
+                raw = await self._answer(client, model, content, system)
                 if raw is not None:
                     self.model_used = model
                     return _clamp(raw, asked, shot_ids, card_ids)
@@ -213,11 +217,15 @@ class PlannerModel:
         raise PlannerUnavailable()
 
     async def _answer(
-        self, client: httpx.AsyncClient, model: str, content: list[dict[str, Any]]
+        self,
+        client: httpx.AsyncClient,
+        model: str,
+        content: list[dict[str, Any]],
+        system: str = SYSTEM_PROMPT,
     ) -> dict[str, Any] | None:
         for attempt in range(ATTEMPTS):
             try:
-                return await self._once(client, model, content)
+                return await self._once(client, model, content, system)
             except _Failed as failed:
                 if not failed.busy:
                     return None
@@ -227,12 +235,16 @@ class PlannerModel:
         return None
 
     async def _once(
-        self, client: httpx.AsyncClient, model: str, content: list[dict[str, Any]]
+        self,
+        client: httpx.AsyncClient,
+        model: str,
+        content: list[dict[str, Any]],
+        system: str = SYSTEM_PROMPT,
     ) -> dict[str, Any]:
         body = {
             "model": model,
             "messages": [
-                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "system", "content": system},
                 {"role": "user", "content": content},
             ],
             "response_format": {"type": "json_object"},

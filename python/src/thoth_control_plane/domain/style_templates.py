@@ -19,6 +19,8 @@ from thoth_control_plane.domain.narration import BEAT_ORDER, BeatId
 HeadingPlace = Literal["title_top", "title", "title_lower", "card"]
 #: Where a template came from (spec 2026-11-29, 2.1): code, an edit, a prompt or the gallery.
 StyleOrigin = Literal["built_in", "custom", "prompt", "gallery"]
+#: A workspace's own template id; the built-in ones keep their short names.
+CUSTOM_TEMPLATE_ID_PATTERN = r"^tpl_[0-9a-f]{24}$"
 
 
 class BeatLook(StrictModel):

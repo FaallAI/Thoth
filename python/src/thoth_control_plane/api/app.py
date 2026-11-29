@@ -249,6 +249,7 @@ def _story_assist_service(app: FastAPI, gateway: Any) -> StoryAssistService:
         prompts=app.state.prompt_lab_service,
         context=app.state.workflow_studio_service.story_context,
         gateway=gateway,
+        skills=getattr(app.state, "skill_store", None),
     )
 
 
@@ -263,6 +264,14 @@ def _style_templates(settings: Settings) -> Any:
     if database is None:
         return MemoryStyleTemplateRepository()
     return PostgresStyleTemplateRepository(database.get_secret_value())
+
+
+def _skill_store(settings: Settings) -> Any:
+    """Workspace skills (spec 2026-11-29): none without the editor database."""
+    from thoth_control_plane.infrastructure.skills_store import SkillStore
+
+    database = settings.THOTH_EDITOR_DATABASE_URL
+    return SkillStore.connect(database.get_secret_value()) if database is not None else None
 
 
 def _narration_service(app: FastAPI, settings: Settings, gateway: Any) -> NarrationService:
@@ -290,6 +299,7 @@ def _narration_service(app: FastAPI, settings: Settings, gateway: Any) -> Narrat
         roles=roles,
         preferences=app.state.prompt_proposal_service,
         gateway=gateway,
+        styles=getattr(app.state, "style_templates", None),
     )
 
 
@@ -461,6 +471,7 @@ def create_app(
     app.state.studio_review_service = StudioReviewService(studio_review_repository)
     app.state.studio_import_service = StudioImportService(studio_import_repository)
     app.state.style_templates = _style_templates(settings)
+    app.state.skill_store = _skill_store(settings)
     app.state.source_account_store = source_account_store or _source_account_store(settings)
     app.state.account_profiles = account_profiles or _account_profiles(settings)
     # A missing database only makes report downloads answer 503; the rest still serves.

@@ -91,11 +91,15 @@ class Planner:
         materials: StudioMaterials,
         voices: Sequence[Any],
         band: tuple[float, float] = (MIN_PHRASE_SECONDS, MAX_PHRASE_SECONDS),
+        skill_notes: str = "",
     ) -> DraftPlan | None:
         """The draft's plan, stored before it is returned; None when it cannot be made. `band` is
-        the style's phrase lengths (spec 2026-11-17)."""
+        the style's phrase lengths (spec 2026-11-17); `skill_notes` the workspace's planner
+        skills (spec 2026-11-29). A reused beat keeps its picks: notes reach fresh beats."""
         try:
-            return await self._plan(project_id, document_id, document, materials, voices, band)
+            return await self._plan(
+                project_id, document_id, document, materials, voices, band, skill_notes
+            )
         except Exception as error:
             logger.warning(
                 "planner unavailable; cutting on phrases only error=%s", type(error).__name__
@@ -110,6 +114,7 @@ class Planner:
         materials: StudioMaterials,
         voices: Sequence[Any],
         band: tuple[float, float] = (MIN_PHRASE_SECONDS, MAX_PHRASE_SECONDS),
+        skill_notes: str = "",
     ) -> DraftPlan:
         stored = await self._store.get_plan(document_id)
         kept = {beat.beat: beat for beat in stored.beats} if stored else {}
@@ -167,7 +172,7 @@ class Planner:
                     beat=voice.beat, words_key=words_key(voice.words), phrases=phrases
                 )
             answers, model_used = await self._ask(
-                shots, cards, files, sources, voices, asks, directory
+                shots, cards, files, sources, voices, asks, directory, skill_notes
             )
         # Answers belong to this call's phrases only; a reused beat keeps its picks, less any
         # shot or card the draft no longer has (final review, 2026-11-13).
@@ -403,6 +408,7 @@ class Planner:
         voices: Sequence[Any],
         asks: list[tuple[str, PlanPhrase]],
         directory: Path,
+        skill_notes: str = "",
     ) -> tuple[list[PhraseAnswer], str | None]:
         if self._model is None or not asks:
             return [], None
@@ -430,6 +436,8 @@ class Planner:
                 [PhraseAsk(p.phrase_id, beat, p.text) for beat, p in asks],
                 {s.shot_id for s in shots},
                 {c.card_id for c in cards},
+                # An older model fake takes no notes; only skills that exist are sent.
+                **({"skill_notes": skill_notes} if skill_notes else {}),
             )
         except PlannerUnavailable:
             logger.warning("planner model unavailable; soundbites only")
