@@ -30,7 +30,7 @@ from thoth_control_plane.domain.edit_document_v2 import EditDocumentV2
 from thoth_control_plane.domain.models import OpaqueId, StrictModel
 from thoth_control_plane.domain.narration import NarrationState
 from thoth_control_plane.domain.style_apply import style_operations
-from thoth_control_plane.domain.style_templates import StyleTemplate
+from thoth_control_plane.domain.style_templates import StyleOrigin, StyleTemplate
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +60,10 @@ class StyleSummary(StrictModel):
     template_id: OpaqueId
     name: Annotated[str, Field(min_length=1, max_length=120)]
     revision: Annotated[int, Field(gt=0)]
+    origin: StyleOrigin = "built_in"
+    description: str = ""
+    #: A workspace's own template can be edited; a built-in one only duplicated.
+    editable: bool = False
 
 
 class ApplyStyleRequest(StrictModel):
@@ -90,7 +94,14 @@ class StyleService:
 
     async def list(self, workspace_id: str) -> list[StyleSummary]:
         return [
-            StyleSummary(template_id=t.template_id, name=t.name, revision=t.revision)
+            StyleSummary(
+                template_id=t.template_id,
+                name=t.name,
+                revision=t.revision,
+                origin=t.origin,
+                description=t.description,
+                editable=t.origin != "built_in",
+            )
             for t in await self._templates.list_for(workspace_id)
         ]
 
