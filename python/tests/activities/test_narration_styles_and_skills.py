@@ -217,11 +217,18 @@ def test_a_skill_store_outage_still_writes_the_script(caplog: pytest.LogCaptureF
 # --- the planner model ------------------------------------------------------------------------
 
 
-async def test_the_planner_model_reads_skill_notes_after_its_own_rules() -> None:
+async def test_the_planner_reads_skill_notes_between_its_rules_and_its_answer_shape() -> None:
+    # Codex review (2026-11-29): the skills sit between the rules and "Return JSON only:".
     from tests.assembly.test_planner_model import GOOD, Recorder, answer, model
     from tests.assembly.test_planner_model import ask as ask_model
-    from thoth_control_plane.assembly.adapters.planner_model import SYSTEM_PROMPT
+    from thoth_control_plane.assembly.adapters.planner_model import (
+        ANSWER_CONTRACT,
+        PLANNER_RULES,
+        SYSTEM_PROMPT,
+    )
 
+    assert f"{PLANNER_RULES}\n\n{ANSWER_CONTRACT}" == SYSTEM_PROMPT
+    assert "Return JSON only:" in ANSWER_CONTRACT and "Return JSON only:" not in PLANNER_RULES
     plain = Recorder([answer(GOOD)])
     await ask_model(model(plain))
     assert plain.bodies[0]["messages"][0]["content"] == SYSTEM_PROMPT
@@ -230,8 +237,11 @@ async def test_the_planner_model_reads_skill_notes_after_its_own_rules() -> None
     planner = model(noted)
     await planner.ask(*_ask_args(), skill_notes="### Skill: Crowd\nCut to the crowd.")
     system = noted.bodies[0]["messages"][0]["content"]
-    assert system.startswith(SYSTEM_PROMPT)
-    assert system.endswith("## Installed Workspace Skills\n### Skill: Crowd\nCut to the crowd.")
+    assert system == (
+        f"{PLANNER_RULES}\n\n## Installed Workspace Skills\n### Skill: Crowd\n"
+        f"Cut to the crowd.\n\n{ANSWER_CONTRACT}"
+    )
+    assert system.index("### Skill: Crowd") < system.index("Return JSON only:")
 
 
 def _ask_args() -> tuple[Any, ...]:

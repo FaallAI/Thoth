@@ -25,8 +25,8 @@ class StyleGenerateInput(StrictModel):
     project_id: ProjectId
     provider_id: str
     model_id: str
-    #: Room for the field guide and the base template's JSON.
-    system: Annotated[str, Field(min_length=1, max_length=16_000)]
+    #: Room for the field guide and the base template's JSON, a 12,000-character starter too.
+    system: Annotated[str, Field(min_length=1, max_length=24_000)]
     user: Annotated[str, Field(min_length=1, max_length=12_000)]
 
 

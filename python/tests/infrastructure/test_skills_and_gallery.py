@@ -282,3 +282,27 @@ def test_the_gallery_refuses_what_the_checks_refuse(gallery: GalleryStore) -> No
             requested_by="u",
         )
     assert gallery.get_request("gpr_" + "0" * 24) is None
+
+
+def test_a_racing_second_decision_never_publishes_twice(
+    gallery: GalleryStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Codex review (2026-11-29): two clicks that both read "pending" before either committed.
+    from thoth_control_plane.infrastructure.skills_models import GalleryPublishRequestRow
+
+    pending = request(gallery)
+    gallery.approve(pending.request_id, "u_creator", "@c", snapshot("first"))
+    monkeypatch.setattr(
+        GalleryStore,
+        "_pending",
+        lambda self, session, request_id: session.get(GalleryPublishRequestRow, request_id),
+    )
+
+    with pytest.raises(PublishRequestDecided):
+        gallery.approve(pending.request_id, "u_other", "@c", snapshot("second"))
+    with pytest.raises(PublishRequestDecided):
+        gallery.decline(pending.request_id, "u_other")
+
+    assert [(i.name, i.version) for i in gallery.list_published()] == [("first", 1)]
+    decided = gallery.get_request(pending.request_id)
+    assert (decided.status, decided.decided_by) == ("approved", "u_creator")

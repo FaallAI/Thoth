@@ -12,10 +12,11 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import create_engine, func, select
+from sqlalchemy import create_engine, func, select, update
 from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm.attributes import set_committed_value
 
 from thoth_control_plane.domain.gallery import (
     GALLERY_KINDS,
@@ -324,10 +325,36 @@ class GalleryStore:
             raise PublishRequestDecided(request_id)
         return row
 
-    def _decide(self, row: GalleryPublishRequestRow, status: str, decided_by: str) -> None:
-        row.status = _check(status, PUBLISH_REQUEST_STATUSES, "publish request status")
-        row.decided_by = decided_by
-        row.decided_at = self._clock()
+    def _decide(
+        self,
+        session: Session,
+        row: GalleryPublishRequestRow,
+        status: str,
+        decided_by: str,
+        gallery_id: str | None = None,
+    ) -> None:
+        """Move the request out of `pending` in one conditional UPDATE: of two decisions that
+        both read it pending, only one moves it; the other gets PublishRequestDecided."""
+        values = {
+            "status": _check(status, PUBLISH_REQUEST_STATUSES, "publish request status"),
+            "decided_by": decided_by,
+            "decided_at": self._clock(),
+            "gallery_id": gallery_id,
+        }
+        session.flush()  # a request made and published in one step is written first
+        moved = session.execute(
+            update(GalleryPublishRequestRow)
+            .where(
+                GalleryPublishRequestRow.request_id == row.request_id,
+                GalleryPublishRequestRow.status == "pending",
+            )
+            .values(values)
+            .execution_options(synchronize_session=False)
+        )
+        if moved.rowcount != 1:
+            raise PublishRequestDecided(row.request_id)
+        for key, value in values.items():
+            set_committed_value(row, key, value)
 
     def _publish(
         self,
@@ -347,8 +374,11 @@ class GalleryStore:
             )
             .order_by(GalleryItemRow.version.desc())
         ).first()
+        gallery_id = previous.gallery_id if previous else _new_id("gal")
+        # Claimed before the item is written, so a lost race inserts no second version.
+        self._decide(session, row, "approved", decided_by, gallery_id)
         item = GalleryItemRow(
-            gallery_id=previous.gallery_id if previous else _new_id("gal"),
+            gallery_id=gallery_id,
             version=previous.version + 1 if previous else 1,
             kind=row.kind,
             slug=snapshot.slug,
@@ -361,8 +391,6 @@ class GalleryStore:
             published_at=self._clock(),
         )
         session.add(item)
-        self._decide(row, "approved", decided_by)
-        row.gallery_id = item.gallery_id
         return item
 
     def approve(
@@ -377,7 +405,7 @@ class GalleryStore:
     def decline(self, request_id: str, decided_by: str) -> GalleryPublishRequest:
         with self._sessions.begin() as session:
             row = self._pending(session, request_id)
-            self._decide(row, "declined", decided_by)
+            self._decide(session, row, "declined", decided_by)
             return _request(row)
 
     def get_request(self, request_id: str) -> GalleryPublishRequest | None:

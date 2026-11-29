@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated, Any, Literal, get_args
 
-from pydantic import Field
+from pydantic import Field, StringConstraints
 
 from thoth_control_plane.domain.models import OpaqueId, StrictModel
 
@@ -19,7 +19,8 @@ GALLERY_KINDS: frozenset[str] = frozenset(get_args(GalleryKind))
 PublishRequestStatus = Literal["pending", "approved", "declined"]
 PUBLISH_REQUEST_STATUSES: frozenset[str] = frozenset(get_args(PublishRequestStatus))
 PublishDecision = Literal["approve", "decline"]
-Credit = Annotated[str, Field(min_length=1, max_length=120)]
+#: Stripped first, so a blank credit is refused (422) instead of failing the 0037 CHECK.
+Credit = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 
 
 class GallerySnapshot(StrictModel):

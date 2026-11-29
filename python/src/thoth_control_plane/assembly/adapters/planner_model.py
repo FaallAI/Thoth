@@ -33,7 +33,7 @@ BUSY = frozenset({429, 502, 503})
 MAX_BASE = 3
 
 #: Prompt v3 of the trial (2026-11-13), word for word (re-wrapped): the rules the judging taught.
-SYSTEM_PROMPT = """\
+PLANNER_RULES = """\
 You choose what to show under each narration phrase of an Indonesian news short video (9:16).
 Candidates are the numbered video shots (S12) on the source sheets and the draft's cards (C3) on
 the CARDS sheet:
@@ -91,14 +91,18 @@ Rules, from the editor who judges this:
    phrases) instead of the talking head: even when the main speaker says those words (the one
    exception to rule 1) and even when "WHO IS ON SCREEN IN EACH SHOT" lists the shot as "other
    people". Cut only to footage that directly shows the phrase; return to MAIN for the
-   speaker's own opinion, reaction or summary.
+   speaker's own opinion, reaction or summary."""
 
+#: The answer's shape stays last, after any workspace skills (Codex review, 2026-11-29).
+ANSWER_CONTRACT = """\
 For every phrase answer:
 - base: list of S ids; overlay: list with at most one C id;
 - fit: "shows" or "none" (none only when both lists are empty);
 - why: one short sentence in Indonesian naming what is visible, or what is missing.
 Return JSON only: {"phrases": [{"id": "P1", "base": ["S3"], "overlay": ["C2"], "fit": "shows",
 "why": "..."}]}"""
+
+SYSTEM_PROMPT = f"{PLANNER_RULES}\n\n{ANSWER_CONTRACT}"
 
 
 @dataclass(frozen=True)
@@ -198,9 +202,10 @@ class PlannerModel:
         card_ids: set[str],
         skill_notes: str = "",
     ) -> list[PhraseAnswer]:
-        """`skill_notes`, the workspace's planner skills, follow the planner's own rules."""
+        """`skill_notes`, the workspace's planner skills, follow the planner's own rules and
+        come before the answer's shape."""
         content = _content(sources, sheets, cards, script, phrases)
-        system = with_skills(SYSTEM_PROMPT, skill_notes)
+        system = f"{with_skills(PLANNER_RULES, skill_notes)}\n\n{ANSWER_CONTRACT}"
         asked = {p.phrase_id for p in phrases}
         client = self._client or httpx.AsyncClient(timeout=TIMEOUT_SECONDS)
         try:

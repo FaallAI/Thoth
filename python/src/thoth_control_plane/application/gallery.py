@@ -12,7 +12,7 @@ import json
 import logging
 from typing import Annotated, Any
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from thoth_control_plane.application.skills import SkillNotFound, SkillService
 from thoth_control_plane.application.styles import StyleTemplateService, StyleTemplateView
@@ -60,8 +60,13 @@ class PublishRequestCreate(StrictModel):
 
 class PublishDecisionRequest(StrictModel):
     decision: PublishDecision
-    #: How the creator wants to be credited; the proposed credit when none.
+    #: How the creator wants to be credited; the proposed credit when none or blank.
     creator_credit: Credit | None = None
+
+    @field_validator("creator_credit", mode="before")
+    @classmethod
+    def _blank_is_none(cls, value: object) -> object:
+        return None if isinstance(value, str) and not value.strip() else value
 
 
 class GalleryInstallResult(StrictModel):
@@ -127,6 +132,9 @@ class GalleryService:
         except SkillNotFound as error:
             raise GalleryNotFound() from error
         draft = SkillDraft(**{name: getattr(skill, name) for name in SkillDraft.model_fields})
+        if draft.template_id not in BUILT_IN_STYLES:
+            # A workspace's own template id means nothing in the installing workspace.
+            draft = draft.model_copy(update={"template_id": None})
         return skill.revision, GallerySnapshot(
             slug=skill.slug,
             name=skill.name,
@@ -165,7 +173,10 @@ class GalleryService:
         return request
 
     async def list_requests(self, principal: Principal) -> list[GalleryPublishRequest]:
-        workspace = None if is_platform_admin(principal) else principal.workspace_id
+        # Every workspace's requests only for an admin-scoped caller; a bootstrap owner's
+        # read token sees its own workspace's, like anyone else's (Codex review, 2026-11-29).
+        admin = is_platform_admin(principal) and "admin" in principal.scopes
+        workspace = None if admin else principal.workspace_id
         return await asyncio.to_thread(self._ready().list_requests, workspace)
 
     async def decide(

@@ -315,3 +315,22 @@ async def test_without_a_workflow_runtime_generation_is_unavailable() -> None:
     )
     with pytest.raises(StyleGenerateUnavailable):
         await generator.generate("ws_a", ask())
+
+
+async def test_a_custom_base_with_the_longest_starter_still_reaches_the_model() -> None:
+    # Codex review (2026-11-29): a valid 12,000-character starter must not fail the input cap.
+    style_a = BUILT_IN_STYLES["style_a"]
+    base = style_a.model_copy(
+        update={
+            "template_id": "tpl_" + "1" * 24,
+            "origin": "custom",
+            "narration": style_a.narration.model_copy(update={"starter": "x" * 12_000}),
+        }
+    )
+    templates = MemoryStyleTemplateRepository({"ws_a": [base]})
+    generator, gateway, _ = service(templates=templates)
+
+    await generator.generate("ws_a", ask(base_template_id=base.template_id))
+
+    (sent,) = gateway.inputs
+    assert "x" * 12_000 in sent.system

@@ -391,3 +391,70 @@ async def test_only_a_platform_admin_browses_the_candidates(api) -> None:
         ("skill", "ws_a", "Calm News"),
         ("style_template", "ws_b", "B's Own"),
     ]
+
+
+# --- Codex review of master..5ccfcd4f ---------------------------------------------------------
+
+#: A bootstrap owner whose token lacks the admin scope.
+BOOTSTRAP_READER = {"Authorization": "Bearer ws_bootstrap:owner:read"}
+
+
+async def test_a_bootstrap_owner_without_the_admin_scope_sees_only_its_own_requests(api) -> None:
+    async with api:
+        theirs = await _skill(api, A)
+        mine = await _skill(api, ADMIN)
+        asked = await api.post(REQUESTS, json=_request(theirs), headers=ADMIN)
+        assert asked.status_code == 201
+        own = await api.post(REQUESTS, json=_request(mine, "ws_bootstrap"), headers=ADMIN)
+        assert own.status_code == 201
+
+        listed = (await api.get(REQUESTS, headers=BOOTSTRAP_READER)).json()
+        everything = (await api.get(REQUESTS, headers=ADMIN)).json()
+    assert [r["source_workspace_id"] for r in listed] == ["ws_bootstrap"]
+    assert sorted(r["source_workspace_id"] for r in everything) == ["ws_a", "ws_bootstrap"]
+
+
+async def test_a_blank_proposed_credit_is_refused_not_a_server_error(api) -> None:
+    async with api:
+        skill = await _skill(api, A)
+        blank = await api.post(
+            REQUESTS, json=_request(skill) | {"proposed_credit": "   "}, headers=ADMIN
+        )
+    assert blank.status_code == 422
+
+
+async def test_a_blank_creator_credit_falls_back_to_the_proposed_one(api) -> None:
+    async with api:
+        skill = await _skill(api, A)
+        pending = (await api.post(REQUESTS, json=_request(skill), headers=ADMIN)).json()
+        approved = await api.post(
+            f"{REQUESTS}/{pending['request_id']}/decide",
+            json={"decision": "approve", "creator_credit": "   "},
+            headers=A,
+        )
+        assert approved.status_code == 200, approved.text
+        (item,) = (await api.get(GALLERY, headers=B)).json()
+    assert item["creator_credit"] == "@kreator"
+
+
+async def test_a_published_skill_drops_a_private_template_but_keeps_a_built_in(api) -> None:
+    async with api:
+        names = {"tpl_" + "a" * 24: "Private Tie", "style_b": "Built In Tie"}
+        for template_id, name in names.items():
+            made = await api.post(
+                SKILLS,
+                json={"name": name, "instructions": "x", "template_id": template_id},
+                headers=ADMIN,
+            )
+            assert made.status_code == 201, made.text
+            published = await api.post(
+                REQUESTS,
+                json=_request(made.json(), "ws_bootstrap"),
+                headers=ADMIN,
+            )
+            assert published.json()["status"] == "approved"
+        items = (await api.get(GALLERY, params={"kind": "skill"}, headers=B)).json()
+    assert {i["name"]: i["payload"]["template_id"] for i in items} == {
+        "Private Tie": None,
+        "Built In Tie": "style_b",
+    }
