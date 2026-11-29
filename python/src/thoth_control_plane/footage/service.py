@@ -382,10 +382,13 @@ def select_batch(
     total: int,
     size: int,
     per_query: int = PER_QUERY,
+    attempted: Counter[str] | None = None,
 ) -> list[CandidateView]:
     """Up to `size` candidates within the per-query and total caps (spec F6): each pick goes to
-    the least-served query (admitted plus taken; ties in object order), so every query gets its
-    first turn before any gets a second, across batches too."""
+    the least-served query (admitted plus taken), then the least-screened (`attempted` plus
+    taken; ties in object order), so every query gets its first turn before any gets a second,
+    across batches too, even when the earlier turns kept nothing (wf_3bde7dc3)."""
+    tried = attempted if attempted is not None else Counter()
     batch: list[CandidateView] = []
     taken: Counter[str] = Counter()
     while len(batch) < size and total + len(batch) < MAX_FOOTAGE:
@@ -396,7 +399,7 @@ def select_batch(
         ]
         if not open_queries:
             break
-        query = min(open_queries, key=lambda q: admitted[q] + taken[q])
+        query = min(open_queries, key=lambda q: (admitted[q] + taken[q], tried[q] + taken[q]))
         batch.append(queues[query].pop(0))
         taken[query] += 1
     return batch
@@ -1416,8 +1419,9 @@ class FootageBuilder:
         per_query = MAX_FOOTAGE if carousel else PER_QUERY
         total = sum(admitted.values())
         screened = 0
+        attempted: Counter[str] = Counter()
         while total < MAX_FOOTAGE and time.monotonic() - started < self._deadline:
-            batch = select_batch(queues, admitted, total, self._concurrency, per_query)
+            batch = select_batch(queues, admitted, total, self._concurrency, per_query, attempted)
             if not batch:
                 break
             # A failure (a missing tool) cancels the siblings, so none decides during a retry.
@@ -1438,6 +1442,7 @@ class FootageBuilder:
                 if ok:
                     admitted[quota_key(candidate)] += 1
                     total += 1
+                attempted[quota_key(candidate)] += 1
                 screened += 1
                 await progress.step("footage.screen_clips", n=screened, total=total_pending)
             for query in state.displaced:  # a cleaner copy took its place (spec 9.4)

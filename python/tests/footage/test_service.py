@@ -312,6 +312,63 @@ def test_select_batch_rounds_across_queries_and_respects_the_caps() -> None:
     assert select_batch({"a": [view("x", "a")]}, Counter(), total=8, size=3) == []  # 10.6
 
 
+def test_a_query_screened_without_a_keep_waits_for_the_unscreened() -> None:
+    # wf_3bde7dc3: three queries kept nothing, so the fourth and the OCR trace never had a turn.
+    from collections import Counter
+
+    from thoth_control_plane.footage.service import OCR_TRACED, select_batch
+
+    def four() -> dict[str, list[Any]]:
+        return {q: [_view(url=f"{q}1", query=q), _view(url=f"{q}2", query=q)] for q in "abcd"}
+
+    tried = Counter({"a": 1, "b": 1, "c": 1})
+    queues = four()
+    for q in "abc":  # batch one screened their first clips and kept none
+        queues[q].pop(0)
+    picked = select_batch(queues, Counter(), total=0, size=3, attempted=tried)
+    assert [c.url for c in picked] == ["d1", "a2", "b2"]
+    queues = {q: queue[1:] for q, queue in four().items()}
+    queues[OCR_TRACED] = [_view(url="t1", query=OCR_TRACED)]
+    every = Counter(dict.fromkeys("abcd", 1))
+    assert select_batch(queues, Counter(), total=0, size=1, attempted=every)[0].url == "t1"
+    plain = select_batch(four(), Counter(), total=0, size=3)  # no record: the old order
+    assert [c.url for c in plain] == ["a1", "b1", "c1"]
+
+
+async def test_a_fourth_query_is_screened_before_the_rejected_get_a_second_turn(
+    store: FootageStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:  # wf_3bde7dc3: the fourth query ("Para Perasuk FFI 2026") never had a turn
+    texts = {
+        "FFI 2026 3 jari": STAGE,
+        "Fadli Zon menyangkal 1998": DENIAL,
+        "Irini Dewi Wanti FFI": IRINI,
+        "Ernest Prakasa standup": ERNEST,
+    }
+    owners = ["satu", "dua", "tiga", "empat"]
+    results = {
+        ("tiktok", query): [
+            _video(2 * n + 1, caption=text, owner=owners[n]),
+            _video(2 * n + 2, caption=f"{text} part 2", owner=f"{owners[n]}lagi"),
+        ]
+        for n, (query, text) in enumerate(texts.items())
+    }
+    _ocr_credits(monkeypatch, {f"@{owner}/": [["Breaking News"]] for owner in owners[:3]})
+    downloader = Downloader()
+    builder = _builder(
+        store,
+        search=Search(results),
+        downloader=downloader,
+        card=Cards(_ffi()),
+        context_enabled=True,
+    )
+    builder._concurrency = 3
+    await builder.build(_inputs(tmp_path))
+    order = [url for url, _ in downloader.calls]
+    second = {_url(2 * n + 2, f"{owner}lagi") for n, owner in enumerate(owners)}
+    assert _url(7, "empat") in order[3:6]  # the fourth query's first clip, in batch two
+    assert len(second & set(order[3:6])) == 2
+
+
 async def test_text_gates_and_story_gate_touch_no_media(
     store: FootageStore, tmp_path: Path
 ) -> None:
