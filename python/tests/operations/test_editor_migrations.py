@@ -67,6 +67,7 @@ def test_editor_migrations_stay_explicit_forward_only_sql_files() -> None:
         "0034_footage_said.sql",
         "0035_footage_relation.sql",
         "0036_stressed_voice_model.sql",
+        "0037_style_templates_and_skills.sql",
     ]
     for name in MIGRATION_FILES:
         sql = migration(name).lower()
@@ -586,3 +587,24 @@ def test_narration_joins_every_prompt_stage_check() -> None:
 
     assert sql.count("DROP CONSTRAINT") == 6
     assert sql.count("'story_assist', 'narration_script'") == 6
+
+
+def test_style_templates_and_skills_are_additive_with_closed_checks() -> None:
+    """Style templates slice 1 (spec 2026-11-29, 3): one nullable column, three new tables whose
+    CHECKs the stores mirror."""
+    sql = " ".join(migration("0037_style_templates_and_skills.sql").split())
+
+    assert "ALTER TABLE style_templates ADD COLUMN archived_at TIMESTAMPTZ;" in sql
+    for table in ("workspace_skills", "gallery_items", "gallery_publish_requests"):
+        assert f"CREATE TABLE {table}" in sql
+    assert sql.count("REFERENCES workspaces(workspace_id)") == 3
+    assert (
+        "origin TEXT NOT NULL DEFAULT 'custom' CHECK (origin IN ('built_in', 'custom', 'gallery'))"
+        in sql
+    )
+    assert "targets JSONB NOT NULL DEFAULT '[\"narration_script\"]'" in sql
+    assert "UNIQUE (workspace_id, slug)" in sql
+    assert sql.count("kind TEXT NOT NULL CHECK (kind IN ('style_template', 'skill'))") == 2
+    assert "PRIMARY KEY (gallery_id, version)" in sql
+    assert "status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'declined'))" in sql
+    assert "DROP" not in sql and "DELETE" not in sql and "UPDATE" not in sql  # purely additive

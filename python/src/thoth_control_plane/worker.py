@@ -39,6 +39,7 @@ from thoth_control_plane.activities.prompt_proposal import (
     build_prompt_proposal_activity,
 )
 from thoth_control_plane.activities.story_assist import StoryAssistActivity
+from thoth_control_plane.activities.style_generate import StyleGenerateActivity
 from thoth_control_plane.config import Settings, SettingsValidationError
 from thoth_control_plane.footage.adapters.embedder import load_model
 from thoth_control_plane.infrastructure.media_store import (
@@ -63,6 +64,7 @@ from thoth_control_plane.operations.yt_dlp_version import check_freshness
 from thoth_control_plane.workflows import SourceInvestigationWorkflow
 from thoth_control_plane.workflows.prompt_proposal import PromptProposalWorkflow
 from thoth_control_plane.workflows.story_assist import StoryAssistWorkflow
+from thoth_control_plane.workflows.style_generate import StyleGenerateWorkflow
 
 logger = logging.getLogger(__name__)
 
@@ -252,13 +254,20 @@ def build_prompt_proposal_worker(
         secrets=secrets,
     )
     activity = build_prompt_proposal_activity(repository=repository, provider=provider_adapter)
-    # Story Assist shares the queue and the credentials (spec 2026-10-27, 7).
+    # Story Assist shares the queue and the credentials (spec 2026-10-27, 7), and so does
+    # prompt to template (spec 2026-11-29, 4.2).
     assist = StoryAssistActivity(provider=provider_adapter)
+    generate = StyleGenerateActivity(provider=provider_adapter)
     return Worker(
         client,
         task_queue=PROMPT_PROPOSAL_TASK_QUEUE,
-        workflows=[PromptProposalWorkflow, StoryAssistWorkflow],
-        activities=[activity.run, assist.run, *narration_registrations(narration)[2]],
+        workflows=[PromptProposalWorkflow, StoryAssistWorkflow, StyleGenerateWorkflow],
+        activities=[
+            activity.run,
+            assist.run,
+            generate.run,
+            *narration_registrations(narration)[2],
+        ],
         max_concurrent_activities=1,
     )
 

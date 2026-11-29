@@ -49,7 +49,7 @@ from thoth_control_plane.domain.prompts import (
     STYLE_STAGE,
     PromptStarterDefinition,
 )
-from thoth_control_plane.domain.style_templates import BUILT_IN_STYLES
+from thoth_control_plane.domain.style_templates import BUILT_IN_STYLES, StyleTemplate
 
 PASSTHROUGH_REPO_ERRORS = (
     PromptIdempotencyConflict,
@@ -91,12 +91,13 @@ class PromptProposalService:
         return tuple(provider for provider in self._catalog if provider.enabled)
 
     def get_starter(
-        self, stage_id: str, variant: str | None = None
+        self, stage_id: str, variant: str | None = None, style: StyleTemplate | None = None
     ) -> PromptStarterDefinition | None:
+        """`style` is the caller's workspace template the variant names, when it has one."""
         if stage_id == STYLE_STAGE:
-            # A style's script starts from that style's own starter (spec 2026-11-10). Only the
-            # built-in styles exist until the style editor.
-            style = BUILT_IN_STYLES.get(variant or "")
+            # A style's script starts from that style's own starter (spec 2026-11-10): a
+            # built-in one, or the workspace's own template (spec 2026-11-29).
+            style = style or BUILT_IN_STYLES.get(variant or "")
             if style is None:
                 return None
             return PromptStarterDefinition(

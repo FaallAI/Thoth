@@ -1,0 +1,85 @@
+// Workspace style templates, skills and the gallery (spec 2026-11-29, 5).
+import type { components } from "@/api/generated/control-plane";
+
+type Schemas = components["schemas"];
+export type StyleTemplateView = Schemas["StyleTemplateView"];
+export type StyleTemplateBody = Schemas["CreateStyleTemplateRequest"];
+export type StyleGenerateResult = Schemas["StyleGenerateResult"];
+export type WorkspaceSkill = Schemas["WorkspaceSkill"];
+export type SkillView = Schemas["SkillView"];
+export type SkillCreate = Schemas["SkillCreate"];
+export type SkillPatch = Schemas["SkillPatch"];
+export type SkillTarget = NonNullable<WorkspaceSkill["targets"]>[number];
+export type GalleryItem = Schemas["GalleryItem"];
+export type GalleryKind = GalleryItem["kind"];
+export type GalleryInstallResult = Schemas["GalleryInstallResult"];
+export type GalleryPublishRequest = Schemas["GalleryPublishRequest"];
+export type GalleryCandidate = Schemas["GalleryCandidate"];
+export type PublishRequestCreate = Schemas["PublishRequestCreate"];
+
+/** Why a request failed: the HTTP status and the server's fixed code; its own words are dropped. */
+export class TemplatesRequestError extends Error {
+  readonly status: number;
+  readonly code: string | null;
+
+  constructor(status: number, code: string | null) {
+    super(code ?? `templates_request_failed_${status}`);
+    this.name = "TemplatesRequestError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+type Fetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+
+export function createTemplatesClient(doFetch: Fetch = (input, init) => fetch(input, init)) {
+  async function call<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+    const response = await doFetch(path, {
+      method,
+      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    if (!response.ok) {
+      const detail = await response.json().then((raw) => raw?.detail, () => null);
+      throw new TemplatesRequestError(response.status, typeof detail?.code === "string" ? detail.code : null);
+    }
+    return (response.status === 204 ? undefined : await response.json()) as T;
+  }
+  const id = encodeURIComponent;
+
+  return {
+    listTemplates: () => call<StyleTemplateView[]>("/api/v1/styles"),
+    createTemplate: (body: StyleTemplateBody) => call<StyleTemplateView>("/api/v1/styles", "POST", body),
+    duplicateTemplate: (templateId: string) => call<StyleTemplateView>(`/api/v1/styles/${id(templateId)}/duplicate`, "POST"),
+    updateTemplate: (templateId: string, body: StyleTemplateBody & { base_revision: number }) => {
+      const { origin: _origin, ...fields } = body;
+      return call<StyleTemplateView>(`/api/v1/styles/${id(templateId)}`, "PUT", fields);
+    },
+    archiveTemplate: (templateId: string) => call<void>(`/api/v1/styles/${id(templateId)}`, "DELETE"),
+    generateTemplate: (projectId: string, prompt: string, baseTemplateId?: string) =>
+      call<StyleGenerateResult>("/api/v1/styles/generate", "POST", {
+        project_id: projectId,
+        prompt,
+        ...(baseTemplateId ? { base_template_id: baseTemplateId } : {}),
+      }),
+    listSkills: () => call<WorkspaceSkill[]>("/api/v1/skills"),
+    getSkill: (skillId: string) => call<SkillView>(`/api/v1/skills/${id(skillId)}`),
+    createSkill: (body: SkillCreate) => call<WorkspaceSkill>("/api/v1/skills", "POST", body),
+    importSkill: (markdown: string) => call<WorkspaceSkill>("/api/v1/skills/import", "POST", { markdown }),
+    patchSkill: (skillId: string, patch: SkillPatch) => call<WorkspaceSkill>(`/api/v1/skills/${id(skillId)}`, "PATCH", patch),
+    deleteSkill: (skillId: string) => call<void>(`/api/v1/skills/${id(skillId)}`, "DELETE"),
+    listGallery: (kind?: GalleryKind) => call<GalleryItem[]>(`/api/v1/gallery${kind ? `?kind=${kind}` : ""}`),
+    installGalleryItem: (galleryId: string) => call<GalleryInstallResult>(`/api/v1/gallery/${id(galleryId)}/install`, "POST"),
+    listPublishRequests: () => call<GalleryPublishRequest[]>("/api/v1/gallery/publish-requests"),
+    requestPublish: (body: Omit<PublishRequestCreate, "note"> & { note?: string }) => call<GalleryPublishRequest>("/api/v1/gallery/publish-requests", "POST", body),
+    decidePublishRequest: (requestId: string, decision: "approve" | "decline", creatorCredit?: string) =>
+      call<GalleryPublishRequest>(`/api/v1/gallery/publish-requests/${id(requestId)}/decide`, "POST", {
+        decision,
+        ...(creatorCredit ? { creator_credit: creatorCredit } : {}),
+      }),
+    listCandidates: () => call<GalleryCandidate[]>("/api/v1/admin/gallery/candidates"),
+  };
+}
+
+export type TemplatesClient = ReturnType<typeof createTemplatesClient>;
+export const templatesClient = createTemplatesClient();

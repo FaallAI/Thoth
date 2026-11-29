@@ -1,0 +1,281 @@
+/// <reference types="bun-types" />
+
+import { afterEach, expect, mock, test } from "bun:test";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
+
+import type {
+  GalleryItem,
+  GalleryPublishRequest,
+  StyleTemplateView,
+  WorkspaceSkill,
+} from "@/api/templates-skills";
+import { render } from "@/test-render";
+
+import { TemplatesPage } from "./TemplatesPage";
+
+afterEach(cleanup);
+
+const BEATS = ["hook", "main", "evidence", "reactions", "footage", "outro"] as const;
+
+function template(template_id: string, name: string, origin: StyleTemplateView["origin"], revision = 1): StyleTemplateView {
+  const look = { use: true, move: "push_in", tall_move: null, background: "blur_fill", fit: null, dim: 0, highlight: false, arrow: false, heading_place: null };
+  return {
+    template_id, name, revision, origin, description: origin === "built_in" ? "" : "Late-night radio",
+    editable: origin !== "built_in", source_gallery_id: null, source_gallery_version: null, creator_credit: null,
+    beats: Object.fromEntries(BEATS.map((beat) => [beat, look])) as StyleTemplateView["beats"],
+    cuts: { max_shot_seconds: 2.4, min_shot_seconds: 0.9, cut_on_sentences: true, cycle_materials: true, card_between_facts: false, planned: true, pick_cap_seconds: null },
+    captions: { style: "boxed", words_per_caption: 4 },
+    narration: {
+      starter: `${name} starter`, target_seconds: null, card_lines: false, card_line_max_words: 6, card_seconds: 2, max_sfx_cues: null,
+      delivery: { stability: 0.45, tags: ["curious"], max_tags_per_beat: 3, guide: "Stress the names." },
+    },
+  } as StyleTemplateView;
+}
+
+function skill(skill_id: string, name: string, targets: WorkspaceSkill["targets"], extra: Partial<WorkspaceSkill> = {}): WorkspaceSkill {
+  return {
+    skill_id, name, slug: name.toLowerCase().replace(/\W+/g, "-"), description: "", targets, instructions: "Be calm.",
+    template_id: null, enabled: true, origin: "custom", revision: 1, source_gallery_id: null, source_gallery_version: null,
+    creator_credit: null, created_at: "2026-11-29T00:00:00Z", updated_at: "2026-11-29T00:00:00Z", ...extra,
+  };
+}
+
+const ITEM: GalleryItem = {
+  gallery_id: "gal_aaaaaaaaaaaaaaaaaaaaaaaa", version: 1, kind: "skill", slug: "calm-news", name: "Calm News",
+  description: "Steady delivery", creator_credit: "@kreator", payload: {}, published_at: "2026-11-29T00:00:00Z",
+};
+
+const PENDING: GalleryPublishRequest = {
+  request_id: "gpr_bbbbbbbbbbbbbbbbbbbbbbbb", kind: "skill", source_workspace_id: "ws_a", source_item_id: "skl_1",
+  source_revision: 1, proposed_credit: "@kreator", note: "Lovely tone", status: "pending", requested_by: "u_admin",
+  decided_by: null, gallery_id: null, created_at: "2026-11-29T00:00:00Z", decided_at: null,
+};
+
+function client(overrides: Record<string, unknown> = {}) {
+  const mine = template("tpl_aaaaaaaaaaaaaaaaaaaaaaaa", "Radio Malam", "custom");
+  return {
+    listTemplates: mock(async () => [template("style_a", "Style A", "built_in", 3), mine]),
+    createTemplate: mock(async (body: { name: string; origin?: string }) => ({ ...mine, template_id: "tpl_cccccccccccccccccccccccc", name: body.name, origin: body.origin ?? "custom" })),
+    duplicateTemplate: mock(async (_id: string) => ({ ...template("tpl_dddddddddddddddddddddddd", "Style A copy", "custom") })),
+    updateTemplate: mock(async (_id: string, body: { name: string; base_revision: number }) => ({ ...mine, name: body.name, revision: body.base_revision + 1 })),
+    archiveTemplate: mock(async (_id: string) => {}),
+    generateTemplate: mock(async () => ({ template: template("tpl_eeeeeeeeeeeeeeeeeeeeeeee", "Berita Malam", "prompt"), summary: {} })),
+    listSkills: mock(async () => [] as WorkspaceSkill[]),
+    getSkill: mock(async (id: string) => ({ ...skill(id, "Calm News", ["narration_script"]), markdown: "---\nname: Calm News\n---\n\nBe calm.\n" })),
+    createSkill: mock(async (body: { name: string; targets?: WorkspaceSkill["targets"] }) => skill("skl_new", body.name, body.targets ?? ["narration_script"])),
+    importSkill: mock(async (_markdown: string) => skill("skl_imported", "Calm News", ["narration_script", "planner"])),
+    patchSkill: mock(async (id: string, patch: Partial<WorkspaceSkill>) => ({ ...skill(id, "Calm News", ["narration_script", "planner"]), ...patch, revision: 2 })),
+    deleteSkill: mock(async (_id: string) => {}),
+    listGallery: mock(async () => [] as GalleryItem[]),
+    installGalleryItem: mock(async () => ({ kind: "skill", skill: skill("skl_installed", "Calm News", ["narration_script"]), template: null })),
+    listPublishRequests: mock(async () => [] as GalleryPublishRequest[]),
+    requestPublish: mock(async () => ({ ...PENDING, source_workspace_id: "ws_b" })),
+    decidePublishRequest: mock(async (id: string, decision: string) => ({ ...PENDING, request_id: id, status: decision === "approve" ? "approved" : "declined" })),
+    listCandidates: mock(async () => [{ kind: "skill", source_workspace_id: "ws_b", item_id: "skl_theirs", revision: 1, name: "Their Hooks", description: "" }]),
+    ...overrides,
+  };
+}
+
+const ME = { platform_admin: false, workspace_id: "ws_a" };
+const PROJECTS = [{ project_id: "project_001", name: "Berita" }];
+
+async function open(api = client(), props: Partial<Parameters<typeof TemplatesPage>[0]> = {}) {
+  await act(async () => {
+    render(<TemplatesPage client={api as never} me={ME} projects={PROJECTS} projectId="project_001" {...props} />);
+  });
+  return api;
+}
+
+async function tab(name: string) {
+  await act(async () => { fireEvent.click(screen.getByRole("tab", { name })); });
+}
+
+function card(name: string) {
+  return screen.getByRole("listitem", { name });
+}
+
+test("lists built-in and workspace templates; a built-in one is only duplicated", async () => {
+  const api = await open();
+
+  expect(within(card("Style A")).queryByRole("button", { name: "Edit" })).toBeNull();
+  expect(within(card("Radio Malam")).getByRole("button", { name: "Edit" })).toBeTruthy();
+  expect(within(card("Radio Malam")).getByText("Custom")).toBeTruthy();
+  await act(async () => { fireEvent.click(within(card("Style A")).getByRole("button", { name: "Duplicate" })); });
+
+  expect(api.duplicateTemplate).toHaveBeenCalledWith("style_a");
+  expect(card("Style A copy")).toBeTruthy();
+});
+
+test("edits a workspace template as a new revision", async () => {
+  const api = await open();
+  await act(async () => { fireEvent.click(within(card("Radio Malam")).getByRole("button", { name: "Edit" })); });
+
+  fireEvent.change(screen.getByLabelText("Template name"), { target: { value: "Radio Pagi" } });
+  fireEvent.change(screen.getByLabelText("Caption style"), { target: { value: "kinetic" } });
+  fireEvent.change(screen.getByLabelText("Narration starter"), { target: { value: "Sapa pendengar pagi." } });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save template" })); });
+
+  const [id, body] = api.updateTemplate.mock.calls[0] as unknown as [string, Record<string, any>];
+  expect(id).toBe("tpl_aaaaaaaaaaaaaaaaaaaaaaaa");
+  expect(body.base_revision).toBe(1);
+  expect(body.name).toBe("Radio Pagi");
+  expect(body.captions.style).toBe("kinetic");
+  expect(body.narration.starter).toBe("Sapa pendengar pagi.");
+  expect(card("Radio Pagi")).toBeTruthy();
+});
+
+test("archives a workspace template after a confirmation", async () => {
+  const api = await open();
+  await act(async () => { fireEvent.click(within(card("Radio Malam")).getByRole("button", { name: "Archive" })); });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Archive template" })); });
+
+  expect(api.archiveTemplate).toHaveBeenCalledWith("tpl_aaaaaaaaaaaaaaaaaaaaaaaa");
+  expect(screen.queryByRole("listitem", { name: "Radio Malam" })).toBeNull();
+});
+
+test("generates a template from a prompt, shows it, then saves it", async () => {
+  const api = await open();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Generate with prompt" })); });
+
+  fireEvent.change(screen.getByLabelText("Describe the style"), { target: { value: "Berita malam yang tenang" } });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Generate" })); });
+
+  expect(api.generateTemplate).toHaveBeenCalledWith("project_001", "Berita malam yang tenang", "style_a");
+  expect(screen.getByText("Berita Malam")).toBeTruthy();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Edit and save" })); });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save template" })); });
+
+  const [body] = api.createTemplate.mock.calls[0] as unknown as [Record<string, any>];
+  expect((body.name as string)).toBe("Berita Malam");
+  expect(body.origin).toBe("prompt");
+  expect(card("Berita Malam")).toBeTruthy();
+});
+
+test("without a project the prompt generator asks for one first", async () => {
+  const api = await open(client(), { projects: [], projectId: null });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Generate with prompt" })); });
+
+  expect(screen.getByText("Create a project first: a prompt is generated for one of your projects.")).toBeTruthy();
+  expect((screen.getByRole("button", { name: "Generate" }) as HTMLButtonElement).disabled).toBe(true);
+  expect(api.generateTemplate).not.toHaveBeenCalled();
+});
+
+// --- skills ----------------------------------------------------------------------------------
+
+const SKILL_MD = "---\nname: Calm News\ntargets: [narration_script, planner]\n---\nWrite firm, short sentences.\n";
+
+test("imports a pasted SKILL.md and turns it off", async () => {
+  const api = await open();
+  await tab("Skills");
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Import SKILL.md" })); });
+
+  fireEvent.change(screen.getByLabelText("SKILL.md text"), { target: { value: SKILL_MD } });
+  expect(screen.getByText("Calm News", { selector: "[data-preview] *" })).toBeTruthy();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Import skill" })); });
+
+  expect(api.importSkill).toHaveBeenCalledWith(SKILL_MD);
+  const row = card("Calm News");
+  expect(within(row).getByText("Script")).toBeTruthy();
+  expect(within(row).getByText("Planner")).toBeTruthy();
+  const toggle = within(row).getByRole("switch", { name: "Calm News on" });
+  expect(toggle.getAttribute("aria-checked")).toBe("true");
+  await act(async () => { fireEvent.click(toggle); });
+  expect(api.patchSkill).toHaveBeenCalledWith("skl_imported", { enabled: false });
+  expect(within(card("Calm News")).getByRole("switch").getAttribute("aria-checked")).toBe("false");
+});
+
+test("creates a skill from the form", async () => {
+  const api = await open();
+  await tab("Skills");
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "New skill" })); });
+
+  fireEvent.change(screen.getByLabelText("Skill name"), { target: { value: "Hook Rules" } });
+  fireEvent.change(screen.getByLabelText("Instructions"), { target: { value: "Open with the claim." } });
+  fireEvent.click(screen.getByRole("checkbox", { name: "Planner" }));
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save skill" })); });
+
+  expect(api.createSkill).toHaveBeenCalledWith({
+    name: "Hook Rules", description: "", instructions: "Open with the claim.", targets: ["narration_script", "planner"],
+  });
+  expect(card("Hook Rules")).toBeTruthy();
+});
+
+test("exports a skill as SKILL.md and deletes it", async () => {
+  const api = await open(client({ listSkills: mock(async () => [skill("skl_1", "Calm News", ["narration_script"], { origin: "gallery", creator_credit: "@kreator" })]) }));
+  await tab("Skills");
+
+  expect(within(card("Calm News")).getByText("by @kreator")).toBeTruthy();
+  await act(async () => { fireEvent.click(within(card("Calm News")).getByRole("button", { name: "Export" })); });
+  expect(api.getSkill).toHaveBeenCalledWith("skl_1");
+  expect((screen.getByLabelText("SKILL.md") as HTMLTextAreaElement).value).toContain("name: Calm News");
+
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Close Export SKILL.md" })); });
+  await act(async () => { fireEvent.click(within(card("Calm News")).getByRole("button", { name: "Delete" })); });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Delete skill" })); });
+  expect(api.deleteSkill).toHaveBeenCalledWith("skl_1");
+  expect(screen.queryByRole("listitem", { name: "Calm News" })).toBeNull();
+});
+
+test("warns when one stage's active skills exceed the prompt budget", async () => {
+  const long = "x".repeat(4_000);
+  await open(client({
+    listSkills: mock(async () => [
+      skill("skl_1", "First", ["narration_script"], { instructions: long }),
+      skill("skl_2", "Second", ["narration_script"], { instructions: long }),
+      skill("skl_3", "Third", ["planner"], { instructions: long, enabled: false }),
+    ]),
+  }));
+  await tab("Skills");
+
+  expect(screen.getByText("Script: the active skills hold more than 6,000 characters, so the oldest ones are left out of the prompt.")).toBeTruthy();
+  expect(screen.queryByText(/^Planner: the active skills/)).toBeNull();
+});
+
+// --- gallery ---------------------------------------------------------------------------------
+
+test("installs a published item and names its creator", async () => {
+  const api = await open(client({ listGallery: mock(async () => [ITEM]) }));
+  await tab("Gallery");
+
+  expect(within(card("Calm News")).getByText("by @kreator")).toBeTruthy();
+  await act(async () => { fireEvent.click(within(card("Calm News")).getByRole("button", { name: "Install" })); });
+
+  expect(api.installGalleryItem).toHaveBeenCalledWith(ITEM.gallery_id);
+  expect(within(card("Calm News")).getByText("Installed")).toBeTruthy();
+});
+
+test("a creator approves or declines a pending publish request", async () => {
+  const second = { ...PENDING, request_id: "gpr_cccccccccccccccccccccccc", note: "Second" };
+  const api = await open(client({ listPublishRequests: mock(async () => [PENDING, second]) }));
+  await tab("Gallery");
+
+  const banner = screen.getByRole("region", { name: "Waiting for your approval" });
+  expect(within(banner).getByText("Lovely tone")).toBeTruthy();
+  await act(async () => { fireEvent.click(within(banner).getAllByRole("button", { name: "Approve" })[0]!); });
+  await act(async () => { fireEvent.click(within(banner).getByRole("button", { name: "Decline" })); });
+
+  expect(api.decidePublishRequest.mock.calls).toEqual([
+    [PENDING.request_id, "approve"],
+    [second.request_id, "decline"],
+  ] as never);
+  expect(screen.queryByRole("region", { name: "Waiting for your approval" })).toBeNull();
+});
+
+test("only a platform admin sees the review panel and requests publication", async () => {
+  const api = await open();
+  await tab("Gallery");
+  expect(screen.queryByRole("region", { name: "Admin review" })).toBeNull();
+  expect(api.listCandidates).not.toHaveBeenCalled();
+  cleanup();
+
+  const admin = await open(client(), { me: { platform_admin: true, workspace_id: "ws_bootstrap" } });
+  await tab("Gallery");
+  const panel = screen.getByRole("region", { name: "Admin review" });
+  fireEvent.change(within(panel).getByLabelText("Credit for Their Hooks"), { target: { value: "@their" } });
+  await act(async () => { fireEvent.click(within(panel).getByRole("button", { name: "Request publication" })); });
+
+  expect(admin.requestPublish).toHaveBeenCalledWith({
+    kind: "skill", source_workspace_id: "ws_b", source_item_id: "skl_theirs", proposed_credit: "@their",
+  });
+  expect(within(panel).getByText("Requested")).toBeTruthy();
+});

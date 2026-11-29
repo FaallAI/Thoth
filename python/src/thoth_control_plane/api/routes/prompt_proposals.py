@@ -30,6 +30,7 @@ from thoth_control_plane.application.prompt_proposal_ports import (
     PromptWorkflowUnavailable,
 )
 from thoth_control_plane.application.prompt_proposals import PromptProposalService
+from thoth_control_plane.auth.models import actor_workspace_id
 from thoth_control_plane.domain import Actor
 from thoth_control_plane.domain.prompt_proposals import (
     ApplyPromptProposalRequest,
@@ -44,7 +45,7 @@ from thoth_control_plane.domain.prompt_proposals import (
     SavePromptLayerLockRequest,
     SavePromptModelPreferenceRequest,
 )
-from thoth_control_plane.domain.prompts import PromptStarterDefinition
+from thoth_control_plane.domain.prompts import STYLE_STAGE, PromptStarterDefinition
 
 router = APIRouter()
 
@@ -101,12 +102,20 @@ async def list_prompt_providers(
 @router.get("/prompt-stages/{stage_id}/starter", response_model=PromptStarterDefinition)
 async def get_prompt_starter(
     stage_id: str,
-    _: Annotated[Actor, Depends(current_actor)],
+    request: Request,
+    actor: Annotated[Actor, Depends(current_actor)],
     service: Annotated[PromptProposalService, Depends(get_prompt_proposal_service)],
     variant: Annotated[str | None, Query(max_length=128, pattern=r"^[A-Za-z0-9_-]*$")] = None,
 ) -> PromptStarterDefinition:
+    # A workspace's own template names its own starter (spec 2026-11-29, 4.1).
+    templates = getattr(request.app.state, "style_templates", None)
+    style = None
+    if stage_id == STYLE_STAGE and variant and templates is not None:
+        style = await templates.get(
+            variant, actor_workspace_id(actor.actor_id), include_archived=True
+        )
     try:
-        starter = service.get_starter(stage_id, variant)
+        starter = service.get_starter(stage_id, variant, style)
     except PromptStageNotRegistered as error:
         raise _http_error(error) from error
     if starter is None:

@@ -14,6 +14,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
+  Sparkles,
   Users,
 } from "lucide-react";
 import { useState, type ComponentType, type ReactNode } from "react";
@@ -41,6 +42,7 @@ export const NAV: NavItem[] = [
   { path: "/inbox", label: "nav.inbox", icon: Inbox },
   { path: "/studio", label: "nav.studio", icon: Clapperboard },
   { path: "/assets", label: "nav.assets", icon: Library },
+  { path: "/templates", label: "nav.templates", icon: Sparkles },
   { path: "/usage", label: "nav.usage", icon: Gauge, section: true },
   { path: "/billing", label: "nav.billing", icon: CreditCard },
   { path: "/accounts", label: "nav.accounts", icon: Users, admin: true },

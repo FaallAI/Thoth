@@ -145,6 +145,8 @@ The operator agreed this order:
 
 Step 3 status (2026-11-15): the footage library was designed and approved (`docs/superpowers/specs/2026-11-15-footage-library-design.md`) and built on `feat/footage-library`: the context card, two-round people queries, the context gate, caption moments in long videos, originals before reposts, and a per-workspace library (migration 0033). It is not pushed yet; continuous following of accounts is out of scope (operator, 2026-11-15).
 
+Track status (2026-11-29): the reference-faithful editing track is complete on `master` (`7663e7fc`). All four steps are merged: narration loudness (PR #129), the workspace asset library (PR #130), planner stage 1 (PR #132), the footage library (PR #133), stressed narration delivery (PR #135), commentary context footage (PR #146) and footage sourcing v2 (PR #147). Stage 8 Discovery v1 is parked unpushed on `feat/stage8-discovery` (backend tasks 1-5 committed; operator, 2026-11-29). Next is Style Template System Slice 1 on `feat/style-templates-and-skills`: custom workspace templates, prompt to template, installable declarative `SKILL.md` skills and a creator-approved gallery (spec `docs/superpowers/specs/2026-11-29-style-templates-and-skills-design.md`).
+
 ## Studio Timeline track (added 2026-11-05)
 
 The operator's audit request of 2026-11-05: every Timeline function must work, and a right click in

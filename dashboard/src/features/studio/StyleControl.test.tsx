@@ -12,8 +12,8 @@ import { upgradedTextDocument } from "./timeline-test-fixtures";
 afterEach(cleanup);
 
 const STYLES = [
-  { template_id: "style_a", name: "Style A", revision: 1 },
-  { template_id: "style_b", name: "Style B", revision: 1 },
+  { template_id: "style_a", name: "Style A", revision: 1, origin: "built_in" as const, description: "", editable: false },
+  { template_id: "style_b", name: "Style B", revision: 1, origin: "built_in" as const, description: "", editable: false },
 ];
 
 function mount(

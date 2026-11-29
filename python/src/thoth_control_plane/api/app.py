@@ -26,6 +26,7 @@ from thoth_control_plane.api.routes.billing import router as billing_router
 from thoth_control_plane.api.routes.billing_webhooks import router as billing_webhook_router
 from thoth_control_plane.api.routes.edit_documents import router as edit_document_router
 from thoth_control_plane.api.routes.editor_assets import router as editor_asset_router
+from thoth_control_plane.api.routes.gallery import router as gallery_router
 from thoth_control_plane.api.routes.health import router as health_router
 from thoth_control_plane.api.routes.inbox import router as inbox_router
 from thoth_control_plane.api.routes.internal_render_jobs import router as internal_render_router
@@ -35,6 +36,7 @@ from thoth_control_plane.api.routes.projects import router as project_router
 from thoth_control_plane.api.routes.prompt_lab import router as prompt_lab_router
 from thoth_control_plane.api.routes.prompt_proposals import router as prompt_proposal_router
 from thoth_control_plane.api.routes.render_jobs import router as render_job_router
+from thoth_control_plane.api.routes.skills import router as skill_router
 from thoth_control_plane.api.routes.source_accounts import router as source_account_router
 from thoth_control_plane.api.routes.studio_imports import router as studio_import_router
 from thoth_control_plane.api.routes.studio_review import router as studio_review_router
@@ -134,6 +136,9 @@ from thoth_control_plane.infrastructure.studio_import_repository import (
 )
 from thoth_control_plane.infrastructure.studio_review_repository import (
     PostgresStudioReviewRepository,
+)
+from thoth_control_plane.infrastructure.style_generate_gateway import (
+    TemporalStyleGenerateGateway,
 )
 from thoth_control_plane.infrastructure.temporal_gateway import TemporalWorkflowGateway
 from thoth_control_plane.infrastructure.usage_store import UsageStore
@@ -249,6 +254,7 @@ def _story_assist_service(app: FastAPI, gateway: Any) -> StoryAssistService:
         prompts=app.state.prompt_lab_service,
         context=app.state.workflow_studio_service.story_context,
         gateway=gateway,
+        skills=getattr(app.state, "skill_store", None),
     )
 
 
@@ -263,6 +269,22 @@ def _style_templates(settings: Settings) -> Any:
     if database is None:
         return MemoryStyleTemplateRepository()
     return PostgresStyleTemplateRepository(database.get_secret_value())
+
+
+def _skill_store(settings: Settings) -> Any:
+    """Workspace skills (spec 2026-11-29): none without the editor database."""
+    from thoth_control_plane.infrastructure.skills_store import SkillStore
+
+    database = settings.THOTH_EDITOR_DATABASE_URL
+    return SkillStore.connect(database.get_secret_value()) if database is not None else None
+
+
+def _gallery_store(settings: Settings) -> Any:
+    """The template and skill gallery (spec 2026-11-29): none without the editor database."""
+    from thoth_control_plane.infrastructure.skills_store import GalleryStore
+
+    database = settings.THOTH_EDITOR_DATABASE_URL
+    return GalleryStore.connect(database.get_secret_value()) if database is not None else None
 
 
 def _narration_service(app: FastAPI, settings: Settings, gateway: Any) -> NarrationService:
@@ -290,6 +312,7 @@ def _narration_service(app: FastAPI, settings: Settings, gateway: Any) -> Narrat
         roles=roles,
         preferences=app.state.prompt_proposal_service,
         gateway=gateway,
+        styles=getattr(app.state, "style_templates", None),
     )
 
 
@@ -410,6 +433,8 @@ def create_app(
             if isinstance(resolved_gateway, TemporalWorkflowGateway)
             else None,
         )
+        if isinstance(resolved_gateway, TemporalWorkflowGateway):
+            app.state.style_generate_gateway = TemporalStyleGenerateGateway(resolved_gateway.client)
         # One bounded pass first, so a job left active by a restart is closed
         # rather than resumed, then the same pass on a cancellable interval.
         with contextlib.suppress(Exception):
@@ -461,6 +486,10 @@ def create_app(
     app.state.studio_review_service = StudioReviewService(studio_review_repository)
     app.state.studio_import_service = StudioImportService(studio_import_repository)
     app.state.style_templates = _style_templates(settings)
+    app.state.skill_store = _skill_store(settings)
+    app.state.gallery_store = _gallery_store(settings)
+    # Prompt to template waits for the lifespan's Temporal client (spec 2026-11-29, 4.2).
+    app.state.style_generate_gateway = None
     app.state.source_account_store = source_account_store or _source_account_store(settings)
     app.state.account_profiles = account_profiles or _account_profiles(settings)
     # A missing database only makes report downloads answer 503; the rest still serves.
@@ -557,7 +586,7 @@ def create_app(
         CORSMiddleware,
         allow_origins=settings.THOTH_CONTROL_PLANE_CORS_ORIGINS,
         allow_credentials=True,
-        allow_methods=["GET", "PATCH", "POST", "PUT", "OPTIONS"],
+        allow_methods=["GET", "PATCH", "POST", "PUT", "DELETE", "OPTIONS"],
         allow_headers=[
             "Authorization",
             "Content-Type",
@@ -699,6 +728,8 @@ def create_app(
     app.include_router(edit_document_router, prefix="/api/v1")
     app.include_router(narration_router, prefix="/api/v1")
     app.include_router(style_router, prefix="/api/v1")
+    app.include_router(skill_router, prefix="/api/v1")
+    app.include_router(gallery_router, prefix="/api/v1")
     app.include_router(workspace_library_router, prefix="/api/v1")
     app.include_router(editor_asset_router, prefix="/api/v1")
     app.include_router(prompt_lab_router, prefix="/api/v1")

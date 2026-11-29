@@ -39,7 +39,7 @@ def _tables() -> set[str]:
 
 
 def test_fresh_database_applies_every_revision_and_a_rerun_applies_none() -> None:
-    assert apply_editor_migrations(DATABASE_URL, MIGRATIONS) == 36
+    assert apply_editor_migrations(DATABASE_URL, MIGRATIONS) == 37
     assert apply_editor_migrations(DATABASE_URL, MIGRATIONS) == 0
     assert {"alembic_version", "studio_import_drafts", "studio_import_decisions"} <= _tables()
     assert {"source_account_policies", "source_proxies", "source_accounts"} <= _tables()
@@ -92,7 +92,7 @@ def test_database_migrated_before_alembic_is_adopted_and_only_the_rest_applied()
         for migration in sorted(MIGRATIONS.glob("*.sql"))[:6]:
             connection.execute(migration.read_text(encoding="utf-8"))
 
-    assert apply_editor_migrations(DATABASE_URL, MIGRATIONS) == 30  # 36 minus the 6 applied by hand
+    assert apply_editor_migrations(DATABASE_URL, MIGRATIONS) == 31  # 37 minus the 6 applied by hand
     assert {"studio_import_drafts", "studio_import_decisions"} <= _tables()
 
 
@@ -404,10 +404,12 @@ def test_existing_projects_move_to_the_bootstrap_workspace(tmp_path: Path) -> No
     (before / "alembic" / "versions" / "0035_footage_relation.py").unlink()
     (before / "0036_stressed_voice_model.sql").unlink()
     (before / "alembic" / "versions" / "0036_stressed_voice_model.py").unlink()
+    (before / "0037_style_templates_and_skills.sql").unlink()
+    (before / "alembic" / "versions" / "0037_style_templates_and_skills.py").unlink()
     assert apply_editor_migrations(DATABASE_URL, before) == 13
     with psycopg.connect(DATABASE_URL) as connection:
         connection.execute("INSERT INTO projects (project_id, name) VALUES ('p-legacy', 'Legacy')")
-    assert apply_editor_migrations(DATABASE_URL, MIGRATIONS) == 23
+    assert apply_editor_migrations(DATABASE_URL, MIGRATIONS) == 24
     with psycopg.connect(DATABASE_URL) as connection:
         assert connection.execute(
             "SELECT workspace_id FROM projects WHERE project_id = 'p-legacy'"
@@ -573,10 +575,17 @@ def test_every_prompt_stage_check_accepts_every_registered_stage() -> None:
             assert f"'{stage}'" in definition, (table, stage)
 
 
-def test_migration_0036_upgrades_default_v2_presets_only() -> None:
+def test_migration_0036_upgrades_default_v2_presets_only(tmp_path: Path) -> None:
     """Stressed delivery (spec 2026-11-24, 5.6): projects on the old default move to Eleven v4;
     a chosen model and every stored narration's own snapshot stay as they were."""
-    apply_editor_migrations(DATABASE_URL, MIGRATIONS)
+    import shutil
+
+    # The chain up to 0036, so rewinding to 0035 re-runs 0036 alone.
+    upto = tmp_path / "editor"
+    shutil.copytree(MIGRATIONS, upto)
+    for later in (*upto.glob("0037_*.sql"), *(upto / "alembic" / "versions").glob("0037_*.py")):
+        later.unlink()
+    apply_editor_migrations(DATABASE_URL, upto)
     v2 = {
         "voice_id": "plgKUYgnlZ1DCNh54DwJ",
         "voice_model": "eleven_multilingual_v2",
@@ -601,7 +610,7 @@ def test_migration_0036_upgrades_default_v2_presets_only() -> None:
             (psycopg.types.json.Jsonb(v2),),
         )
 
-    assert apply_editor_migrations(DATABASE_URL, MIGRATIONS) == 1
+    assert apply_editor_migrations(DATABASE_URL, upto) == 1
 
     def rows() -> dict[str, tuple[dict, int]]:
         with psycopg.connect(DATABASE_URL) as connection:
@@ -619,5 +628,6 @@ def test_migration_0036_upgrades_default_v2_presets_only() -> None:
         ).fetchone()
     assert snapshot == ("eleven_multilingual_v2",)
 
-    assert apply_editor_migrations(DATABASE_URL, MIGRATIONS) == 0
+    assert apply_editor_migrations(DATABASE_URL, upto) == 0
     assert rows()["proj_a"][1] == 14
+    assert apply_editor_migrations(DATABASE_URL, MIGRATIONS) == 1  # 0037 on top

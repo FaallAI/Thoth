@@ -17,6 +17,10 @@ from thoth_control_plane.domain.move_presets import MovePreset
 from thoth_control_plane.domain.narration import BEAT_ORDER, BeatId
 
 HeadingPlace = Literal["title_top", "title", "title_lower", "card"]
+#: Where a template came from (spec 2026-11-29, 2.1): code, an edit, a prompt or the gallery.
+StyleOrigin = Literal["built_in", "custom", "prompt", "gallery"]
+#: A workspace's own template id; the built-in ones keep their short names.
+CUSTOM_TEMPLATE_ID_PATTERN = r"^tpl_[0-9a-f]{24}$"
 
 
 class BeatLook(StrictModel):
@@ -96,11 +100,16 @@ class StyleTemplate(StrictModel):
     template_id: OpaqueId
     name: Annotated[str, Field(min_length=1, max_length=120)]
     revision: Annotated[int, Field(gt=0)]
-    origin: Literal["built_in"]
+    origin: StyleOrigin = "built_in"
     beats: dict[BeatId, BeatLook]
     cuts: CutRules
     captions: CaptionRules
     narration: NarrationRules
+    description: Annotated[str, Field(max_length=400)] = ""
+    #: The gallery snapshot an installed template was copied from, and who made it.
+    source_gallery_id: str | None = None
+    source_gallery_version: int | None = None
+    creator_credit: str | None = None
 
     @model_validator(mode="after")
     def _every_beat(self) -> StyleTemplate:
