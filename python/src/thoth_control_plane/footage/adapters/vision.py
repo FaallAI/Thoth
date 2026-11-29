@@ -41,16 +41,21 @@ _SCENE_QUESTION = (
 )
 
 
-class FootageAnswer(BaseModel):
+class _PlainFootageAnswer(BaseModel):
+    """The answer without a main frame: no scene field, so Vision cannot fill one (wf_3bde7dc3)."""
+
     kind: Literal["footage", "commentary"] = Field(description="footage or commentary")
     shows_object: Literal["yes", "partly", "no"]
     description: str = ""
-    same_event: Literal["yes", "no"] | None = None  # answered only when asked
 
     @field_validator("description", mode="before")
     @classmethod
     def _bounded(cls, value: object) -> object:
         return ("" if value is None else str(value)).strip()[:300]
+
+
+class FootageAnswer(_PlainFootageAnswer):
+    same_event: Literal["yes", "no"] | None = None  # answered only when asked
 
 
 class AgnoFootageJudge(AgnoVisionReader):
@@ -67,7 +72,10 @@ class AgnoFootageJudge(AgnoVisionReader):
         template = PERSON_PROMPT if person else FOOTAGE_PROMPT
         prompt = template.format(visual=" ".join(visual.split())[:300])
         if reference is None:
-            return await self._run(FootageAnswer, prompt, frames[:MAX_FRAMES])
+            plain = await self._run(_PlainFootageAnswer, prompt, frames[:MAX_FRAMES])
+            return FootageAnswer(
+                kind=plain.kind, shows_object=plain.shows_object, description=plain.description
+            )
         prompt = _SCENE + prompt.replace("Answer three things.", "Answer four things.").replace(
             "description:", _SCENE_QUESTION + "description:"
         )

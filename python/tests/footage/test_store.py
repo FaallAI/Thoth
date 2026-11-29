@@ -164,6 +164,17 @@ def test_an_unknown_reason_is_refused(store: FootageStore) -> None:
         store.reject("wf_a", "https://x.com/a/status/1", "seen")
 
 
+def test_an_unknown_source_is_refused(store: FootageStore) -> None:
+    store.start_run("wf_a", OBJECTS)
+    with pytest.raises(ValueError, match="unknown footage source ocr_trace"):
+        store.add_candidates("wf_a", [_candidate(source="ocr_trace")])
+    sources = ("search", "carousel", "creator", "section", "trace", "library")
+    store.add_candidates(
+        "wf_a", [_candidate(f"https://x.com/a/status/{i}", source=s) for i, s in enumerate(sources)]
+    )
+    assert sorted(c.source for c in store.candidates("wf_a")) == sorted(sources)
+
+
 def test_a_candidate_needs_its_run(store: FootageStore) -> None:
     with pytest.raises(ValueError):
         store.add_candidates("wf_missing", [_candidate()])
