@@ -2,6 +2,41 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-11-29 - Style templates slice 1: Codex review fixes
+
+**Why** (Codex review of `master..5ccfcd4f`, operator executor prompt 2026-11-29): one security blocker and four important findings in slice 1, fixed test-first on `feat/style-templates-and-skills` before any push.
+
+**Changes:**
+- **Admin scope on `GET /gallery/publish-requests` (blocker):** every workspace's requests are listed only when the caller is a platform admin *and* holds the `admin` scope. A bootstrap owner's read token sees only its own workspace's requests.
+- **Blank credits:** `Credit` strips whitespace before its length check, so a blank `proposed_credit` is `422`, never a `500` from the 0037 CHECK. A blank `creator_credit` falls back to the proposed credit.
+- **Prompt to template:** `StyleGenerateInput.system` allows 24,000 characters (was 16,000), so a custom base with a 12,000-character narration starter reaches the model.
+- **Atomic decisions:** `GalleryStore` moves a request out of `pending` with one conditional `UPDATE ... WHERE status = 'pending'` and checks that one row moved, before it writes the gallery item. Of two racing decisions, only one publishes; the other is `409 publish_request_decided`.
+- **Planner skills placement:** `SYSTEM_PROMPT` is now `PLANNER_RULES` + `ANSWER_CONTRACT`, byte-identical to before. Workspace skills sit between the rules and `Return JSON only:`.
+- **Gallery skill snapshots:** a skill's `template_id` is kept only when it names a built-in style; a workspace's private `tpl_*` id is cleared, so an install never carries a dangling id.
+
+**Rulings:**
+- The Task 4 planner test asserted that skills end the prompt. The prompt asked for the opposite placement, so that test now asserts the exact composed prompt and that the skills come before `Return JSON only:`. The empty-skills assertion is unchanged.
+- The race test simulates a stale read (`_pending` patched to skip its status check) instead of two threads: deterministic on SQLite, and it exercises the conditional UPDATE itself. The existing error name `PublishRequestDecided` was kept.
+
+**Commits:** `d7eba86d fix(styles): harden gallery scope, credits, races and planner skills`, plus this record.
+
+**Verification:**
+- RED before GREEN: 8 new or changed tests failed first: the scope test listed `ws_a`; the blank proposed credit raised a `ValidationError` (500); the blank creator credit stored `""`; the private `tpl_*` id reached the gallery; the second decision did not raise; the 12,000-character starter failed `string_too_long`; and the planner split did not exist yet.
+- `make lint` 0 (644 files).
+- `make test` 0 (5484 passed, 253 skipped).
+- `make test-postgres` 0 (231 passed).
+- `bun --cwd=dashboard test` 2045 pass, 0 fail.
+- `bun --cwd=dashboard run build` 0.
+- `graphify update .` 0 (38865 nodes, 87424 edges).
+
+**Next steps (each its own operator gate):**
+1. Codex re-review of `5ccfcd4f..HEAD`.
+2. Push `feat/style-templates-and-skills` and open a PR; wait for CI green.
+3. Deploy the branch image to stage1 with migration 0037 (additive; rollback restores the image pins only).
+4. Live Slice 1 acceptance on stage1, with a cost estimate first.
+5. Merge the PR.
+6. Follow-ups: the understand-anything graph rebuild (`/understand --full`); Stage 8 Discovery renumbers its migration to 0038.
+
 ## 2026-11-29 - Style templates slice 1: custom templates, prompt to template, SKILL.md skills, creator-approved gallery
 
 **Why** (operator, 2026-11-29, brainstorm items 133-134; spec `2026-11-29-style-templates-and-skills-design`, plan `2026-11-29-style-templates-and-skills`): Thoth shipped two read-only built-in styles, and four runtime seams resolved only `BUILT_IN_STYLES`. A workspace could not make its own template, draft one from a prompt, install reusable AI instructions, or share templates and skills. Stage 8 Discovery is parked unpushed on `feat/stage8-discovery` (`11ac2506`).
