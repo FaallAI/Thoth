@@ -62,7 +62,8 @@ export function SourceAccounts({ client }: { client: SourceAccountsClient }) {
       <button type="button" aria-label={t("sa.dismiss")} onClick={() => setNotice(null)}>×</button></p>}
     {overview?.platforms.map((group) => <PlatformCard key={group.platform} group={group} proxies={proxies}
       available={available} now={now} client={client} onChanged={changed} notify={notify}
-      onAdd={() => setAdding(group.platform)} onReimport={setReimporting} onEdit={setEditing} />)}
+      onAdd={() => setAdding(group.platform)} onReimport={setReimporting} onEdit={setEditing}
+      onImportProxies={importProxies} />)}
     {available && <p className="sa-footnote"><Info aria-hidden="true" />{t("sa.testNote")}</p>}
     {available && <ProxySection client={client} proxies={proxies} onChanged={changed}
       importing={importing} onImportingChange={setImporting} />}

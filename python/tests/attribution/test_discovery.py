@@ -439,3 +439,17 @@ async def test_always_mode_runs_signed_out_after_a_proxy_failure() -> None:
     )
     assert await discoverer.discover("tiktok", SOURCE) == [VIDEO]
     assert fake.built_with == [PROXIED, None]
+
+
+@pytest.mark.asyncio
+async def test_a_proxy_failure_keeps_the_blocked_signed_out_answer() -> None:
+    fake = FakeDiscovery(CAPTCHA, _result([], DiscoveryReason.PROXY_FAILED))
+    leases = ProxiedLeases("fallback")
+    discoverer = ProfileDiscoverer(
+        {"tiktok": fake.factory},
+        leases=leases,
+        check=_check_refused,  # type: ignore[arg-type]
+    )
+    with pytest.raises(DiscoveryBlocked):
+        await discoverer.discover("tiktok", SOURCE)
+    assert leases.released == ["proxy_failed"]

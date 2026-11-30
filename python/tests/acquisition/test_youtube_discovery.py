@@ -116,6 +116,8 @@ async def test_a_channel_without_shorts_still_discovers() -> None:
     [
         (AcquisitionReason.REQUEST_BLOCKED, DiscoveryReason.BLOCKED),
         (AcquisitionReason.REQUEST_TIMEOUT, DiscoveryReason.TIMEOUT),
+        # Spec 2026-11-30: a refused proxy is the proxy's fault, never a block.
+        (AcquisitionReason.PROXY_FAILED, DiscoveryReason.PROXY_FAILED),
     ],
 )
 async def test_both_tabs_failing_is_the_failure_reason(

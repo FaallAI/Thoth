@@ -39,6 +39,8 @@ DETAIL_SPACING_SECONDS = 2.0
 
 
 def _reason(error: YtDlpError) -> DiscoveryReason:
+    if error.reason is AcquisitionReason.PROXY_FAILED:
+        return DiscoveryReason.PROXY_FAILED  # the proxy's fault, never a block (spec 2026-11-30)
     timeout = error.reason is AcquisitionReason.REQUEST_TIMEOUT
     return DiscoveryReason.TIMEOUT if timeout else DiscoveryReason.BLOCKED
 

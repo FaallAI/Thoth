@@ -1,7 +1,8 @@
 -- Accounts page full management (spec 2026-11-30): the last proxy test, so the dashboard can show
 -- a failing proxy and rotation can skip the accounts behind it, and when a cooldown began.
--- Rollback: images before 0038 never read these columns, so they may stay; they never write
--- 'proxy_failed', so the widened outcome check stays valid for them too.
+-- Rollback: images before 0038 never read the new columns, so they may stay. They do read
+-- last_outcome strictly and refuse 'proxy_failed', so clear it before restoring older pins:
+--   UPDATE source_accounts SET last_outcome = NULL WHERE last_outcome = 'proxy_failed';
 
 ALTER TABLE source_proxies ADD COLUMN last_check_at TIMESTAMPTZ;
 ALTER TABLE source_proxies ADD COLUMN last_check_result TEXT;

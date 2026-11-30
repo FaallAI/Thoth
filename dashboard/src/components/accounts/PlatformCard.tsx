@@ -110,7 +110,7 @@ function AccessSettings({ group, available, onSave }: {
 }
 
 /** One platform: its access settings, its accounts and adding one more (spec 2026-11-30, layout B). */
-export function PlatformCard({ group, proxies, available, now, client, onChanged, notify, onAdd, onReimport, onEdit }: {
+export function PlatformCard({ group, proxies, available, now, client, onChanged, notify, onAdd, onReimport, onEdit, onImportProxies }: {
   group: PlatformAccounts;
   proxies: SourceProxy[];
   available: boolean;
@@ -121,6 +121,7 @@ export function PlatformCard({ group, proxies, available, now, client, onChanged
   onAdd: () => void;
   onReimport: (account: SourceAccount) => void;
   onEdit: (account: SourceAccount) => void;
+  onImportProxies: () => void;
 }) {
   const { t, plural } = useLocale();
   const name = platformLabel(group.platform);
@@ -159,7 +160,7 @@ export function PlatformCard({ group, proxies, available, now, client, onChanged
       </tr></thead>
       <tbody>{group.accounts.map((account) => <AccountRow key={account.id} account={account} proxies={proxies}
         budget={group.daily_budget} now={now} client={client} onChanged={onChanged} notify={notify}
-        onReimport={() => onReimport(account)} onEdit={() => onEdit(account)} />)}</tbody>
+        onReimport={() => onReimport(account)} onEdit={() => onEdit(account)} onImportProxies={onImportProxies} />)}</tbody>
     </table>}
     <Button variant="secondary" disabled={!available} onClick={onAdd}>
       <Plus aria-hidden="true" />{t("sa.addFor", { platform: name })}</Button>

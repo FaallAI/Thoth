@@ -197,6 +197,8 @@ async def test_no_user_or_timeline_is_no_data(texts: list[str]) -> None:
     [
         (AcquisitionReason.REQUEST_BLOCKED, DiscoveryReason.BLOCKED),
         (AcquisitionReason.REQUEST_TIMEOUT, DiscoveryReason.TIMEOUT),
+        # Spec 2026-11-30: a refused proxy is the proxy's fault, never a block.
+        (AcquisitionReason.PROXY_FAILED, DiscoveryReason.PROXY_FAILED),
     ],
 )
 async def test_fetch_failures_map_to_reasons(

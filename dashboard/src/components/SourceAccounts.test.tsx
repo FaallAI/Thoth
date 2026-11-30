@@ -466,3 +466,11 @@ test("the more menu disables an account and deletes it after a confirmation", as
   await userEvent.click(within(confirm).getByRole("button", { name: "Delete account" }));
   expect(client.remove).toHaveBeenCalledWith(ROWS[0].id);
 });
+
+test("the proxy dropdown also opens the proxy import", async () => {
+  render(<SourceAccounts client={poolClient()} />);
+  const select = await screen.findByRole("combobox", { name: "Proxy for Cedar · primary" }) as HTMLSelectElement;
+  await userEvent.selectOptions(select, "__import__");
+  expect(within(await screen.findByRole("dialog")).getByLabelText("Proxy lines")).toBeDefined();
+  expect(select.value).toBe("");
+});

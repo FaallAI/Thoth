@@ -281,8 +281,11 @@ class ProfileDiscoverer:
             else:
                 await self._leases.release(lease, outcome)
         logger.info("discovery used a source account platform=%s outcome=%s", platform, outcome)
-        if result.reason is DiscoveryReason.PROXY_FAILED and anonymous is None:
-            result = await self._run(platform, request, None)
+        if result.reason is DiscoveryReason.PROXY_FAILED:
+            # The proxy never reached the site: the listing stands on its signed-out answer.
+            result = (
+                anonymous if anonymous is not None else await self._run(platform, request, None)
+            )
         if anonymous is not None and len(anonymous.videos) > len(result.videos):
             return anonymous
         if result.page_png is None and anonymous is not None and anonymous.page_png is not None:

@@ -17,11 +17,13 @@ const DAY_MS = 86_400_000;
 // Spec 2026-11-30: releasing after the platform blocked or challenged the account asks first.
 const RISKY = new Set(["blocked", "challenge"]);
 const REASONS = new Set(["blocked", "challenge", "rate_limited"]);
+// The dropdown's last entry opens the proxy import instead of choosing a proxy.
+const IMPORT = "__import__";
 
 export type Notify = (tone: "ok" | "error", text: string) => void;
 
 /** One account: health and why, the proxy chosen in place, and every action on it. */
-export function AccountRow({ account, proxies, budget, now, client, onChanged, notify, onReimport, onEdit }: {
+export function AccountRow({ account, proxies, budget, now, client, onChanged, notify, onReimport, onEdit, onImportProxies }: {
   account: SourceAccount;
   proxies: SourceProxy[];
   budget: number;
@@ -31,6 +33,7 @@ export function AccountRow({ account, proxies, budget, now, client, onChanged, n
   notify: Notify;
   onReimport: () => void;
   onEdit: () => void;
+  onImportProxies: () => void;
 }) {
   const { t, plural, day } = useLocale();
   const [proxyId, setProxyId] = useState(account.proxy_id ?? "");
@@ -111,7 +114,7 @@ export function AccountRow({ account, proxies, budget, now, client, onChanged, n
     <td className="py-3 font-mono text-[13px] text-status-waiting max-lg:hidden">{cooling ? formatClock(left) : <span className="text-faint">—</span>}</td>
     <td className="py-3 max-lg:hidden">
       <select className="sa-proxy-select" aria-label={t("sa.proxyFor", label)} value={proxyId}
-        onChange={(event) => void pickProxy(event.target.value)}>
+        onChange={(event) => (event.target.value === IMPORT ? onImportProxies() : void pickProxy(event.target.value))}>
         <option value="">{t("sa.direct")}</option>
         {!listed && account.proxy_id && <option value={account.proxy_id}>{account.proxy_display ?? t("sa.unlisted")}</option>}
         {proxies.map((proxy) => {
@@ -123,6 +126,7 @@ export function AccountRow({ account, proxies, budget, now, client, onChanged, n
             {failing ? ` · ${t("sa.proxyFailing")}` : ""}
           </option>;
         })}
+        <option value={IMPORT}>+ {t("px.import")}</option>
       </select>
     </td>
     <td className="py-3 max-md:hidden">
