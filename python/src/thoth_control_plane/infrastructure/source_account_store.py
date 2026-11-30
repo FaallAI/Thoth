@@ -13,7 +13,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any, Final
+from typing import Any, Final, Literal
 
 from sqlalchemy import and_, create_engine, delete, func, or_, select, true
 from sqlalchemy.engine import Engine, make_url
@@ -87,6 +87,9 @@ class PolicyView:
     operator_reserve_percent: int = DEFAULT_OPERATOR_RESERVE_PERCENT
 
 
+ProxyFailure = Literal["auth_failed", "unreachable", "timeout"]
+
+
 @dataclass(frozen=True)
 class AccountView:
     id: str
@@ -108,6 +111,8 @@ class AccountView:
     timezone: str = "Asia/Jakarta"
     fingerprint_set: bool = False
     uses_today: int = 0
+    cooldown_started_at: datetime | None = None
+    proxy_failing: bool = False
 
 
 @dataclass(frozen=True)
@@ -117,6 +122,10 @@ class ProxyView:
     display: str
     account_platform: str | None
     account_label: str | None
+    account_id: str | None = None
+    last_check_at: datetime | None = None
+    last_check_result: str | None = None
+    last_check_source: str | None = None
 
 
 @dataclass(frozen=True)
@@ -378,6 +387,16 @@ class SourceAccountStore:
                             SourceAccountRow.last_used_at.is_(None),
                             SourceAccountRow.last_used_at <= now - spacing,
                         ),
+                        # Spec 2026-11-30: behind a failing proxy an account would only fail.
+                        or_(
+                            SourceAccountRow.proxy_id.is_(None),
+                            ~SourceAccountRow.proxy_id.in_(
+                                select(SourceProxyRow.id).where(
+                                    SourceProxyRow.last_check_result.is_not(None),
+                                    SourceProxyRow.last_check_result != "ok",
+                                )
+                            ),
+                        ),
                     )
                     .order_by(SourceAccountRow.last_used_at.asc().nulls_first())
                     .limit(1)
@@ -482,12 +501,18 @@ class SourceAccountStore:
             raise QuotaReached("operator_reserve")
 
     def report(
-        self, account_id: str, outcome: Outcome | None, leased_until: datetime | None = None
+        self,
+        account_id: str,
+        outcome: Outcome | None,
+        leased_until: datetime | None = None,
+        *,
+        proxy_result: ProxyFailure | None = None,
     ) -> None:
         """Release a lease; `outcome` None releases it without touching the account's health.
 
         With `leased_until`, a lease that is no longer the account's (expired and re-leased,
-        or ended by a re-import) is ignored.
+        or ended by a re-import) is ignored. `proxy_failed` with `proxy_result` marks the
+        account's proxy as failing and leaves the account's health alone (spec 2026-11-30).
         """
         now = self._clock()
         with self._sessions.begin() as session:
@@ -505,14 +530,21 @@ class SourceAccountStore:
                         cooldown_until=row.cooldown_until,
                         success_count=row.success_count,
                         failure_count=row.failure_count,
+                        cooldown_started_at=row.cooldown_started_at,
                     ),
                     outcome,
                     now,
                 )
                 row.status, row.cooldown_level = health.status, health.cooldown_level
                 row.cooldown_until = health.cooldown_until
+                row.cooldown_started_at = health.cooldown_started_at
                 row.success_count, row.failure_count = health.success_count, health.failure_count
                 row.last_outcome = outcome
+                if outcome == "proxy_failed" and proxy_result and row.proxy_id is not None:
+                    proxy = session.get(SourceProxyRow, row.proxy_id)
+                    if proxy is not None:
+                        proxy.last_check_at, proxy.last_check_result = now, proxy_result
+                        proxy.last_check_source = "acquisition"
             row.updated_at = now
 
     # Proxies
@@ -533,6 +565,10 @@ class SourceAccountStore:
                     display=row.display,
                     account_platform=holders[row.id].platform if row.id in holders else None,
                     account_label=holders[row.id].label if row.id in holders else None,
+                    account_id=str(holders[row.id].id) if row.id in holders else None,
+                    last_check_at=row.last_check_at,
+                    last_check_result=row.last_check_result,
+                    last_check_source=row.last_check_source,
                 )
                 for row in rows
             ]
@@ -663,4 +699,11 @@ class SourceAccountStore:
             timezone=row.timezone or "Asia/Jakarta",
             fingerprint_set=row.fingerprint_ciphertext is not None,
             uses_today=usage.uses if usage is not None else 0,
+            cooldown_started_at=row.cooldown_started_at,
+            proxy_failing=_failing(proxy),
         )
+
+
+def _failing(proxy: SourceProxyRow | None) -> bool:
+    """Whether the proxy's last test failed; an untested proxy is not failing."""
+    return proxy is not None and proxy.last_check_result not in (None, "ok")

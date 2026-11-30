@@ -618,3 +618,53 @@ def test_an_empty_pool_is_no_account_not_a_reached_quota(store, engine) -> None:
     _quota(engine, "ws_a", "instagram", 100)
     with metering.scoped(A):
         assert store.lease("instagram") is None  # no account at all: not the workspace's limit
+
+
+def test_report_proxy_failed_marks_the_proxy_not_the_account(store: SourceAccountStore) -> None:
+    (proxy,) = _proxies(store, f"http://u:{PROXY_PASSWORD}@1.2.3.4:8080")
+    account = store.add_account("instagram", "a", _cookies(), proxy)
+    lease = store.lease("instagram")
+    store.report(lease.account_id, "proxy_failed", lease.leased_until, proxy_result="auth_failed")
+    after = store.account(account.id)
+    assert (after.status, after.cooldown_until, after.failure_count) == ("healthy", None, 0)
+    assert after.last_outcome == "proxy_failed"
+    assert after.proxy_failing is True
+    (view,) = store.proxies()
+    assert (view.last_check_result, view.last_check_source) == ("auth_failed", "acquisition")
+    assert view.last_check_at == NOW
+    assert view.account_id == account.id
+
+
+def test_lease_skips_an_account_behind_a_failing_proxy(
+    store: SourceAccountStore, clock: Clock
+) -> None:
+    store.set_policy("instagram", "always", 0)
+    (proxy,) = _proxies(store, f"http://u:{PROXY_PASSWORD}@1.2.3.4:8080")
+    store.add_account("instagram", "a", _cookies(), proxy)
+    lease = store.lease("instagram")
+    store.report(lease.account_id, "proxy_failed", lease.leased_until, proxy_result="unreachable")
+    clock.now += timedelta(seconds=5)
+    assert store.lease("instagram") is None
+
+
+def test_lease_ignores_proxy_health_without_a_proxy(
+    store: SourceAccountStore, clock: Clock
+) -> None:
+    store.set_policy("instagram", "always", 0)
+    (proxy,) = _proxies(store, f"http://u:{PROXY_PASSWORD}@1.2.3.4:8080")
+    store.add_account("instagram", "a", _cookies(value="a-cookie"), proxy)
+    plain = store.add_account("instagram", "b", _cookies(value="b-cookie"))
+    first = store.lease("instagram")
+    if first.account_id == plain.id:  # least recently used first: take the proxied one too
+        store.report(first.account_id, None, first.leased_until)
+        first = store.lease("instagram")
+    store.report(first.account_id, "proxy_failed", first.leased_until, proxy_result="auth_failed")
+    clock.now += timedelta(seconds=5)
+    assert store.lease("instagram").account_id == plain.id
+
+
+def test_a_cooldown_shows_when_it_started(store: SourceAccountStore) -> None:
+    account = store.add_account("instagram", "a", _cookies())
+    lease = store.lease("instagram")
+    store.report(lease.account_id, "blocked", lease.leased_until)
+    assert store.account(account.id).cooldown_started_at == NOW

@@ -66,6 +66,11 @@ class SourceProxyRow(Base):
     fingerprint: Mapped[str] = mapped_column(String, unique=True)
     proxy_ciphertext: Mapped[bytes] = mapped_column(LargeBinary)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    # The last proxy test (editor migration 0038): ok, auth_failed, unreachable or timeout, and
+    # whether the operator ran it (test) or an acquisition hit the failure (acquisition).
+    last_check_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+    last_check_result: Mapped[str | None] = mapped_column(String, nullable=True)
+    last_check_source: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
 class SourceAccountRow(Base):
@@ -77,6 +82,7 @@ class SourceAccountRow(Base):
     status: Mapped[str] = mapped_column(String)
     cooldown_level: Mapped[int] = mapped_column(SmallInteger, default=0)
     cooldown_until: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+    cooldown_started_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
     leased_until: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
     last_used_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
     last_outcome: Mapped[str | None] = mapped_column(String, nullable=True)
