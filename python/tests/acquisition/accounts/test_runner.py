@@ -375,3 +375,41 @@ async def test_a_proxy_swapped_mid_run_marks_the_one_that_failed(
     await account_runner(store, acquire, check=Checks("auth_failed"))("wf_1", URL, Path("."))
     results = {view.id: view.last_check_result for view in store.proxies()}
     assert results == {old: "auth_failed", spare: None}
+
+
+# ---- Gated posts (spec 2026-11-30, Instagram gated posts) ----
+
+_gate = _failure("content_gated", AcquisitionReason.CONTENT_GATED).failure
+assert _gate is not None
+GATED = AcquisitionResult(failure=_gate.model_copy(update={"retryable": False}))
+
+
+@pytest.mark.asyncio
+async def test_fallback_retries_a_gated_post_with_an_account(store: SourceAccountStore) -> None:
+    store.add_account("instagram", "a", COOKIES)
+    script = Script(GATED, SUCCESS)
+    result = await _run(store, script)
+    assert script.sessions[0] is None and script.sessions[1] is not None
+    assert result.report is not None
+    assert result.account == AccountUse(used=True, outcome="success")
+
+
+@pytest.mark.asyncio
+async def test_a_gate_the_account_cannot_pass_leaves_it_healthy(store: SourceAccountStore) -> None:
+    account = store.add_account("instagram", "a", COOKIES)
+    result = await _run(store, Script(GATED, GATED))
+    assert result.failure is not None and result.failure.code == "content_gated"
+    assert result.account == AccountUse(used=True, outcome=None)
+    view = store.account(account.id)
+    assert (view.status, view.cooldown_until, view.failure_count) == ("healthy", None, 0)
+
+
+@pytest.mark.asyncio
+async def test_a_gated_post_without_an_account_keeps_the_signed_out_failure(
+    store: SourceAccountStore,
+) -> None:
+    script = Script(GATED)
+    result = await _run(store, script)
+    assert script.sessions == [None]
+    assert result.failure == GATED.failure
+    assert result.account == AccountUse(used=False, no_account_available=True)
