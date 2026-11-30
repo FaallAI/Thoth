@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -10,8 +12,14 @@ from thoth_control_plane.acquisition.adapters.instagram import (
     InstagramUrlError,
     canonical_instagram_share_url,
     canonicalize_instagram_post_url,
+    content_gated,
     login_required,
     parse_post,
+)
+from thoth_control_plane.acquisition.models import (
+    AcquisitionFailure,
+    AcquisitionReason,
+    failure_code,
 )
 
 CANONICAL = "https://www.instagram.com/p/code_001/"
@@ -261,3 +269,51 @@ def test_login_required_reads_root_documents_only() -> None:
     assert login_required([{"message": "x", "require_login": True, "status": "fail"}])
     assert not login_required([_doc(_post())])
     assert not login_required([{"data": {"require_login": True}}])
+
+
+# ---- Gated posts (spec 2026-11-30, Instagram gated posts) ----
+
+GATED = Path(__file__).resolve().parents[1] / "fixtures" / "instagram_gated"
+
+
+def _fixture(name: str) -> dict[str, Any]:
+    return json.loads((GATED / name).read_text(encoding="utf-8"))
+
+
+def test_a_gated_signed_out_page_is_content_gated() -> None:
+    roots = [_fixture("gated_signed_out.json")]
+    assert content_gated(roots, "code_001") is True
+    assert parse_post(roots, IDENTITY) is None
+
+
+def test_another_posts_gate_does_not_gate_this_post() -> None:
+    assert content_gated([_fixture("gated_signed_out.json")], "code_002") is False
+
+
+def test_a_post_with_data_is_not_gated() -> None:
+    assert content_gated([_doc(_post())], "code_001") is False
+
+
+def test_the_signed_in_node_parses() -> None:
+    parsed = parse_post([_fixture("gated_signed_in.json")], IDENTITY)
+    assert parsed is not None
+    assert parsed.post.owner_handle == "user_001"
+    assert parsed.post.text == "Age-restricted carousel caption"
+    assert [item.kind for item in parsed.media] == ["image", "video"]
+    assert parsed.comments == []
+
+
+def test_the_signed_in_node_of_another_post_is_ignored() -> None:
+    other = json.loads(json.dumps(_fixture("gated_signed_in.json")).replace("code_001", "code_002"))
+    assert parse_post([other], IDENTITY) is None
+
+
+def test_the_signed_out_node_wins_over_the_signed_in_one() -> None:
+    roots = [_fixture("gated_signed_in.json"), _doc(_post(caption={"text": "signed out"}))]
+    parsed = parse_post(roots, IDENTITY)
+    assert parsed is not None and parsed.post.text == "signed out"
+
+
+def test_content_gated_failure_code_passes_through() -> None:
+    assert failure_code(AcquisitionReason.CONTENT_GATED) == "content_gated"
+    assert AcquisitionFailure(code="content_gated", retryable=False).code == "content_gated"

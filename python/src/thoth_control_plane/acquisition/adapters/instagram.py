@@ -46,6 +46,8 @@ POST_PATH = re.compile(
 SHARE_PATH = re.compile(r"^/share/(?P<kind>(?:reel|p)/)?(?P<token>[A-Za-z0-9_-]{1,64})/?$")
 HANDLE = re.compile(r"[A-Za-z0-9._]{1,64}")
 MEDIA_KEY = "xig_polaris_media"
+# A signed-in post page keeps the post here, in the item shape the signed-out node uses.
+SIGNED_IN_KEY = "xdt_api__v1__media__shortcode__web_info"
 ENGAGEMENT_KEYS = {
     "like": ("like_count",),
     "comment": ("comment_count",),
@@ -107,8 +109,40 @@ def find_instagram_media(
             ):
                 found = (post, connection)
     if found is None:
-        return None
+        signed_in = _signed_in_media(roots, code)
+        return None if signed_in is None else (signed_in, None)
     return found[0], found[1] or loose
+
+
+def _signed_in_media(roots: Iterable[object], code: str) -> dict[str, Any] | None:
+    """The signed-in page's item for `code`; it carries no comment connection."""
+    for root in roots:
+        for node in _walk(root):
+            holder = node.get(SIGNED_IN_KEY)
+            items = holder.get("items") if isinstance(holder, dict) else None
+            for item in items if isinstance(items, list) else []:
+                if (
+                    isinstance(item, dict)
+                    and item.get("code") == code
+                    and isinstance(item.get("user"), dict)
+                ):
+                    return item
+    return None
+
+
+def content_gated(roots: Iterable[object], code: str) -> bool:
+    """The signed-out page names the post but withholds it behind a gate (an age check)."""
+    for root in roots:
+        for node in _walk(root):
+            media = node.get(MEDIA_KEY)
+            if (
+                isinstance(media, dict)
+                and media.get("code") == code
+                and media.get("if_not_gated_logged_out") is None
+                and isinstance(media.get("gating_ruling"), dict)
+            ):
+                return True
+    return False
 
 
 def login_required(roots: Iterable[object]) -> bool:

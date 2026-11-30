@@ -86,6 +86,9 @@ class AcquisitionReason(StrEnum):
     # The account's proxy refused or could not be reached: never the site's doing, so it cools
     # no account; the proxy is marked instead (spec 2026-11-30).
     PROXY_FAILED = "proxy_failed"
+    # The page withholds the post from signed-out visitors (an age gate): the fallback retries
+    # with an account, and a gate the account cannot pass cools no account (spec 2026-11-30).
+    CONTENT_GATED = "content_gated"
 
 
 def failure_code(reason: AcquisitionReason) -> str:
@@ -289,6 +292,7 @@ class AcquisitionFailure(StrictModel):
         "media_validation_failed",
         "browser_unavailable",
         "proxy_failed",
+        "content_gated",
         "no_content",
         "artifact_persistence_failed",
         "acquisition_dependency_unavailable",
