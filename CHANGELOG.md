@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-11-30 - Footage: stop a long video's discussion scan from stalling the worker
+
+**Why** (operator, 2026-11-30): a stage1 worker log showed `Timeout (0:00:01)!` stack dumps. The first dump (2026-11-29 16:07 UTC, `wf_1d16daa66aaa51aad2374a50`) caught the event loop stalled 2.3 s inside `pick_discussions` (`footage/moments.py`), past the 2 s at which Temporal can report a deadlock. The run still completed.
+
+**Root cause:** `pick_discussions` matched every caption line again for each 60 s window holding it, all names in all four forms and every discussion word, synchronously on the worker's event loop. A long podcast made about 700k name matches.
+
+**Fix:** each line is matched once (subject named, others named, words said); a window only adds its lines up. Same scores, same moments.
+
+**Verification:**
+- New test `test_a_long_video_is_scanned_once_per_line`: red on the old code (695,927 name matches for 3,600 lines), green now.
+- Old against new on 20,000 random cases (13,453 with discussions; duplicate words, empty subjects, chapters, heatmaps, limits) and on the podcast fixture with 4 name and word sets: identical output.
+- A three-hour podcast (5,400 lines): 1.17 s before, 0.08 s after, same moments.
+- `make lint` clean; full `make test`: 5485 passed, 253 skipped.
+
+**Not caused by this:** the second dump (16:18:31 UTC, end of the narration workflow) names no culprit and stayed under 1.25 s. The operator's run `wf_4f7fd49fe98d28fc4ab57a8e` (2026-11-30 07:58 UTC) failed separately with `request_incomplete` on the Instagram request stage.
+
+**Next steps (each its own operator gate):** push and PR; deploy the branch image to stage1; the Instagram `request_incomplete` failure needs its own look.
+
 ## 2026-11-30 - Style templates slice 1: merge PR #148 before the live acceptance
 
 **Why** (operator, 2026-11-30: "belum ku test tapi lanjut saja ke merge pr, akan di perdalam setelah fitur lainnya selesai"): the operator merges slice 1 now and tests it in depth after the other features are done.
