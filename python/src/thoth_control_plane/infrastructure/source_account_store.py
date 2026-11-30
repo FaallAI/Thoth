@@ -38,7 +38,7 @@ from thoth_control_plane.acquisition.accounts.policy import (
     Outcome,
     after,
 )
-from thoth_control_plane.acquisition.accounts.proxies import ProxyImport
+from thoth_control_plane.acquisition.accounts.proxies import ProxyEntry, ProxyImport
 from thoth_control_plane.acquisition.accounts.vault import Vault, VaultError
 from thoth_control_plane.auth.models import BOOTSTRAP_WORKSPACE_ID
 from thoth_control_plane.infrastructure.account_models import WorkspaceRow
@@ -598,6 +598,49 @@ class SourceAccountStore:
                 added += 1
         return ProxyImportResult(added, duplicates, parsed.invalid_lines)
 
+    def proxy_url(self, proxy_id: str) -> str:
+        """The sealed proxy URL, for the proxy test only; never logged or returned by the API."""
+        with self._sessions() as session:
+            return self._vault.open(self._proxy_row(session, proxy_id).proxy_ciphertext)
+
+    def record_proxy_check(
+        self, proxy_id: str, result: str, source: Literal["test", "acquisition"]
+    ) -> ProxyView:
+        with self._sessions.begin() as session:
+            row = self._proxy_row(session, proxy_id)
+            row.last_check_at, row.last_check_result = self._clock(), result
+            row.last_check_source = source
+        return self._proxy_view(proxy_id)
+
+    def replace_proxy(self, proxy_id: str, entry: ProxyEntry) -> ProxyView:
+        """New credentials or address for a proxy; its id and its account stay, its test clears."""
+        with self._sessions.begin() as session:
+            row = self._proxy_row(session, proxy_id)
+            fingerprint = self._vault.fingerprint(entry.url)
+            clash = session.scalars(
+                select(SourceProxyRow.id).where(
+                    SourceProxyRow.fingerprint == fingerprint, SourceProxyRow.id != row.id
+                )
+            ).first()
+            if clash is not None:
+                raise SourceAccountError("proxy_duplicate")
+            row.scheme, row.display, row.fingerprint = entry.scheme, entry.display, fingerprint
+            row.proxy_ciphertext = self._vault.seal(entry.url)
+            row.last_check_at = row.last_check_result = row.last_check_source = None
+        return self._proxy_view(proxy_id)
+
+    def release_cooldown(self, account_id: str) -> AccountView:
+        """Back into rotation now; the cooldown level stays, so a new failure still escalates."""
+        with self._sessions.begin() as session:
+            row = self._row(session, account_id)
+            if row.status == "disabled":
+                raise SourceAccountError("account_disabled")
+            if row.status == "expired":
+                raise SourceAccountError("not_cooling")
+            row.status, row.cooldown_until, row.cooldown_started_at = "healthy", None, None
+            row.updated_at = self._clock()
+            return self._account_view(session, row)
+
     def delete_proxy(self, proxy_id: str) -> None:
         with self._sessions.begin() as session:
             row = session.get(SourceProxyRow, _uuid(proxy_id))
@@ -608,6 +651,16 @@ class SourceAccountStore:
             session.delete(row)
 
     # Helpers
+
+    @staticmethod
+    def _proxy_row(session: Session, proxy_id: str) -> SourceProxyRow:
+        row = session.get(SourceProxyRow, _uuid(proxy_id))
+        if row is None:
+            raise SourceAccountError("not_found")
+        return row
+
+    def _proxy_view(self, proxy_id: str) -> ProxyView:
+        return next(view for view in self.proxies() if view.id == proxy_id)
 
     def _row(self, session: Session, account_id: str) -> SourceAccountRow:
         row = session.get(SourceAccountRow, _uuid(account_id))

@@ -668,3 +668,94 @@ def test_a_cooldown_shows_when_it_started(store: SourceAccountStore) -> None:
     lease = store.lease("instagram")
     store.report(lease.account_id, "blocked", lease.leased_until)
     assert store.account(account.id).cooldown_started_at == NOW
+
+
+def _fail_proxy_of(store: SourceAccountStore) -> str:
+    """An Instagram account behind a proxy that just refused; returns the proxy id."""
+    store.set_policy("instagram", "always", 0)
+    (proxy,) = _proxies(store, f"http://u:{PROXY_PASSWORD}@1.2.3.4:8080")
+    store.add_account("instagram", "a", _cookies(), proxy)
+    lease = store.lease("instagram")
+    store.report(lease.account_id, "proxy_failed", lease.leased_until, proxy_result="auth_failed")
+    return proxy
+
+
+def test_replace_proxy_keeps_id_and_holder_and_clears_the_check(
+    store: SourceAccountStore, clock: Clock
+) -> None:
+    proxy = _fail_proxy_of(store)
+    (entry,) = parse_proxy_list("http://u:n3w-pa55@5.6.7.8:9090").entries
+    view = store.replace_proxy(proxy, entry)
+    assert (view.id, view.display, view.account_platform) == (proxy, "5.6.7.8:9090", "instagram")
+    assert (view.last_check_at, view.last_check_result, view.last_check_source) == (
+        None,
+        None,
+        None,
+    )
+    assert store.proxy_url(proxy) == "http://u:n3w-pa55@5.6.7.8:9090"
+    clock.now += timedelta(seconds=5)
+    assert store.lease("instagram").access.proxy == "http://u:n3w-pa55@5.6.7.8:9090"
+
+
+def test_replace_proxy_refuses_a_duplicate(store: SourceAccountStore) -> None:
+    first, _ = _proxies(store, "http://u:a@1.1.1.1:1", "http://u:b@2.2.2.2:2")
+    (entry,) = parse_proxy_list("http://u:b@2.2.2.2:2").entries
+    with pytest.raises(SourceAccountError) as caught:
+        store.replace_proxy(first, entry)
+    assert caught.value.code == "proxy_duplicate"
+    assert store.proxy_url(first) == "http://u:a@1.1.1.1:1"
+
+
+def test_a_passing_check_returns_the_account_to_rotation(
+    store: SourceAccountStore, clock: Clock
+) -> None:
+    proxy = _fail_proxy_of(store)
+    clock.now += timedelta(seconds=5)
+    assert store.lease("instagram") is None
+    view = store.record_proxy_check(proxy, "ok", "test")
+    assert (view.last_check_result, view.last_check_source, view.last_check_at) == (
+        "ok",
+        "test",
+        clock.now,
+    )
+    assert store.lease("instagram") is not None
+
+
+def test_proxy_url_of_an_unknown_proxy_is_not_found(store: SourceAccountStore) -> None:
+    with pytest.raises(SourceAccountError) as caught:
+        store.proxy_url(str(uuid.uuid4()))
+    assert caught.value.code == "not_found"
+
+
+def test_release_cooldown_keeps_the_level(store: SourceAccountStore) -> None:
+    account = store.add_account("instagram", "a", _cookies())
+    lease = store.lease("instagram")
+    store.report(lease.account_id, "blocked", lease.leased_until)
+    released = store.release_cooldown(account.id)
+    assert (released.status, released.cooldown_until, released.cooldown_started_at) == (
+        "healthy",
+        None,
+        None,
+    )
+    assert released.last_outcome == "blocked"
+    with store._sessions() as session:
+        assert session.get(SourceAccountRow, uuid.UUID(account.id)).cooldown_level == 1
+
+
+def test_release_cooldown_refuses_a_disabled_account(store: SourceAccountStore) -> None:
+    account = store.add_account("instagram", "a", _cookies())
+    store.update_account(account.id, disabled=True)
+    with pytest.raises(SourceAccountError) as caught:
+        store.release_cooldown(account.id)
+    assert caught.value.code == "account_disabled"
+    assert store.account(account.id).status == "disabled"
+
+
+def test_release_cooldown_refuses_an_expired_account(store: SourceAccountStore) -> None:
+    account = store.add_account("instagram", "a", _cookies())
+    lease = store.lease("instagram")
+    store.report(lease.account_id, "login_wall", lease.leased_until)
+    with pytest.raises(SourceAccountError) as caught:
+        store.release_cooldown(account.id)
+    assert caught.value.code == "not_cooling"
+    assert store.account(account.id).status == "expired"
