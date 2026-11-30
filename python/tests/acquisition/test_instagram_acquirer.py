@@ -387,3 +387,37 @@ async def test_cancellation_during_cards_still_closes_the_browser(tmp_path: Path
     with pytest.raises(asyncio.CancelledError):
         await task
     assert headless.closed == 1
+
+
+# ---- Gated posts (spec 2026-11-30, Instagram gated posts) ----
+
+GATED = Path(__file__).resolve().parents[1] / "fixtures" / "instagram_gated"
+
+
+def _gated(name: str) -> str:
+    return (GATED / name).read_text(encoding="utf-8")
+
+
+@pytest.mark.asyncio
+async def test_a_gated_post_is_content_gated_and_not_retryable(tmp_path: Path) -> None:
+    request = FakeRequest([_gated("gated_signed_out.json")])
+    result = await _inspect(tmp_path, request, FakeHeadless())
+    assert result.failure is not None
+    assert (result.failure.code, result.failure.retryable) == ("content_gated", False)
+    assert [a.reason for a in result.failure.attempts] == [AcquisitionReason.CONTENT_GATED]
+
+
+@pytest.mark.asyncio
+async def test_require_login_wins_over_a_gate(tmp_path: Path) -> None:
+    texts = [json.dumps({"require_login": True}), _gated("gated_signed_out.json")]
+    result = await _inspect(tmp_path, FakeRequest(texts), FakeHeadless())
+    assert result.failure is not None
+    assert [a.reason for a in result.failure.attempts] == [AcquisitionReason.LOGIN_WALL]
+
+
+@pytest.mark.asyncio
+async def test_the_signed_in_page_gives_a_report(tmp_path: Path) -> None:
+    texts = [_gated("gated_signed_in.json")]
+    result = await _inspect(tmp_path, FakeRequest(texts), FakeHeadless(_cards()))
+    assert result.report is not None
+    assert [item.kind for item in result.report.media] == ["image", "video"]

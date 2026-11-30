@@ -26,6 +26,7 @@ from thoth_control_plane.acquisition.adapters.instagram import (
     InstagramUrlError,
     canonical_instagram_share_url,
     canonicalize_instagram_post_url,
+    content_gated,
     login_required,
     parse_post,
 )
@@ -138,6 +139,11 @@ def _blocked(url: object) -> bool:
     return is_login_path(url, LOGIN_PATHS)
 
 
+def _redirect_loop(error: Exception) -> bool:
+    """curl gave up following redirects (error 47, `TooManyRedirects`)."""
+    return "TooManyRedirects" in type(error).__name__ or "curl: (47)" in str(error)
+
+
 class InstagramRequestFetcher:
     """Plain impersonated HTTP GET; returns embedded JSON script texts or a landing URL."""
 
@@ -148,6 +154,11 @@ class InstagramRequestFetcher:
         try:
             response = await self._get(url, **REQUEST_OPTIONS)
         except Exception as error:
+            if _redirect_loop(error):
+                # A dead session answers 302 -> / with a fresh sessionid, again and again
+                # (probe 2026-11-30): it is signed out, not blocked.
+                await progress.step("source.login_wall")
+                raise RequestFetchError(AcquisitionReason.LOGIN_WALL) from None
             reason = _classify_request_error(error)
             raise RequestFetchError(reason) from None
         if is_login_path(response.url, SIGN_IN_PATHS):
@@ -237,6 +248,9 @@ class InstagramAcquirer:
         if login_required(roots):
             return None, AcquisitionReason.LOGIN_WALL
         parsed = parse_post(roots, identity)
+        if parsed is None and content_gated(roots, identity.post_id):
+            await progress.step("source.content_gated")
+            return None, AcquisitionReason.CONTENT_GATED
         return parsed, None if parsed else incomplete
 
     async def inspect(
