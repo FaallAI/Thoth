@@ -3,7 +3,7 @@
 FROM ghcr.io/astral-sh/uv:0.13.10 AS uv-tools
 FROM oven/bun:1.4.5 AS bun-tools
 
-FROM python:3.12-slim-bookworm AS runtime
+FROM python:3.15-slim-bookworm AS runtime
 
 COPY --from=uv-tools /uv /uvx /usr/local/bin/
 COPY --from=bun-tools /usr/local/bin/bun /usr/local/bin/bun
