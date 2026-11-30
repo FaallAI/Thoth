@@ -32,8 +32,8 @@ from thoth_control_plane.acquisition.adapters.instagram import (
 from thoth_control_plane.acquisition.adapters.threads import json_roots
 from thoth_control_plane.acquisition.browser import (
     HeadlessBrowserError,
+    _classify_request_error,
     _default_session_factory,
-    _is_timeout,
 )
 from thoth_control_plane.acquisition.card_browser import (
     COMMENT_ROW_ATTRIBUTE as COMMENT_ROW_ATTRIBUTE,
@@ -148,11 +148,7 @@ class InstagramRequestFetcher:
         try:
             response = await self._get(url, **REQUEST_OPTIONS)
         except Exception as error:
-            reason = (
-                AcquisitionReason.REQUEST_TIMEOUT
-                if _is_timeout(error)
-                else AcquisitionReason.REQUEST_BLOCKED
-            )
+            reason = _classify_request_error(error)
             raise RequestFetchError(reason) from None
         if is_login_path(response.url, SIGN_IN_PATHS):
             await progress.step("source.login_wall")

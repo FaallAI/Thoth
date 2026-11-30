@@ -34,10 +34,10 @@ from thoth_control_plane.acquisition.browser import (
     HeadlessBrowserError,
     _classify_fetch_error,
     _classify_launch_error,
+    _classify_request_error,
     _decrement_active_sessions,
     _default_session_factory,
     _increment_active_sessions,
-    _is_timeout,
     _parse_captured_xhr,
 )
 from thoth_control_plane.acquisition.cards import MEDIA_BOX_JS, CardRejected, media_box, write_card
@@ -130,11 +130,7 @@ class ThreadsRequestFetcher:
         try:
             response = await self._get(url, **REQUEST_OPTIONS)
         except Exception as error:
-            reason = (
-                AcquisitionReason.REQUEST_TIMEOUT
-                if _is_timeout(error)
-                else AcquisitionReason.REQUEST_BLOCKED
-            )
+            reason = _classify_request_error(error)
             raise RequestFetchError(reason) from None
         if _blocked(response.url):
             await progress.step("source.login_wall")

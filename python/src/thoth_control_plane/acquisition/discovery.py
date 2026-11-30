@@ -25,6 +25,7 @@ from urllib.parse import quote
 
 from pydantic import ValidationError
 
+from thoth_control_plane.acquisition.accounts.proxy_errors import is_proxy_failure
 from thoth_control_plane.acquisition.browser import (
     FETCH_OPTIONS,
     _decrement_active_sessions,
@@ -576,6 +577,8 @@ class ScraplingDiscoveryBrowser:
         except Exception as error:
             if _is_timeout(error):
                 return _empty(kind, DiscoveryReason.TIMEOUT)
+            if is_proxy_failure(error):
+                return _empty(kind, DiscoveryReason.PROXY_FAILED)
             return _empty(kind, DiscoveryReason.BROWSER_UNAVAILABLE)
         finally:
             try:

@@ -489,6 +489,7 @@ SOURCE_EVENT_REASONS = (
             "media_validation_failed",
             "login_wall",
             "browser_unavailable",
+            "proxy_failed",
         }
     )
     | ASSEMBLY_REASONS

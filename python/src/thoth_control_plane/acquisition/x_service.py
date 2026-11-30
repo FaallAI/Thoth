@@ -37,8 +37,8 @@ from thoth_control_plane.acquisition.adapters.x import (
 )
 from thoth_control_plane.acquisition.browser import (
     HeadlessBrowserError,
+    _classify_request_error,
     _default_session_factory,
-    _is_timeout,
 )
 from thoth_control_plane.acquisition.card_browser import (
     CardBrowser,
@@ -258,11 +258,7 @@ class XRequestFetcher:
         try:
             response = await self._get(url, **REQUEST_OPTIONS)
         except Exception as error:
-            reason = (
-                AcquisitionReason.REQUEST_TIMEOUT
-                if _is_timeout(error)
-                else AcquisitionReason.REQUEST_BLOCKED
-            )
+            reason = _classify_request_error(error)
             raise RequestFetchError(reason) from None
         status = getattr(response, "status", None)
         if missing_ok and status == 404:

@@ -58,6 +58,7 @@ RETRYABLE_FAILURES = frozenset(
         "cdn_unavailable",
         "media_validation_failed",
         "browser_unavailable",
+        "proxy_failed",
     }
 )
 

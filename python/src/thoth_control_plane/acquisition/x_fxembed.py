@@ -15,7 +15,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 from urllib.parse import quote
 
-from thoth_control_plane.acquisition.browser import _is_timeout
+from thoth_control_plane.acquisition.browser import _classify_request_error, _is_timeout
 from thoth_control_plane.acquisition.models import AcquisitionReason
 from thoth_control_plane.acquisition.threads_service import RequestFetchError, _scrapling_get
 
@@ -82,11 +82,7 @@ class FxEmbedClient:
                 if not last and not timeout:
                     await asyncio.sleep(self._retry_pause)
                     continue
-                reason = (
-                    AcquisitionReason.REQUEST_TIMEOUT
-                    if timeout
-                    else AcquisitionReason.REQUEST_BLOCKED
-                )
+                reason = _classify_request_error(error)
                 logger.warning("x fxembed unreachable reason=%s", reason.value)
                 raise RequestFetchError(reason) from None
             status = getattr(response, "status", None)

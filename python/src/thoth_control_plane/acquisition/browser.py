@@ -21,6 +21,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from pydantic import SecretStr, ValidationError
 
+from thoth_control_plane.acquisition.accounts.proxy_errors import is_proxy_failure
 from thoth_control_plane.acquisition.adapters.tiktok import (
     TikTokPostIdentity,
     TikTokUrlError,
@@ -660,16 +661,29 @@ def _is_timeout(error: Exception) -> bool:
     return "timeout" in type(error).__name__.lower()
 
 
+def _classify_request_error(error: Exception) -> AcquisitionReason:
+    """A plain request's failure: a timeout, a refused proxy (never the site), else a block."""
+    if _is_timeout(error):
+        return AcquisitionReason.REQUEST_TIMEOUT
+    if is_proxy_failure(error):
+        return AcquisitionReason.PROXY_FAILED
+    return AcquisitionReason.REQUEST_BLOCKED
+
+
 def _classify_launch_error(error: Exception) -> AcquisitionReason:
     """A session that never started never reached the site, so it must not read as a block."""
     if _is_timeout(error):
         return AcquisitionReason.HEADLESS_TIMEOUT
+    if is_proxy_failure(error):
+        return AcquisitionReason.PROXY_FAILED
     return AcquisitionReason.BROWSER_UNAVAILABLE
 
 
 def _classify_fetch_error(error: Exception) -> AcquisitionReason:
     if _is_timeout(error):
         return AcquisitionReason.HEADLESS_TIMEOUT
+    if is_proxy_failure(error):
+        return AcquisitionReason.PROXY_FAILED
     return AcquisitionReason.HEADLESS_BLOCKED
 
 
