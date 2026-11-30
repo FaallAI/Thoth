@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Branch `feat/accounts-full-management` (PR #150); no new dependency; no migration.
+- Branch `feat/instagram-gated-fallback`, rebased onto `master` after PR #150 merges; no new dependency; no migration.
 - Offline tests only; no live Instagram request. Fixtures use synthetic values (`code_001`, `example.test` URLs) in the real JSON shape from the 2026-11-30 probes.
 - `content_gated` is not retryable (not in `RETRYABLE_FAILURES`).
 - A signed-in `content_gated` leaves the account's health alone; `account_outcome` returns None for it.
@@ -186,5 +186,5 @@ async def test_a_gated_post_without_an_account_keeps_the_signed_out_failure(stor
 - Modify: `CHANGELOG.md` (new top entry, CRLF), `.superpowers/sdd/2026-11-30-instagram-gated-post-fallback/progress.md`
 
 - [ ] **Step 1: Full verification.** WSL: `make lint`, full `make test`, and in `dashboard/`: `bun test`, `bunx tsc -b`, `bun run build` — Expected: all green; record the counts.
-- [ ] **Step 2: CHANGELOG entry** "2026-11-30 - Instagram gated posts: signed-in fallback": why (the trigger run and the probes), what changed, verification, rollback (none needed: no migration; older images read `content_gated` as an unknown event reason only if they replay a stored report — check `SOURCE_EVENT_REASONS` consumers and say so), next steps (deploy with PR #150, rerun the trigger URL on stage1 as the live acceptance, then the remote-browser login spec).
+- [ ] **Step 2: CHANGELOG entry** "2026-11-30 - Instagram gated posts: signed-in fallback": why (the trigger run and the probes), what changed, verification, rollback (none needed: no migration; older images read `content_gated` as an unknown event reason only if they replay a stored report — check `SOURCE_EVENT_REASONS` consumers and say so), next steps (push, open its PR and deploy its branch image, rerun the trigger URL on stage1 as the live acceptance, then the remote-browser login spec).
 - [ ] **Step 3: Commit** `docs: record the instagram gated post fallback`.

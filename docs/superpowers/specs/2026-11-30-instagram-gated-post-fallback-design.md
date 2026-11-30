@@ -1,7 +1,7 @@
 # Instagram gated posts: signed-in fallback
 
-Status: approved by the operator on 2026-11-30 (short design). Branch: `feat/accounts-full-management`
-(PR #150), bundled under the one-active-branch rule.
+Status: approved by the operator on 2026-11-30 (short design). Branch: `feat/instagram-gated-fallback`,
+implemented after PR #150 (Accounts page) is tried and merged, then rebased onto `master`.
 
 ## Intent
 
