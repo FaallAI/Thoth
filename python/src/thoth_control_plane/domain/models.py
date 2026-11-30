@@ -436,7 +436,7 @@ SOURCE_EVENT_STAGE_PATTERN = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 SOURCE_EVENT_STATUSES = frozenset({"succeeded", "failed", "incomplete"})
 SOURCE_ATTRIBUTION_VERDICTS = frozenset({"original", "replaced", "unresolved"})
 SOURCE_ACCOUNT_OUTCOMES = frozenset(
-    {"success", "blocked", "challenge", "rate_limited", "login_wall"}
+    {"success", "blocked", "challenge", "rate_limited", "login_wall", "proxy_failed"}
 )
 ASSEMBLY_REASONS = frozenset(
     {

@@ -17,7 +17,7 @@ SourcePlatform = Literal["tiktok", "threads", "instagram", "x", "youtube"]
 AccessMode = Literal["anonymous", "fallback", "always"]
 AccountStatus = Literal["healthy", "cooldown", "expired", "disabled"]
 AccountOutcome = Literal[
-    "success", "blocked", "challenge", "rate_limited", "login_wall", "undecryptable"
+    "success", "blocked", "challenge", "rate_limited", "login_wall", "undecryptable", "proxy_failed"
 ]
 AccountLabel = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
 CookieText = Annotated[str, Field(min_length=1, max_length=MAX_IMPORT_BYTES)]

@@ -14,12 +14,15 @@ import dataclasses
 import logging
 import tempfile
 from collections.abc import Callable, Mapping
+from functools import partial
 from pathlib import Path
 from typing import Any, Protocol
 
 from thoth_control_plane.acquisition.accounts.access import SessionAccess
 from thoth_control_plane.acquisition.accounts.policy import Mode, Outcome
 from thoth_control_plane.acquisition.accounts.profiles import AccountProfiles
+from thoth_control_plane.acquisition.accounts.proxy_check import check_proxy
+from thoth_control_plane.acquisition.accounts.runner import Check, proxy_verdict
 from thoth_control_plane.acquisition.models import (
     DiscoveredPhoto,
     DiscoveredVideo,
@@ -57,7 +60,9 @@ class AccountLeases(Protocol):
 
     async def lease(self, platform: Platform) -> AccountLease | None: ...
 
-    async def release(self, lease: AccountLease, outcome: Outcome | None) -> None: ...
+    async def release(
+        self, lease: AccountLease, outcome: Outcome | None, proxy_result: str | None = None
+    ) -> None: ...
 
 
 class StoreLeases:
@@ -98,7 +103,9 @@ class StoreLeases:
         access = dataclasses.replace(lease.access, profile_dir=directory)
         return dataclasses.replace(lease, access=access)
 
-    async def release(self, lease: AccountLease, outcome: Outcome | None) -> None:
+    async def release(
+        self, lease: AccountLease, outcome: Outcome | None, proxy_result: str | None = None
+    ) -> None:
         directory = self._open.pop(lease.account_id, None)
         try:
             if directory is not None and self._profiles is not None:
@@ -106,12 +113,18 @@ class StoreLeases:
                     self._profiles.seal, lease.account_id, directory, lease.access.engine
                 )
         finally:  # the outcome is reported even when sealing fails
-            await self._report(lease, outcome)
+            await self._report(lease, outcome, proxy_result)
 
-    async def _report(self, lease: AccountLease, outcome: Outcome | None) -> None:
+    async def _report(
+        self, lease: AccountLease, outcome: Outcome | None, proxy_result: str | None
+    ) -> None:
         try:
+            extra = {"proxy_result": proxy_result} if proxy_result else {}
             await asyncio.to_thread(
-                self._store.report, lease.account_id, outcome, lease.leased_until
+                partial(self._store.report, **extra),  # type: ignore[arg-type]
+                lease.account_id,
+                outcome,
+                lease.leased_until,
             )
         except Exception:
             logger.warning("source account release failed; its lease expires on its own")
@@ -186,9 +199,11 @@ class ProfileDiscoverer:
         factories: Mapping[str, DiscoveryFactory] | None = None,
         *,
         leases: AccountLeases | None = None,
+        check: Check = check_proxy,
     ) -> None:
         self._factories = factories if factories is not None else DEFAULT_FACTORIES
         self._leases = leases
+        self._check = check
 
     def supports(self, platform: Platform) -> bool:
         return platform in self._factories
@@ -240,10 +255,15 @@ class ProfileDiscoverer:
                 return await self._run(platform, request, None)
             raise DiscoveryBlocked(f"{platform} discovery blocked and no source account to lease")
         outcome: Outcome | None = None
+        proxy_result: str | None = None
         try:
             result = await self._run(platform, request, lease.access)
             if result.videos:
                 outcome = "success"
+            elif result.reason is DiscoveryReason.PROXY_FAILED:
+                # Spec 2026-11-30: one proxy test; a failing proxy is marked, the account is not.
+                proxy_result = await proxy_verdict(self._check, lease)
+                outcome = "proxy_failed" if proxy_result else None
             elif result.reason in CHALLENGE_REASONS:
                 outcome = "challenge"
             elif result.reason in RETRY_REASONS:
@@ -256,8 +276,13 @@ class ProfileDiscoverer:
             logger.warning("signed-in discovery failed; keeping the anonymous listing")
             return anonymous
         finally:
-            await self._leases.release(lease, outcome)
+            if proxy_result:
+                await self._leases.release(lease, outcome, proxy_result)
+            else:
+                await self._leases.release(lease, outcome)
         logger.info("discovery used a source account platform=%s outcome=%s", platform, outcome)
+        if result.reason is DiscoveryReason.PROXY_FAILED and anonymous is None:
+            result = await self._run(platform, request, None)
         if anonymous is not None and len(anonymous.videos) > len(result.videos):
             return anonymous
         if result.page_png is None and anonymous is not None and anonymous.page_png is not None:

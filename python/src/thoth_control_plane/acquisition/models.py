@@ -301,7 +301,10 @@ class AccountUse(StrictModel):
     """Whether a source account served this acquisition; enums only, never an account."""
 
     used: bool
-    outcome: Literal["success", "blocked", "challenge", "rate_limited", "login_wall"] | None = None
+    outcome: (
+        Literal["success", "blocked", "challenge", "rate_limited", "login_wall", "proxy_failed"]
+        | None
+    ) = None
     no_account_available: bool = False
     quota_exhausted: bool = False
 
