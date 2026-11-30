@@ -39,6 +39,8 @@ function account(overrides: Partial<SourceAccount>): SourceAccount {
     timezone: "Asia/Jakarta",
     fingerprint_set: false,
     uses_today: 3,
+    cooldown_started_at: null,
+    proxy_failing: false,
     ...overrides,
   };
 }

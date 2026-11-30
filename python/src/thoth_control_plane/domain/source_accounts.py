@@ -59,6 +59,9 @@ class SourceAccount(StrictModel):
     timezone: str
     fingerprint_set: bool  # never the fingerprint itself
     uses_today: int
+    # Spec 2026-11-30: when the current cooldown began, and whether the account's proxy is failing.
+    cooldown_started_at: datetime | None = None
+    proxy_failing: bool = False
 
 
 class StatusCounts(StrictModel):
@@ -131,12 +134,30 @@ class SourceAccountUpdate(StrictModel):
     reset_fingerprint: bool = False  # also deletes the profiles: a new device
 
 
+ProxyCheckResult = Literal["ok", "auth_failed", "unreachable", "timeout"]
+
+
 class SourceProxy(StrictModel):
     id: str
     scheme: Literal["http", "https", "socks5"]
     display: str
     account_platform: SourcePlatform | None
     account_label: str | None
+    account_id: str | None = None
+    last_check_at: datetime | None = None
+    last_check_result: ProxyCheckResult | None = None
+    last_check_source: Literal["test", "acquisition"] | None = None
+
+
+class ProxyCheck(StrictModel):
+    result: ProxyCheckResult
+    checked_at: datetime
+
+
+class ProxyReplaceRequest(StrictModel):
+    """One proxy line in the import format; it replaces the proxy's address and credentials."""
+
+    line: Annotated[str, Field(min_length=1, max_length=2048)]
 
 
 class ProxyImportRequest(StrictModel):
