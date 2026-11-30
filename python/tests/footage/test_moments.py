@@ -301,3 +301,26 @@ def test_a_chapter_moment_snaps_to_its_strongest_peak_inside_the_chapter() -> No
     assert [d.moment for d in found] == [5693.0]
     start, end = section(found[0].moment)
     assert start >= 5400.0 and end <= 5700.0
+
+
+def test_a_long_video_is_scanned_once_per_line(monkeypatch) -> None:
+    """A two-hour podcast stalled the worker's event loop 2.3 s (stage1, 2026-11-29): every line
+    was matched again for each 60 s window holding it. Each line is matched once now."""
+    from thoth_control_plane.footage import moments
+
+    calls = 0
+    real = moments.mentions
+
+    def counted(text: str, name: str) -> bool:
+        nonlocal calls
+        calls += 1
+        return real(text, name)
+
+    monkeypatch.setattr(moments, "mentions", counted)
+    lines = [
+        CaptionLine(40.0 + 2 * i, "mutan marah bawa pedang" if i % 50 == 0 else "ya terus gimana")
+        for i in range(3600)
+    ]
+    found = pick_discussions(lines, SUBJECT, OTHERS, WORDS)
+    assert found
+    assert calls <= 2 * len(lines) * (len(SUBJECT) + len(OTHERS))
