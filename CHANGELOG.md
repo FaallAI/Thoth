@@ -2,6 +2,30 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-11-30 - Instagram gated posts: signed-in fallback
+
+**Why:** run `wf_4f7fd49fe98d28fc4ab57a8e` failed with `request_incomplete` on an Instagram post. Probes the same day showed the post is age-gated: signed out, the page names the post but withholds it (`xig_polaris_media` with `if_not_gated_logged_out: null` and a `gating_ruling`), so the `fallback` mode never tried an account. operator-1's session had also died: Instagram answered `302 -> /` with a new `sessionid`, in a loop, which read as `request_blocked`. After the operator signed in again through a throwaway remote-browser spike, a signed-in GET returned the post in `xdt_api__v1__media__shortcode__web_info.items[]`, the item shape the parser already reads.
+
+**What changed** (branch `feat/instagram-gated-fallback`, spec `docs/superpowers/specs/2026-11-30-instagram-gated-post-fallback-design.md`):
+- New acquisition reason and failure code `content_gated` (not retryable), with a `source.content_gated` warning step ("The post is hidden from signed-out visitors" / "Postingan disembunyikan dari pengunjung yang belum masuk").
+- The Instagram parser also reads the signed-in post node; the signed-out node keeps priority. Signed-in pages carry no comments for these posts.
+- `fallback` leases an account for `content_gated`. A post still gated while signed in fails with `content_gated` and leaves the account `healthy` (no cooldown).
+- An Instagram request that hits a redirect loop (curl error 47) is `login_wall`: signed in, the account is marked `expired` (re-login needed) instead of cooling down as blocked; signed out, `fallback` leases.
+
+**Verification:**
+- Each task test-first. Full `make test`: 5559 passed, 256 skipped. `make lint` clean. Dashboard: 2058 pass, `tsc -b` clean, build ok.
+- A fresh whole-branch review: no critical or important finding; all five review-focus cases hold and are tested.
+- Deferred minors: a signed-out redirect loop is now `login_wall` (not retryable) where it was `request_blocked` (retryable); one loop expires an account with no second sighting (the spec's choice for dead sessions); on a signed-in attempt that still meets the gate the step copy still says "signed-out visitors"; the three root walks assume a list, which every caller passes.
+
+**Rollback:** no migration. Older images do not know `content_gated`: they refuse a stored source event with that reason, as they refuse PR #150's `proxy_failed`. Roll back only with no run in flight (the deploy script refuses otherwise); runs that ended `content_gated` may not show under an older image.
+
+**Next steps (each its own operator gate):**
+1. Push `feat/instagram-gated-fallback` and open its PR.
+2. Deploy the branch image to stage1.
+3. Live acceptance: rerun `https://www.instagram.com/p/DgW1GdvAacg/` on stage1 with operator-1 (fresh session, proxy `:823`).
+4. The read-only e2e audit of `/accounts` and Test all, still owed from PR #150; the operator replaces the five DataImpulse proxies answering 407.
+5. Next feature: the remote-browser login and run takeover in the dashboard (approach A, CDP screencast from the worker), proven by the 2026-11-30 spike; then Style Template Slice 2.
+
 ## 2026-11-30 - Accounts page: full management from the dashboard
 
 **Why** (operator, 2026-11-30): the Accounts page was hard to understand and to manage, "how to manage accounts per platform, how to assign or unassign a proxy, how to delete or add", and the operator wants to manage everything from the dashboard. The same day a probe found the Instagram account's DataImpulse proxy answering `407`, which acquisition reported as `request_blocked`, so a proxy fault was cooling accounts down.
