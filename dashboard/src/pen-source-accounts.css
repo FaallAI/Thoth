@@ -6,9 +6,31 @@
   font: 600 10px/1.2 Inter, sans-serif; letter-spacing: 1.6px; text-transform: uppercase; color: #c5c6c7;
 }
 
-.sa-tabs { display: flex; gap: 6px; }
-.sa-tabs button { height: 37px; padding: 0 18px; border-radius: 6px; font-size: 13px; color: #c5c6c7; }
-.sa-tabs button[aria-selected="true"] { background: #2a2c2e; color: #f5f3ee; font-weight: 600; }
+/* Accounts page full management (spec 2026-11-30): one card per platform. */
+.sa-platform { display: flex; flex-direction: column; gap: 14px; padding: 18px; }
+.sa-platform > header { display: flex; justify-content: space-between; align-items: center; }
+.sa-platform h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; font-weight: 600; }
+.sa-platform > header > span { font-size: 11px; color: #c5c6c7; }
+.sa-platform > button { align-self: flex-start; }
+.sa-empty-line { margin: 0; font-size: 13px; color: #c5c6c7; }
+.sa-empty-line strong { color: #f5f3ee; font-weight: 600; }
+.sa-proxy-select { max-width: 220px; height: 30px; padding: 0 8px; border-radius: 6px; background: #2a2c2e;
+  border: 1px solid #47494a; color: #f5f3ee; font: 13px ui-monospace, monospace; }
+.sa-chip-warn { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 11px;
+  background: rgba(232, 145, 143, .14); color: #e8918f; }
+.sa-menu { position: relative; }
+.sa-menu > summary { list-style: none; cursor: pointer; padding: 2px 8px; border-radius: 6px; color: #c5c6c7; }
+.sa-menu > summary::-webkit-details-marker { display: none; }
+.sa-menu[open] > summary { background: #2a2c2e; color: #f5f3ee; }
+.sa-menu-list { position: absolute; right: 0; z-index: 10; display: flex; flex-direction: column; min-width: 180px;
+  margin-top: 4px; padding: 4px; border-radius: 8px; background: #2a2c2e; box-shadow: 0 8px 24px rgba(0, 0, 0, .4); }
+.sa-menu-list button { padding: 8px 10px; border-radius: 6px; text-align: left; font-size: 13px; color: #f5f3ee; }
+.sa-menu-list button:hover, .sa-menu-list button:focus-visible { background: #343638; }
+.sa-menu-list .sa-danger { color: #e8918f; }
+@media (max-width: 640px) {
+  .sa-platform { padding: 14px; }
+  .sa-proxy-select { max-width: 100%; }
+}
 
 .sa-access { padding: 18px; }
 .sa-access header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }

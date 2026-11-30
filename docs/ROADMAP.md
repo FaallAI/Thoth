@@ -291,6 +291,8 @@ The operator asked that these not be lost.
 
 - Interactive sign-in through a worker-run browser (never automated password entry).
 - Capabilities that need a session: Instagram comment pagination, the grid beyond 12, view counts.
+- Accounts page full management (added 2026-11-30, operator): one card per platform, proxies assigned in the account's row, proxy test and credential replace, cooldown release, and proxy failures no longer cool accounts down. Built on `feat/accounts-full-management` (spec `docs/superpowers/specs/2026-11-30-accounts-page-full-management-design.md`).
+- Instagram signed-in fallback for withheld posts (added 2026-11-30, operator, next after the Accounts page): a post Instagram serves signed out without its data (`request_incomplete`, seen on `p/DgW1GdvAacg`) retries with a leased account. Needs working proxies first: on 2026-11-30 every stage1 proxy is a DataImpulse port and the Instagram one answered 407.
 - Rotation of `THOTH_ACCOUNT_VAULT_KEY`.
 - Creator Studio: the next legacy mode and the three deferred F3 minors.
 - Structured JSON logs across the system.

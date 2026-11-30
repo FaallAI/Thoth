@@ -68,6 +68,7 @@ def test_editor_migrations_stay_explicit_forward_only_sql_files() -> None:
         "0035_footage_relation.sql",
         "0036_stressed_voice_model.sql",
         "0037_style_templates_and_skills.sql",
+        "0038_source_proxy_health.sql",
     ]
     for name in MIGRATION_FILES:
         sql = migration(name).lower()
@@ -587,6 +588,22 @@ def test_narration_joins_every_prompt_stage_check() -> None:
 
     assert sql.count("DROP CONSTRAINT") == 6
     assert sql.count("'story_assist', 'narration_script'") == 6
+
+
+def test_source_proxy_health_only_adds_nullable_columns() -> None:
+    """Accounts page full management (spec 2026-11-30): three proxy check columns and the
+    cooldown start, all nullable, so images before 0038 keep working."""
+    sql = " ".join(migration("0038_source_proxy_health.sql").split())
+    for column in ("last_check_at TIMESTAMPTZ", "last_check_result TEXT", "last_check_source TEXT"):
+        assert f"ALTER TABLE source_proxies ADD COLUMN {column};" in sql
+    assert "ALTER TABLE source_accounts ADD COLUMN cooldown_started_at TIMESTAMPTZ;" in sql
+    assert "NOT NULL" not in sql and "DROP TABLE" not in sql and "DROP COLUMN" not in sql
+    # The outcome check widens to take a refused proxy.
+    assert "ADD CONSTRAINT source_accounts_last_outcome_check" in sql
+    assert "'proxy_failed'" in sql
+    # The new text columns are closed, as the store's literals are.
+    assert "CHECK (last_check_result IN ('ok', 'auth_failed', 'unreachable', 'timeout'))" in sql
+    assert "CHECK (last_check_source IN ('test', 'acquisition'))" in sql
 
 
 def test_style_templates_and_skills_are_additive_with_closed_checks() -> None:

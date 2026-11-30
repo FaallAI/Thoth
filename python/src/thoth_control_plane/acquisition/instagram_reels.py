@@ -19,6 +19,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from thoth_control_plane.acquisition.accounts.access import SessionAccess
+from thoth_control_plane.acquisition.accounts.proxy_errors import is_proxy_failure
 from thoth_control_plane.acquisition.adapters.instagram import CANONICAL_BASE, CODE, HANDLE
 from thoth_control_plane.acquisition.adapters.threads import _walk
 from thoth_control_plane.acquisition.browser import _default_session_factory
@@ -175,6 +176,11 @@ class InstagramReelsDiscovery:
                 page_action=action,
                 timeout=TIMEOUT_MS,
             )
+        except Exception as error:
+            if not is_proxy_failure(error):
+                raise
+            # The proxy never reached Instagram: the proxy is tested, the account is not blamed.
+            return _empty("profile", DiscoveryReason.PROXY_FAILED)
         finally:
             await session.__aexit__(None, None, None)
         path = urlsplit(str(getattr(page, "url", ""))).path

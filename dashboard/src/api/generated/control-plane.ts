@@ -1609,6 +1609,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/source-accounts/{account_id}/release-cooldown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release Source Account Cooldown
+         * @description The dashboard confirms first when the platform blocked the account (spec 2026-11-30).
+         */
+        post: operations["release_source_account_cooldown_api_v1_source_accounts__account_id__release_cooldown_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/source-accounts/{account_id}/test": {
         parameters: {
             query?: never;
@@ -1663,7 +1683,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/source-proxies/{proxy_id}": {
+    "/api/v1/source-proxies/test": {
         parameters: {
             query?: never;
             header?: never;
@@ -1672,9 +1692,47 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Test All Source Proxies
+         * @description Every proxy, one after another, so the provider's gateway sees no burst.
+         */
+        post: operations["test_all_source_proxies_api_v1_source_proxies_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/source-proxies/{proxy_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace Source Proxy */
+        put: operations["replace_source_proxy_api_v1_source_proxies__proxy_id__put"];
         post?: never;
         /** Delete Source Proxy */
         delete: operations["delete_source_proxy_api_v1_source_proxies__proxy_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/source-proxies/{proxy_id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test Source Proxy */
+        post: operations["test_source_proxy_api_v1_source_proxies__proxy_id__test_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4035,6 +4093,19 @@ export interface components {
             /** Template Id */
             template_id: string;
         };
+        /** ProxyCheck */
+        ProxyCheck: {
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "ok" | "auth_failed" | "unreachable" | "timeout";
+        };
         /** ProxyImportRequest */
         ProxyImportRequest: {
             /** Text */
@@ -4048,6 +4119,14 @@ export interface components {
             duplicates: number;
             /** Invalid Lines */
             invalid_lines: number[];
+        };
+        /**
+         * ProxyReplaceRequest
+         * @description One proxy line in the import format; it replaces the proxy's address and credentials.
+         */
+        ProxyReplaceRequest: {
+            /** Line */
+            line: string;
         };
         /** PublishDecisionRequest */
         PublishDecisionRequest: {
@@ -5097,6 +5176,8 @@ export interface components {
             cookie_names: string[];
             /** Cookies Earliest Expiry */
             cookies_earliest_expiry: string | null;
+            /** Cooldown Started At */
+            cooldown_started_at?: string | null;
             /** Cooldown Until */
             cooldown_until: string | null;
             /**
@@ -5113,7 +5194,7 @@ export interface components {
             /** Label */
             label: string;
             /** Last Outcome */
-            last_outcome: ("success" | "blocked" | "challenge" | "rate_limited" | "login_wall" | "undecryptable") | null;
+            last_outcome: ("success" | "blocked" | "challenge" | "rate_limited" | "login_wall" | "undecryptable" | "proxy_failed") | null;
             /** Last Used At */
             last_used_at: string | null;
             /** Locale */
@@ -5125,6 +5206,11 @@ export interface components {
             platform: "tiktok" | "threads" | "instagram" | "x" | "youtube";
             /** Proxy Display */
             proxy_display: string | null;
+            /**
+             * Proxy Failing
+             * @default false
+             */
+            proxy_failing: boolean;
             /** Proxy Id */
             proxy_id: string | null;
             /**
@@ -5219,6 +5305,8 @@ export interface components {
         };
         /** SourceProxy */
         SourceProxy: {
+            /** Account Id */
+            account_id?: string | null;
             /** Account Label */
             account_label: string | null;
             /** Account Platform */
@@ -5227,6 +5315,12 @@ export interface components {
             display: string;
             /** Id */
             id: string;
+            /** Last Check At */
+            last_check_at?: string | null;
+            /** Last Check Result */
+            last_check_result?: ("ok" | "auth_failed" | "unreachable" | "timeout") | null;
+            /** Last Check Source */
+            last_check_source?: ("test" | "acquisition") | null;
             /**
              * Scheme
              * @enum {string}
@@ -10602,6 +10696,39 @@ export interface operations {
             };
         };
     };
+    release_source_account_cooldown_api_v1_source_accounts__account_id__release_cooldown_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceAccount"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     test_source_account_api_v1_source_accounts__account_id__test_post: {
         parameters: {
             query?: never;
@@ -10701,6 +10828,74 @@ export interface operations {
             };
         };
     };
+    test_all_source_proxies_api_v1_source_proxies_test_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceProxy"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_source_proxy_api_v1_source_proxies__proxy_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path: {
+                proxy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProxyReplaceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceProxy"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     delete_source_proxy_api_v1_source_proxies__proxy_id__delete: {
         parameters: {
             query?: never;
@@ -10720,6 +10915,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_source_proxy_api_v1_source_proxies__proxy_id__test_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path: {
+                proxy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProxyCheck"];
+                };
             };
             /** @description Validation Error */
             422: {

@@ -80,6 +80,8 @@ def rank_videos(videos: Sequence[DiscoveredVideo]) -> list[DiscoveredVideo]:
 
 
 def _reason(error: RequestFetchError) -> DiscoveryReason:
+    if error.reason is AcquisitionReason.PROXY_FAILED:
+        return DiscoveryReason.PROXY_FAILED  # the proxy's fault, never a block (spec 2026-11-30)
     timeout = error.reason is AcquisitionReason.REQUEST_TIMEOUT
     return DiscoveryReason.TIMEOUT if timeout else DiscoveryReason.BLOCKED
 

@@ -13,6 +13,7 @@ from tests.activities.test_source_investigation import _load_fixture_report
 from tests.sqlite_support import sqlite_engine
 from thoth_control_plane.acquisition.accounts.access import SessionAccess
 from thoth_control_plane.acquisition.accounts.cookies import parse_cookies
+from thoth_control_plane.acquisition.accounts.proxies import parse_proxy_list
 from thoth_control_plane.acquisition.accounts.runner import account_outcome, account_runner
 from thoth_control_plane.acquisition.accounts.vault import Vault
 from thoth_control_plane.acquisition.models import (
@@ -276,3 +277,101 @@ async def test_a_reached_quota_runs_anonymously_and_says_so() -> None:
     result = await _run(QuotaStore(), script)  # type: ignore[arg-type]
     assert script.sessions == [None]
     assert result.account == AccountUse(used=False, no_account_available=True, quota_exhausted=True)
+
+
+PROXY_FAILED = _failure("proxy_failed", AcquisitionReason.PROXY_FAILED)
+
+
+def test_a_proxy_failure_maps_to_its_own_outcome() -> None:
+    assert account_outcome(PROXY_FAILED) == "proxy_failed"
+
+
+class Checks:
+    """The proxy test, scripted; records the proxy it was asked about."""
+
+    def __init__(self, verdict: str) -> None:
+        self.verdict = verdict
+        self.asked: list[str] = []
+
+    async def __call__(self, proxy_url: str) -> str:
+        self.asked.append(proxy_url)
+        return self.verdict
+
+
+def _proxied(store: SourceAccountStore) -> str:
+    store.import_proxies(parse_proxy_list("http://u:p@1.2.3.4:8080"))
+    return store.add_account("instagram", "a", COOKIES, store.proxies()[0].id).id
+
+
+@pytest.mark.asyncio
+async def test_a_proxy_failure_with_an_account_runs_once_more_signed_out(
+    store: SourceAccountStore,
+) -> None:
+    store.set_policy("instagram", "always", 0)
+    account = _proxied(store)
+    script, checks = Script(PROXY_FAILED, SUCCESS), Checks("auth_failed")
+    result = await account_runner(store, script, check=checks)("wf_1", URL, Path("."))
+    assert result.report is not None and script.sessions[1] is None
+    assert result.account == AccountUse(used=True, outcome="proxy_failed")
+    assert checks.asked == ["http://u:p@1.2.3.4:8080"]
+    view = store.account(account)
+    assert (view.status, view.last_outcome, view.proxy_failing) == ("healthy", "proxy_failed", True)
+    assert store.proxies()[0].last_check_result == "auth_failed"
+
+
+@pytest.mark.asyncio
+async def test_fallback_keeps_its_signed_out_result_after_a_proxy_failure(
+    store: SourceAccountStore,
+) -> None:
+    _proxied(store)
+    script = Script(BLOCKED, PROXY_FAILED)
+    result = await account_runner(store, script, check=Checks("unreachable"))(
+        "wf_1", URL, Path(".")
+    )
+    assert len(script.sessions) == 2  # the signed-out run is not repeated
+    assert result.failure is not None and result.failure.code == "request_blocked"
+    assert result.account == AccountUse(used=True, outcome="proxy_failed")
+
+
+@pytest.mark.asyncio
+async def test_a_proxy_blip_marks_nothing(store: SourceAccountStore) -> None:
+    store.set_policy("instagram", "always", 0)
+    account = _proxied(store)
+    script = Script(PROXY_FAILED, SUCCESS)
+    result = await account_runner(store, script, check=Checks("ok"))("wf_1", URL, Path("."))
+    assert result.account == AccountUse(used=True, outcome=None)
+    view = store.account(account)
+    assert (view.last_outcome, view.proxy_failing) == (None, False)
+
+
+@pytest.mark.asyncio
+async def test_fallback_does_not_lease_on_an_anonymous_proxy_failure(
+    store: SourceAccountStore,
+) -> None:
+    _proxied(store)
+    script = Script(PROXY_FAILED)
+    result = await _run(store, script)
+    assert script.sessions == [None] and result.account is None
+
+
+@pytest.mark.asyncio
+async def test_a_proxy_swapped_mid_run_marks_the_one_that_failed(
+    store: SourceAccountStore,
+) -> None:
+    store.set_policy("instagram", "always", 0)
+    account = _proxied(store)
+    store.import_proxies(parse_proxy_list("http://u:q@5.6.7.8:9090"))
+    old, spare = (
+        next(p.id for p in store.proxies() if p.display == display)
+        for display in ("1.2.3.4:8080", "5.6.7.8:9090")
+    )
+    script = Script(PROXY_FAILED, SUCCESS)
+
+    async def acquire(*args):
+        if not script.sessions:  # the operator swaps the proxy while the first attempt runs
+            store.update_account(account, proxy_id=spare)
+        return await script(*args)
+
+    await account_runner(store, acquire, check=Checks("auth_failed"))("wf_1", URL, Path("."))
+    results = {view.id: view.last_check_result for view in store.proxies()}
+    assert results == {old: "auth_failed", spare: None}

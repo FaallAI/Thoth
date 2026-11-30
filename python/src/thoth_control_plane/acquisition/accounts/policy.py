@@ -8,7 +8,9 @@ from typing import Literal
 
 Mode = Literal["anonymous", "fallback", "always"]
 Status = Literal["healthy", "cooldown", "expired", "disabled"]
-Outcome = Literal["success", "blocked", "challenge", "rate_limited", "login_wall", "undecryptable"]
+Outcome = Literal[
+    "success", "blocked", "challenge", "rate_limited", "login_wall", "undecryptable", "proxy_failed"
+]
 MODES: tuple[Mode, ...] = ("anonymous", "fallback", "always")
 DEFAULT_MODE: Mode = "fallback"
 DEFAULT_SPACING_SECONDS = 60
@@ -43,19 +45,24 @@ class Health:
     cooldown_until: datetime | None = None
     success_count: int = 0
     failure_count: int = 0
+    cooldown_started_at: datetime | None = None
 
 
 def after(health: Health, outcome: Outcome, now: datetime) -> Health:
     """The account's health once an acquisition reports `outcome`.
 
-    A `disabled` account keeps its status: only the dashboard enables it again.
+    A `disabled` account keeps its status: only the dashboard enables it again. A refused proxy
+    is the proxy's fault, never the account's: its health stays as it was (spec 2026-11-30).
     """
+    if outcome == "proxy_failed":
+        return health
     if outcome == "success":
         new = replace(
             health,
             status="healthy",
             cooldown_level=0,
             cooldown_until=None,
+            cooldown_started_at=None,
             success_count=health.success_count + 1,
         )
     elif outcome in COOLING_OUTCOMES:
@@ -65,6 +72,7 @@ def after(health: Health, outcome: Outcome, now: datetime) -> Health:
             status="cooldown",
             cooldown_level=level,
             cooldown_until=now + COOLDOWN_STEPS[level - 1],
+            cooldown_started_at=now,
             failure_count=health.failure_count + 1,
         )
     elif outcome == "login_wall":

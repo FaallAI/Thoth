@@ -8,7 +8,6 @@ import { StudioDocumentsPage } from "@/features/studio/StudioDocumentsPage";
 import { RunsPage } from "@/features/workflows/RunsPage";
 import { RunDetailPage } from "@/features/workflows/RunDetailPage";
 import { SourceAccounts } from "@/components/SourceAccounts";
-import { SourceProxies } from "@/components/SourceProxies";
 import { sourceAccountsClient } from "@/api/source-accounts";
 import { controlPlaneClient, type Project, type WorkflowRun } from "@/api/control-plane";
 import { AppShell, NAV } from "@/components/AppShell";
@@ -137,8 +136,8 @@ function Shell() {
           <Route path="/studio" element={studioProject ? <StudioDocumentsPage client={controlPlaneClient} projectId={studioProject} /> : needsProject} />
           <Route path="/studio/presets" element={studioProject ? <PresetsPage client={controlPlaneClient} projectId={studioProject} narration={controlPlaneClient} /> : needsProject} />
           <Route path="/studio/:projectId/:documentId" element={<StudioDocumentRoute workspaceControls={switcher} projects={projects} />} />
-          <Route path="/accounts" element={me.platform_admin ? <SourceAccounts client={sourceAccountsClient} onManageProxies={() => navigate("/accounts/proxies")} /> : platformOnly} />
-          <Route path="/accounts/proxies" element={me.platform_admin ? <SourceProxies client={sourceAccountsClient} onBack={() => navigate("/accounts")} /> : platformOnly} />
+          <Route path="/accounts" element={me.platform_admin ? <SourceAccounts client={sourceAccountsClient} /> : platformOnly} />
+          <Route path="/accounts/proxies" element={<Navigate to="/accounts#proxies" replace />} />
           <Route path="/assets" element={<AssetsPage />} />
           <Route path="/templates" element={<TemplatesPage me={me} projects={projects} projectId={projectId} />} />
           <Route path="/usage" element={<UsagePage />} />

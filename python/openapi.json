@@ -5610,6 +5610,32 @@
         "title": "PromptTemplateRevision",
         "type": "object"
       },
+      "ProxyCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "checked_at": {
+            "format": "date-time",
+            "title": "Checked At",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "ok",
+              "auth_failed",
+              "unreachable",
+              "timeout"
+            ],
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result",
+          "checked_at"
+        ],
+        "title": "ProxyCheck",
+        "type": "object"
+      },
       "ProxyImportRequest": {
         "additionalProperties": false,
         "properties": {
@@ -5651,6 +5677,23 @@
           "invalid_lines"
         ],
         "title": "ProxyImportSummary",
+        "type": "object"
+      },
+      "ProxyReplaceRequest": {
+        "additionalProperties": false,
+        "description": "One proxy line in the import format; it replaces the proxy's address and credentials.",
+        "properties": {
+          "line": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Line",
+            "type": "string"
+          }
+        },
+        "required": [
+          "line"
+        ],
+        "title": "ProxyReplaceRequest",
         "type": "object"
       },
       "PublishDecisionRequest": {
@@ -8432,6 +8475,18 @@
             ],
             "title": "Cookies Earliest Expiry"
           },
+          "cooldown_started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cooldown Started At"
+          },
           "cooldown_until": {
             "anyOf": [
               {
@@ -8474,7 +8529,8 @@
                   "challenge",
                   "rate_limited",
                   "login_wall",
-                  "undecryptable"
+                  "undecryptable",
+                  "proxy_failed"
                 ],
                 "type": "string"
               },
@@ -8521,6 +8577,11 @@
               }
             ],
             "title": "Proxy Display"
+          },
+          "proxy_failing": {
+            "default": false,
+            "title": "Proxy Failing",
+            "type": "boolean"
           },
           "proxy_id": {
             "anyOf": [
@@ -8819,6 +8880,17 @@
       "SourceProxy": {
         "additionalProperties": false,
         "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
           "account_label": {
             "anyOf": [
               {
@@ -8855,6 +8927,50 @@
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "last_check_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Check At"
+          },
+          "last_check_result": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ok",
+                  "auth_failed",
+                  "unreachable",
+                  "timeout"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Check Result"
+          },
+          "last_check_source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "test",
+                  "acquisition"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Check Source"
           },
           "scheme": {
             "enum": [
@@ -20670,6 +20786,62 @@
         "summary": "Reimport Cookies"
       }
     },
+    "/api/v1/source-accounts/{account_id}/release-cooldown": {
+      "post": {
+        "description": "The dashboard confirms first when the platform blocked the account (spec 2026-11-30).",
+        "operationId": "release_source_account_cooldown_api_v1_source_accounts__account_id__release_cooldown_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "title": "Account Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceAccount"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Release Source Account Cooldown"
+      }
+    },
     "/api/v1/source-accounts/{account_id}/test": {
       "post": {
         "description": "One live request with the account's session; only an operator's press sends it.",
@@ -20832,6 +21004,57 @@
         "summary": "Import Source Proxies"
       }
     },
+    "/api/v1/source-proxies/test": {
+      "post": {
+        "description": "Every proxy, one after another, so the provider's gateway sees no burst.",
+        "operationId": "test_all_source_proxies_api_v1_source_proxies_test_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SourceProxy"
+                  },
+                  "title": "Response Test All Source Proxies Api V1 Source Proxies Test Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Test All Source Proxies"
+      }
+    },
     "/api/v1/source-proxies/{proxy_id}": {
       "delete": {
         "operationId": "delete_source_proxy_api_v1_source_proxies__proxy_id__delete",
@@ -20878,6 +21101,124 @@
           }
         },
         "summary": "Delete Source Proxy"
+      },
+      "put": {
+        "operationId": "replace_source_proxy_api_v1_source_proxies__proxy_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "proxy_id",
+            "required": true,
+            "schema": {
+              "title": "Proxy Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProxyReplaceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceProxy"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Replace Source Proxy"
+      }
+    },
+    "/api/v1/source-proxies/{proxy_id}/test": {
+      "post": {
+        "operationId": "test_source_proxy_api_v1_source_proxies__proxy_id__test_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "proxy_id",
+            "required": true,
+            "schema": {
+              "title": "Proxy Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProxyCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Test Source Proxy"
       }
     },
     "/api/v1/style-presets": {

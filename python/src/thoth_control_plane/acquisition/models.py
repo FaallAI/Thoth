@@ -83,6 +83,9 @@ class AcquisitionReason(StrEnum):
     # The browser never started (a mismatched binary, a stale profile lock): never the site's
     # doing, so it cools no account, but it is retried and may still fall back to legacy.
     BROWSER_UNAVAILABLE = "browser_unavailable"
+    # The account's proxy refused or could not be reached: never the site's doing, so it cools
+    # no account; the proxy is marked instead (spec 2026-11-30).
+    PROXY_FAILED = "proxy_failed"
 
 
 def failure_code(reason: AcquisitionReason) -> str:
@@ -285,6 +288,7 @@ class AcquisitionFailure(StrictModel):
         "cdn_unavailable",
         "media_validation_failed",
         "browser_unavailable",
+        "proxy_failed",
         "no_content",
         "artifact_persistence_failed",
         "acquisition_dependency_unavailable",
@@ -297,7 +301,10 @@ class AccountUse(StrictModel):
     """Whether a source account served this acquisition; enums only, never an account."""
 
     used: bool
-    outcome: Literal["success", "blocked", "challenge", "rate_limited", "login_wall"] | None = None
+    outcome: (
+        Literal["success", "blocked", "challenge", "rate_limited", "login_wall", "proxy_failed"]
+        | None
+    ) = None
     no_account_available: bool = False
     quota_exhausted: bool = False
 
@@ -340,6 +347,9 @@ class DiscoveryReason(StrEnum):
     TIMEOUT = "timeout"  # navigation or the scroll deadline expired
     BROWSER_UNAVAILABLE = "browser_unavailable"  # the Scrapling stack could not start
     CHALLENGE = "challenge"  # the platform warned the signed-in account; it cools down
+    PROXY_FAILED = (
+        "proxy_failed"  # the account's proxy refused; the proxy is marked, not the account
+    )
 
 
 class ProfileDiscovery(StrictModel):

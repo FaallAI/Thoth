@@ -477,3 +477,120 @@ async def test_a_policy_put_without_budget_or_engine_keeps_them() -> None:
             json={"mode": "always", "min_spacing_seconds": 600},
         )
         assert (answer.json()["daily_budget"], answer.json()["engine"]) == (7, "camoufox")
+
+
+def _client_with_proxy_checker(
+    store: SourceAccountStore, verdicts: dict[str, str]
+) -> httpx.AsyncClient:
+    app = create_app(Settings(THOTH_CONTROL_PLANE_API_KEY="test-key"), source_account_store=store)
+    asked: list[str] = []
+
+    async def checker(proxy_url: str) -> str:
+        asked.append(proxy_url)
+        return verdicts[proxy_url]
+
+    app.state.proxy_checker = checker
+    app.state.asked_proxies = asked
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test/api/v1")
+
+
+def _pool(store: SourceAccountStore) -> tuple[str, str]:
+    from thoth_control_plane.acquisition.accounts.proxies import parse_proxy_list
+
+    store.import_proxies(
+        parse_proxy_list(
+            f"http://u:{PROXY_PASSWORD}@1.1.1.1:1\nhttp://u:{PROXY_PASSWORD}@2.2.2.2:2"
+        )
+    )
+    first, second = (view.id for view in store.proxies())
+    return first, second
+
+
+@pytest.mark.asyncio
+async def test_a_proxy_test_records_and_returns_its_verdict() -> None:
+    store = _store()
+    first, _ = _pool(store)
+    verdicts = {f"http://u:{PROXY_PASSWORD}@1.1.1.1:1": "auth_failed"}
+    async with _client_with_proxy_checker(store, verdicts) as api:
+        checked = _clean(await api.post(f"/source-proxies/{first}/test", headers=AUTH))
+        assert checked.status_code == 200 and checked.json()["result"] == "auth_failed"
+        (view, _second) = _clean(await api.get("/source-proxies", headers=AUTH)).json()
+        assert (view["last_check_result"], view["last_check_source"]) == ("auth_failed", "test")
+        missing = await api.post(
+            "/source-proxies/00000000-0000-0000-0000-000000000000/test", headers=AUTH
+        )
+        assert missing.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_test_all_checks_every_proxy_in_order() -> None:
+    store = _store()
+    _pool(store)
+    urls = [f"http://u:{PROXY_PASSWORD}@1.1.1.1:1", f"http://u:{PROXY_PASSWORD}@2.2.2.2:2"]
+    async with _client_with_proxy_checker(
+        store, dict(zip(urls, ["ok", "timeout"], strict=True))
+    ) as api:
+        listed = _clean(await api.post("/source-proxies/test", headers=AUTH)).json()
+        assert [p["last_check_result"] for p in listed] == ["ok", "timeout"]
+        assert api._transport.app.state.asked_proxies == urls  # type: ignore[attr-defined]
+
+
+@pytest.mark.asyncio
+async def test_replacing_a_proxy_keeps_its_account_and_refuses_bad_lines() -> None:
+    store = _store()
+    first, _ = _pool(store)
+    cookies = parse_cookies("instagram", COOKIES + "\n", now=datetime.now(UTC))
+    account = store.add_account("instagram", "a", cookies, first)
+    async with client(store) as api:
+        line = "http://u:n3w-pa55@9.9.9.9:9"
+        replaced = _clean(
+            await api.put(f"/source-proxies/{first}", headers=AUTH, json={"line": line})
+        )
+        assert replaced.status_code == 200 and "n3w-pa55" not in replaced.text
+        assert (replaced.json()["display"], replaced.json()["account_id"]) == (
+            "9.9.9.9:9",
+            account.id,
+        )
+        duplicate = await api.put(
+            f"/source-proxies/{first}",
+            headers=AUTH,
+            json={"line": f"http://u:{PROXY_PASSWORD}@2.2.2.2:2"},
+        )
+        assert (duplicate.status_code, duplicate.json()["detail"]["code"]) == (
+            409,
+            "proxy_duplicate",
+        )
+        invalid = await api.put(
+            f"/source-proxies/{first}", headers=AUTH, json={"line": "not a proxy"}
+        )
+        assert (invalid.status_code, invalid.json()["detail"]["code"]) == (422, "proxy_invalid")
+
+
+@pytest.mark.asyncio
+async def test_release_cooldown_returns_the_account_and_refuses_a_disabled_one() -> None:
+    store = _store()
+    cookies = parse_cookies("instagram", COOKIES + "\n", now=datetime.now(UTC))
+    account = store.add_account("instagram", "a", cookies)
+    lease = store.lease("instagram")
+    store.report(lease.account_id, "blocked", lease.leased_until)
+    async with client(store) as api:
+        cooling = _clean(await api.get("/source-accounts", headers=AUTH)).json()
+        (row,) = next(p for p in cooling["platforms"] if p["platform"] == "instagram")["accounts"]
+        assert row["cooldown_started_at"] is not None and row["proxy_failing"] is False
+        released = _clean(
+            await api.post(f"/source-accounts/{account.id}/release-cooldown", headers=AUTH)
+        )
+        assert (released.status_code, released.json()["status"]) == (200, "healthy")
+        store.update_account(account.id, disabled=True)
+        refused = await api.post(f"/source-accounts/{account.id}/release-cooldown", headers=AUTH)
+        assert (refused.status_code, refused.json()["detail"]["code"]) == (409, "account_disabled")
+
+
+@pytest.mark.asyncio
+async def test_the_new_routes_need_the_platform_admin() -> None:
+    async with client(_store()) as api:
+        assert (await api.post("/source-proxies/test")).status_code == 403
+        assert (
+            await api.put("/source-proxies/x", json={"line": "http://1.2.3.4:80"})
+        ).status_code == 403
+        assert (await api.post("/source-accounts/x/release-cooldown")).status_code == 403

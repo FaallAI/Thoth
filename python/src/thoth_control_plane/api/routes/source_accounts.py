@@ -27,7 +27,12 @@ from thoth_control_plane.acquisition.accounts.policy import (
     DEFAULT_SPACING_SECONDS_BY_PLATFORM,
 )
 from thoth_control_plane.acquisition.accounts.profiles import AccountProfiles
-from thoth_control_plane.acquisition.accounts.proxies import ProxyImportError, parse_proxy_list
+from thoth_control_plane.acquisition.accounts.proxies import (
+    ProxyImportError,
+    parse_proxy,
+    parse_proxy_list,
+)
+from thoth_control_plane.acquisition.accounts.proxy_check import check_proxy
 from thoth_control_plane.acquisition.accounts.session_check import check_session
 from thoth_control_plane.api.dependencies import platform_actor
 from thoth_control_plane.domain import Actor
@@ -37,8 +42,10 @@ from thoth_control_plane.domain.source_accounts import (
     CookieValidation,
     CookieValidationRequest,
     PlatformAccounts,
+    ProxyCheck,
     ProxyImportRequest,
     ProxyImportSummary,
+    ProxyReplaceRequest,
     SessionCheckResult,
     SourceAccount,
     SourceAccountCreate,
@@ -51,6 +58,7 @@ from thoth_control_plane.domain.source_accounts import (
 from thoth_control_plane.infrastructure.source_account_store import (
     UNSET,
     AccountView,
+    ProxyView,
     SourceAccountError,
     SourceAccountStore,
 )
@@ -66,6 +74,9 @@ _ERROR_STATUS = {
     "undecryptable": status.HTTP_409_CONFLICT,
     "platform_mismatch": status.HTTP_422_UNPROCESSABLE_CONTENT,
     "engine_unsupported": status.HTTP_422_UNPROCESSABLE_CONTENT,
+    "proxy_duplicate": status.HTTP_409_CONFLICT,
+    "account_disabled": status.HTTP_409_CONFLICT,
+    "not_cooling": status.HTTP_409_CONFLICT,
 }
 # A write that raced past the store's check meets a unique constraint; its name picks the code.
 _UNIQUE_CODES = (("proxy_id", "proxy_in_use"), ("label", "label_taken"))
@@ -77,6 +88,10 @@ def get_source_account_store(request: Request) -> SourceAccountStore | None:
 
 def get_session_checker(request: Request) -> Callable[..., Any]:
     return getattr(request.app.state, "session_checker", check_session)
+
+
+def get_proxy_checker(request: Request) -> Callable[..., Any]:
+    return getattr(request.app.state, "proxy_checker", check_proxy)
 
 
 def get_account_profiles(request: Request) -> AccountProfiles | None:
@@ -128,6 +143,8 @@ def _account(view: AccountView) -> SourceAccount:
         updated_at=view.updated_at,
         locale=view.locale,
         timezone=view.timezone,
+        cooldown_started_at=view.cooldown_started_at,
+        proxy_failing=view.proxy_failing,
         fingerprint_set=view.fingerprint_set,
         uses_today=view.uses_today,
     )
@@ -277,19 +294,73 @@ async def delete_source_account(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+def _proxy(view: ProxyView) -> SourceProxy:
+    return SourceProxy(
+        id=view.id,
+        scheme=view.scheme,  # type: ignore[arg-type]
+        display=view.display,
+        account_platform=view.account_platform,  # type: ignore[arg-type]
+        account_label=view.account_label,
+        account_id=view.account_id,
+        last_check_at=view.last_check_at,
+        last_check_result=view.last_check_result,  # type: ignore[arg-type]
+        last_check_source=view.last_check_source,  # type: ignore[arg-type]
+    )
+
+
+Checker = Annotated[Callable[..., Any], Depends(get_proxy_checker)]
+
+
 @router.get("/source-proxies", response_model=list[SourceProxy])
 async def list_source_proxies(_: Authorized, store: Store) -> list[SourceProxy]:
-    views = await _call(_require(store).proxies)
-    return [
-        SourceProxy(
-            id=view.id,
-            scheme=view.scheme,  # type: ignore[arg-type]
-            display=view.display,
-            account_platform=view.account_platform,  # type: ignore[arg-type]
-            account_label=view.account_label,
-        )
-        for view in views
-    ]
+    return [_proxy(view) for view in await _call(_require(store).proxies)]
+
+
+async def _check(
+    store: SourceAccountStore, checker: Callable[..., Any], proxy_id: str
+) -> ProxyView:
+    """One request through the proxy to a neutral endpoint; no account, no platform."""
+    result = await checker(await _call(store.proxy_url, proxy_id))
+    view = await _call(store.record_proxy_check, proxy_id, result, "test")
+    logger.info("source proxy test result=%s", result)
+    return view
+
+
+@router.post("/source-proxies/test", response_model=list[SourceProxy])
+async def test_all_source_proxies(
+    _: Authorized, store: Store, checker: Checker
+) -> list[SourceProxy]:
+    """Every proxy, one after another, so the provider's gateway sees no burst."""
+    store = _require(store)
+    for view in await _call(store.proxies):
+        await _check(store, checker, view.id)
+    return [_proxy(view) for view in await _call(store.proxies)]
+
+
+@router.post("/source-proxies/{proxy_id}/test", response_model=ProxyCheck)
+async def test_source_proxy(
+    proxy_id: str, _: Authorized, store: Store, checker: Checker
+) -> ProxyCheck:
+    view = await _check(_require(store), checker, proxy_id)
+    return ProxyCheck(result=view.last_check_result, checked_at=view.last_check_at)  # type: ignore[arg-type]
+
+
+@router.put("/source-proxies/{proxy_id}", response_model=SourceProxy)
+async def replace_source_proxy(
+    proxy_id: str, payload: ProxyReplaceRequest, _: Authorized, store: Store
+) -> SourceProxy:
+    entry = parse_proxy(payload.line)
+    if entry is None:
+        raise _error(status.HTTP_422_UNPROCESSABLE_CONTENT, "proxy_invalid")
+    return _proxy(await _call(_require(store).replace_proxy, proxy_id, entry))
+
+
+@router.post("/source-accounts/{account_id}/release-cooldown", response_model=SourceAccount)
+async def release_source_account_cooldown(
+    account_id: str, _: Authorized, store: Store
+) -> SourceAccount:
+    """The dashboard confirms first when the platform blocked the account (spec 2026-11-30)."""
+    return _account(await _call(_require(store).release_cooldown, account_id))
 
 
 @router.post("/source-proxies/import", response_model=ProxyImportSummary)

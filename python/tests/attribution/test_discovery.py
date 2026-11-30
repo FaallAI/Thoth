@@ -75,6 +75,7 @@ class FakeLeases:
         self._mode = mode
         self._available = available
         self.released: list[str | None] = []
+        self.proxy_results: list[str | None] = []
 
     async def mode(self, platform: str) -> str:
         return self._mode
@@ -84,8 +85,11 @@ class FakeLeases:
             return None
         return AccountLease("acc-1", "tiktok", ACCESS, datetime(2026, 10, 9, tzinfo=UTC))
 
-    async def release(self, lease: AccountLease, outcome: str | None) -> None:
+    async def release(
+        self, lease: AccountLease, outcome: str | None, proxy_result: str | None = None
+    ) -> None:
         self.released.append(outcome)
+        self.proxy_results.append(proxy_result)
 
 
 CAPTCHA = _result([], DiscoveryReason.CAPTCHA)
@@ -396,3 +400,73 @@ async def test_a_thin_x_listing_never_leases(mode: str) -> None:
 
     assert len(await discoverer.discover("x", SOURCE)) == 3
     assert (fake.built_with, leases.released) == ([None], [])
+
+
+PROXIED = SessionAccess(ACCESS.cookies, "http://u:p@1.2.3.4:8080")
+
+
+class ProxiedLeases(FakeLeases):
+    async def lease(self, platform: str) -> AccountLease | None:
+        return AccountLease("acc-1", "tiktok", PROXIED, datetime(2026, 10, 9, tzinfo=UTC))
+
+
+async def _check_refused(proxy_url: str) -> str:
+    assert proxy_url == "http://u:p@1.2.3.4:8080"
+    return "auth_failed"
+
+
+@pytest.mark.asyncio
+async def test_signed_in_discovery_reports_proxy_failed() -> None:
+    fake = FakeDiscovery(_result(_videos(5)), _result([], DiscoveryReason.PROXY_FAILED))
+    leases = ProxiedLeases("fallback")
+    discoverer = ProfileDiscoverer(
+        {"tiktok": fake.factory},
+        leases=leases,
+        check=_check_refused,  # type: ignore[arg-type]
+    )
+    assert len(await discoverer.discover("tiktok", SOURCE)) == 5  # the thin listing stays
+    assert (leases.released, leases.proxy_results) == (["proxy_failed"], ["auth_failed"])
+
+
+@pytest.mark.asyncio
+async def test_always_mode_runs_signed_out_after_a_proxy_failure() -> None:
+    fake = FakeDiscovery(_result([VIDEO]), _result([], DiscoveryReason.PROXY_FAILED))
+    leases = ProxiedLeases("always")
+    discoverer = ProfileDiscoverer(
+        {"tiktok": fake.factory},
+        leases=leases,
+        check=_check_refused,  # type: ignore[arg-type]
+    )
+    assert await discoverer.discover("tiktok", SOURCE) == [VIDEO]
+    assert fake.built_with == [PROXIED, None]
+
+
+@pytest.mark.asyncio
+async def test_a_proxy_failure_keeps_the_blocked_signed_out_answer() -> None:
+    fake = FakeDiscovery(CAPTCHA, _result([], DiscoveryReason.PROXY_FAILED))
+    leases = ProxiedLeases("fallback")
+    discoverer = ProfileDiscoverer(
+        {"tiktok": fake.factory},
+        leases=leases,
+        check=_check_refused,  # type: ignore[arg-type]
+    )
+    with pytest.raises(DiscoveryBlocked):
+        await discoverer.discover("tiktok", SOURCE)
+    assert leases.released == ["proxy_failed"]
+
+
+@pytest.mark.asyncio
+async def test_a_proxy_failure_reports_the_leased_proxy() -> None:
+    from thoth_control_plane.attribution.adapters.discovery import StoreLeases
+
+    class _Store:
+        def __init__(self) -> None:
+            self.extra: dict[str, object] = {}
+
+        def report(self, account_id: str, outcome: str | None, leased_until: object, **extra):
+            self.extra = extra
+
+    store = _Store()
+    lease = AccountLease("a", "tiktok", PROXIED, datetime(2026, 10, 14, tzinfo=UTC), "p-1")
+    await StoreLeases(store).release(lease, "proxy_failed", "auth_failed")  # type: ignore[arg-type]
+    assert store.extra == {"proxy_result": "auth_failed", "proxy_id": "p-1"}

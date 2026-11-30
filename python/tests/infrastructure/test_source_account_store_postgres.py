@@ -10,6 +10,7 @@ from pathlib import Path
 import psycopg
 import pytest
 from cryptography.fernet import Fernet
+from sqlalchemy.exc import IntegrityError
 
 from thoth_control_plane import metering
 from thoth_control_plane.acquisition.accounts.cookies import parse_cookies
@@ -160,3 +161,26 @@ def test_the_quota_lock_never_blocks_foreign_key_inserts(store: SourceAccountSto
     locks = [s for s in statements if "FROM workspaces" in s and "FOR " in s]
     # FOR UPDATE would conflict with the FOR KEY SHARE every insert referencing ws_bootstrap takes.
     assert locks and all("FOR NO KEY UPDATE" in s for s in locks)
+
+
+def test_proxy_health_round_trips_through_migration_0038(store: SourceAccountStore) -> None:
+    store.import_proxies(parse_proxy_list("http://u:p@1.2.3.4:8080"))
+    (proxy,) = store.proxies()
+    account = store.add_account("instagram", "main", _cookies("secret"), proxy.id)
+    lease = store.lease("instagram")
+    store.report(lease.account_id, "proxy_failed", lease.leased_until, proxy_result="auth_failed")
+    assert store.account(account.id).proxy_failing is True
+    assert store.proxies()[0].last_check_result == "auth_failed"
+    assert store.lease("instagram") is None
+
+
+@pytest.mark.parametrize(
+    ("result", "source"), [("bogus", "test"), ("ok", "elsewhere")], ids=["result", "source"]
+)
+def test_migration_0038_refuses_an_unknown_proxy_check(
+    store: SourceAccountStore, result: str, source: str
+) -> None:
+    store.import_proxies(parse_proxy_list("http://u:p@1.2.3.4:8080"))
+    (proxy,) = store.proxies()
+    with pytest.raises(IntegrityError, match="source_proxies_last_check"):
+        store.record_proxy_check(proxy.id, result, source)  # type: ignore[arg-type]

@@ -46,3 +46,14 @@ def test_an_undecryptable_account_expires_without_counting_a_failure() -> None:
 def test_a_disabled_account_stays_disabled_whatever_happens() -> None:
     for outcome in ("success", "blocked", "login_wall"):
         assert after(Health("disabled"), outcome, NOW).status == "disabled"  # type: ignore[arg-type]
+
+
+def test_a_proxy_failure_leaves_health_alone() -> None:
+    health = Health("healthy", cooldown_level=1, success_count=3, failure_count=1)
+    assert after(health, "proxy_failed", NOW) == health
+
+
+def test_a_cooldown_records_when_it_started() -> None:
+    assert after(Health("healthy"), "blocked", NOW).cooldown_started_at == NOW
+    cooling = Health("cooldown", cooldown_level=1, cooldown_until=NOW, cooldown_started_at=NOW)
+    assert after(cooling, "success", NOW).cooldown_started_at is None

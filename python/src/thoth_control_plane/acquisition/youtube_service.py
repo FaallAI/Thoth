@@ -20,6 +20,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from thoth_control_plane import progress
+from thoth_control_plane.acquisition.accounts.proxy_errors import is_proxy_failure
 from thoth_control_plane.acquisition.adapters.youtube import (
     MAX_DOWNLOAD_BYTES,
     FormatChoice,
@@ -170,6 +171,8 @@ def classify(error: BaseException, *, signed_in: bool = False) -> AcquisitionRea
     text = str(error).lower()
     if isinstance(error, TimeoutError) or "timed out" in text:
         return AcquisitionReason.REQUEST_TIMEOUT
+    if is_proxy_failure(error):
+        return AcquisitionReason.PROXY_FAILED
     if any(phrase in text for phrase in BOT_CHECK):
         if not signed_in:
             return AcquisitionReason.REQUEST_BLOCKED
