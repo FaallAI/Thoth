@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { CircleAlert, Info, Network } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { PageActions } from "@/components/PageActions";
+import { CircleAlert, Info } from "lucide-react";
 import { AddAccountDialog, EditAccountDialog, ReimportDialog } from "@/components/SourceAccountDialogs";
 import { PlatformCard } from "@/components/accounts/PlatformCard";
+import { ProxySection } from "@/components/accounts/ProxySection";
 import {
   errorKey,
   type SourceAccount,
@@ -17,10 +16,7 @@ import { useLocale } from "@/lib/locale";
 import { useNow } from "@/lib/use-now";
 
 /** Source accounts and their proxies, one card per platform (spec 2026-11-30, layout B). */
-export function SourceAccounts({ client, onManageProxies }: {
-  client: SourceAccountsClient;
-  onManageProxies: () => void;
-}) {
+export function SourceAccounts({ client }: { client: SourceAccountsClient }) {
   const { t } = useLocale();
   const [overview, setOverview] = useState<SourceAccountsOverview | null>(null);
   const [proxies, setProxies] = useState<SourceProxy[]>([]);
@@ -29,6 +25,7 @@ export function SourceAccounts({ client, onManageProxies }: {
   const [editing, setEditing] = useState<SourceAccount | null>(null);
   const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [loadError, setLoadError] = useState<MessageKey | null>(null);
+  const [importing, setImporting] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -42,6 +39,10 @@ export function SourceAccounts({ client, onManageProxies }: {
   }, [client]);
 
   useEffect(() => { void load(); }, [load]);
+  // /accounts/proxies now lands here (spec 2026-11-30): bring the pool into view once it renders.
+  useEffect(() => {
+    if (overview && window.location.hash === "#proxies") document.getElementById("proxies")?.scrollIntoView();
+  }, [overview]);
 
   const available = overview?.available ?? false;
   // The cooldown columns count down while any account cools down.
@@ -49,11 +50,12 @@ export function SourceAccounts({ client, onManageProxies }: {
   const now = useNow(1_000, cooling).getTime();
   const changed = () => { void load(); };
   const notify = (tone: "ok" | "error", text: string) => setNotice({ tone, text });
+  const failing = proxies.some((proxy) => proxy.last_check_result != null && proxy.last_check_result !== "ok");
+  const importProxies = () => { setAdding(null); setEditing(null); setImporting(true); };
 
   return <div className="sa-page">
-    <PageActions>
-      <Button variant="secondary" onClick={onManageProxies}><Network aria-hidden="true" />{t("sa.manageProxies")}</Button>
-    </PageActions>
+    {failing && <p role="status" className="sa-banner sa-banner--warning"><CircleAlert aria-hidden="true" />
+      {t("sa.proxyBanner")} <a className="sa-link" href="#proxies">{t("sa.seeProxies")}</a></p>}
     {loadError && <p role="alert" className="sa-banner sa-banner--error"><CircleAlert aria-hidden="true" />{t(loadError)}</p>}
     {overview && !available && <p role="status" className="sa-banner"><Info aria-hidden="true" />{t("sa.notConfigured")}</p>}
     {notice && <p role="status" className={`sa-toast sa-toast--${notice.tone}`}>{notice.text}
@@ -62,11 +64,13 @@ export function SourceAccounts({ client, onManageProxies }: {
       available={available} now={now} client={client} onChanged={changed} notify={notify}
       onAdd={() => setAdding(group.platform)} onReimport={setReimporting} onEdit={setEditing} />)}
     {available && <p className="sa-footnote"><Info aria-hidden="true" />{t("sa.testNote")}</p>}
+    {available && <ProxySection client={client} proxies={proxies} onChanged={changed}
+      importing={importing} onImportingChange={setImporting} />}
     <AddAccountDialog open={adding !== null} onOpenChange={(open) => !open && setAdding(null)} client={client}
       platform={adding ?? "tiktok"} proxies={proxies} onSaved={changed}
-      onImportProxies={() => { setAdding(null); onManageProxies(); }} />
+      onImportProxies={importProxies} />
     <ReimportDialog account={reimporting} onOpenChange={(open) => !open && setReimporting(null)} client={client} onSaved={changed} />
     <EditAccountDialog account={editing} onOpenChange={(open) => !open && setEditing(null)} client={client} proxies={proxies}
-      onSaved={changed} onDeleted={changed} onImportProxies={() => { setEditing(null); onManageProxies(); }} />
+      onSaved={changed} onDeleted={changed} onImportProxies={importProxies} />
   </div>;
 }
