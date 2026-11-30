@@ -157,6 +157,13 @@ def pick_discussions(
         if _names(title, subject) or _names(title, others) or _count(title, words)
     ]
     peaks = [point for point in heatmap if point.value >= HEAT_PEAK]
+    # Each line is matched once; a window only adds its lines up. Matching every line again for
+    # each window holding it stalled the worker's event loop 2.3 s on a long podcast (2026-11-29).
+    names_subject = [bool(_names(text, subject)) for text in said]
+    named_line = [
+        2 * s + bool(_names(text, others)) for s, text in zip(names_subject, said, strict=True)
+    ]
+    said_words = [frozenset(word for word in words if _says(text, word)) for text in said]
     windows: list[tuple[int, float, int, int]] = []  # (score, start, first, last) line indexes
     for first, line in enumerate(lines):
         if line.start < INTRO_SECONDS:
@@ -164,22 +171,21 @@ def pick_discussions(
         last = first
         while last + 1 < len(lines) and lines[last + 1].start < line.start + WINDOW_SECONDS:
             last += 1
-        inside = said[first : last + 1]
-        distinct = {word for word in words if any(_says(text, word) for text in inside)}
-        named = sum(2 * bool(_names(t, subject)) + bool(_names(t, others)) for t in inside)
+        span = range(first, last + 1)
+        distinct = frozenset().union(*(said_words[i] for i in span))
+        named = sum(named_line[i] for i in span)
         end = line.start + WINDOW_SECONDS
         boost = CHAPTER_BOOST * any(c.start < end and c.end > line.start for c in on_story)
         score = named + len(distinct) + boost
         # Spec 10.12, revision 2: with a subject, a window must name them.
-        if subject and not any(_names(t, subject) for t in inside):
+        if subject and not any(names_subject[i] for i in span):
             continue
         if score >= MIN_SCORE and len(distinct) >= MIN_WORDS:
             windows.append((score, line.start, first, last))
 
     def moment(first: int, last: int) -> float:
         weights = {
-            i: 2 * bool(_names(said[i], subject))
-            + bool(_names(said[i], others))
+            i: named_line[i]
             + _count(said[i], words)
             + any(p.start <= lines[i].start < p.end for p in peaks)
             for i in range(first, last + 1)
