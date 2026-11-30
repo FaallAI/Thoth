@@ -13,6 +13,7 @@ export type CookieValidation = components["schemas"]["CookieValidation"];
 export type SourceProxy = components["schemas"]["SourceProxy"];
 export type ProxyImportSummary = components["schemas"]["ProxyImportSummary"];
 export type SessionCheckResult = components["schemas"]["SessionCheckResult"];
+export type ProxyCheck = components["schemas"]["ProxyCheck"];
 // Every field may be omitted ("omit a field to keep it"); the schema marks defaults required.
 export type SourceAccountUpdate = Partial<components["schemas"]["SourceAccountUpdate"]>;
 
@@ -67,6 +68,10 @@ export type SourceAccountsClient = {
   proxies: () => Promise<SourceProxy[]>;
   importProxies: (text: string) => Promise<ProxyImportSummary>;
   removeProxy: (proxyId: string) => Promise<void>;
+  testProxy: (proxyId: string) => Promise<ProxyCheck>;
+  testAllProxies: () => Promise<SourceProxy[]>;
+  replaceProxy: (proxyId: string, line: string) => Promise<SourceProxy>;
+  releaseCooldown: (accountId: string) => Promise<SourceAccount>;
 };
 
 type ClientOptions = { baseUrl?: string; apiKey?: string; fetch?: typeof fetch };
@@ -119,6 +124,10 @@ export function createSourceAccountsClient(options: ClientOptions = {}): SourceA
     proxies: () => call("/source-proxies"),
     importProxies: (text) => call("/source-proxies/import", "POST", { text }),
     removeProxy: (proxyId) => call(`/source-proxies/${id(proxyId)}`, "DELETE"),
+    testProxy: (proxyId) => call(`/source-proxies/${id(proxyId)}/test`, "POST"),
+    testAllProxies: () => call("/source-proxies/test", "POST"),
+    replaceProxy: (proxyId, line) => call(`/source-proxies/${id(proxyId)}`, "PUT", { line }),
+    releaseCooldown: (accountId) => call(`/source-accounts/${id(accountId)}/release-cooldown`, "POST"),
   };
 }
 
@@ -137,6 +146,10 @@ const ERROR_CODES = new Set([
   "undecryptable",
   "invalid_request",
   "engine_unsupported",
+  "proxy_duplicate",
+  "proxy_invalid",
+  "account_disabled",
+  "not_cooling",
 ]);
 
 /** The catalogue key of an error's fixed, safe copy; never the server's own words. */

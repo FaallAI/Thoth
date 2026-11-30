@@ -96,14 +96,16 @@ afterEach(cleanup);
 test("shows the platform's access, counts, and accounts without any cookie value", async () => {
   render(<SourceAccounts client={fakeClient()} onManageProxies={() => {}} />);
   expect(await screen.findByText("Cedar · primary")).toBeDefined();
-  expect(screen.getByRole("tab", { name: "TikTok", selected: true })).toBeDefined();
-  expect(screen.getByRole("radio", { name: "fallback", checked: true })).toBeDefined();
-  const table = screen.getByRole("table");
+  const tiktok = screen.getByRole("region", { name: "TikTok" });
+  expect(within(tiktok).getByRole("radio", { name: "When signed out fails", checked: true })).toBeDefined();
+  const table = within(tiktok).getByRole("table");
   // The column header and the cooling account's health both read "Cooldown".
   expect(within(table).getAllByText("Cooldown")).toHaveLength(2);
   expect(within(table).getByText("Needs login")).toBeDefined();
+  const proxyOf = (label: string) =>
+    (within(table).getByRole("combobox", { name: `Proxy for ${label}` }) as HTMLSelectElement).value;
+  expect([proxyOf("Cedar · primary"), proxyOf("Cedar · backup"), proxyOf("Archive login")]).toEqual(["", "p1", ""]);
   expect(within(table).getByText("proxy.thoth.local:8080")).toBeDefined();
-  expect(within(table).getAllByText("Direct").length).toBe(2);
   expect(within(table).getAllByText("In 12 days").length).toBe(3);
   expect(screen.getByText("3 accounts")).toBeDefined();
 });
@@ -111,21 +113,22 @@ test("shows the platform's access, counts, and accounts without any cookie value
 test("changing the access mode saves the platform's policy", async () => {
   const client = fakeClient();
   render(<SourceAccounts client={client} onManageProxies={() => {}} />);
-  await userEvent.click(await screen.findByRole("radio", { name: "always" }));
+  const tiktok = await screen.findByRole("region", { name: "TikTok" });
+  await userEvent.click(within(tiktok).getByRole("radio", { name: "Always" }));
   expect(client.setPolicy).toHaveBeenCalledWith("tiktok", { mode: "always", min_spacing_seconds: 60, daily_budget: 40, engine: "patchright" });
 });
 
 test("an unavailable server explains itself and disables adding", async () => {
   render(<SourceAccounts client={fakeClient(overview(false, []))} onManageProxies={() => {}} />);
   expect(await screen.findByText(/not configured on this server/)).toBeDefined();
-  expect((screen.getAllByRole("button", { name: /add account/i })[0] as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole("button", { name: "Add TikTok account" }) as HTMLButtonElement).disabled).toBe(true);
 });
 
 test("an empty platform invites an import, and no healthy account warns", async () => {
   render(<SourceAccounts client={fakeClient()} onManageProxies={() => {}} />);
-  await userEvent.click(await screen.findByRole("tab", { name: "Threads" }));
-  expect(screen.getByText("No Threads accounts yet")).toBeDefined();
-  expect(screen.getByText(/No healthy account. Acquisition on Threads runs anonymously/)).toBeDefined();
+  const threads = await screen.findByRole("region", { name: "Threads" });
+  expect(within(threads).getByText("No Threads accounts yet")).toBeDefined();
+  expect(within(threads).getByText(/No healthy account. Acquisition on Threads runs anonymously/)).toBeDefined();
 });
 
 test("testing a session reports the verdict", async () => {
@@ -141,7 +144,7 @@ test("adding an account validates the export before it can be imported", async (
   const client = fakeClient();
   render(<SourceAccounts client={client} onManageProxies={() => {}} />);
   await screen.findByText("Cedar · primary");
-  await userEvent.click(screen.getAllByRole("button", { name: /add account/i })[0]);
+  await userEvent.click(screen.getByRole("button", { name: "Add TikTok account" }));
   const dialog = await screen.findByRole("dialog");
   await userEvent.type(within(dialog).getByLabelText("Account label"), "Cedar · new");
   await userEvent.click(within(dialog).getByRole("button", { name: "Paste" }));
@@ -166,7 +169,7 @@ test("a refused import names what is missing, never the server's words", async (
   });
   render(<SourceAccounts client={client} onManageProxies={() => {}} />);
   await screen.findByText("Cedar · primary");
-  await userEvent.click(screen.getAllByRole("button", { name: /add account/i })[0]);
+  await userEvent.click(screen.getByRole("button", { name: "Add TikTok account" }));
   const dialog = await screen.findByRole("dialog");
   await userEvent.type(within(dialog).getByLabelText("Account label"), "Cedar · primary");
   await userEvent.click(within(dialog).getByRole("button", { name: "Paste" }));
@@ -220,7 +223,8 @@ test("an account whose cooldown has passed counts as usable, so no warning shows
   const rested = account({ status: "cooldown", cooldown_until: new Date(NOW - 60_000).toISOString() });
   render(<SourceAccounts client={fakeClient(overview(true, [rested]))} onManageProxies={() => {}} />);
   await screen.findByText("Cedar · primary");
-  expect(screen.queryByText(/No healthy account/) === null).toBe(true);
+  const tiktok = screen.getByRole("region", { name: "TikTok" });
+  expect(within(tiktok).queryByText(/No healthy account/) === null).toBe(true);
 });
 
 test("the re-import dialog starts clean for each account", async () => {
@@ -254,8 +258,9 @@ test("editing an account keeps showing its proxy when the pool list lacks it", a
 test("arrow keys move the access mode like a radio group", async () => {
   const client = fakeClient();
   render(<SourceAccounts client={client} onManageProxies={() => {}} />);
-  const checked = await screen.findByRole("radio", { name: "fallback", checked: true });
-  const modes = screen.getByRole("radiogroup", { name: "Access mode" });
+  const tiktok = await screen.findByRole("region", { name: "TikTok" });
+  const checked = within(tiktok).getByRole("radio", { name: "When signed out fails", checked: true });
+  const modes = within(tiktok).getByRole("radiogroup", { name: "Use an account" });
   expect(within(modes).getAllByRole("radio").map((radio) => (radio as HTMLElement).tabIndex)).toEqual([-1, 0, -1]);
   checked.focus();
   await userEvent.keyboard("{ArrowRight}");
@@ -267,18 +272,21 @@ test("arrow keys move the access mode like a radio group", async () => {
 test("the access card saves the daily budget and the engine", async () => {
   const client = fakeClient();
   render(<SourceAccounts client={client} onManageProxies={() => {}} />);
-  await screen.findByLabelText("Daily budget");
-  expect(screen.queryByRole("radiogroup", { name: "Browser engine" }) === null).toBe(true);
-  await userEvent.click(await screen.findByRole("tab", { name: "Instagram" }));
-  const budget = await screen.findByLabelText("Daily budget");
+  const tiktok = await screen.findByRole("region", { name: "TikTok" });
+  await userEvent.click(within(tiktok).getByRole("button", { name: "More settings" }));
+  expect(within(tiktok).getByLabelText("Daily budget")).toBeDefined();
+  expect(within(tiktok).queryByRole("radiogroup", { name: "Browser engine" }) === null).toBe(true);
+  const instagram = screen.getByRole("region", { name: "Instagram" });
+  await userEvent.click(within(instagram).getByRole("button", { name: "More settings" }));
+  const budget = within(instagram).getByLabelText("Daily budget");
   expect((budget as HTMLInputElement).value).toBe("40");
-  expect(screen.getByText(/0 means unlimited/)).toBeDefined();
+  expect(within(instagram).getByText(/0 means unlimited/)).toBeDefined();
   await userEvent.clear(budget);
   await userEvent.type(budget, "15{Enter}");
   expect(client.setPolicy).toHaveBeenCalledWith("instagram",
     { mode: "fallback", min_spacing_seconds: 60, daily_budget: 15, engine: "patchright" });
-  expect(screen.getByRole("radio", { name: "patchright", checked: true })).toBeDefined();
-  await userEvent.click(screen.getByRole("radio", { name: "camoufox" }));
+  expect(within(instagram).getByRole("radio", { name: "patchright", checked: true })).toBeDefined();
+  await userEvent.click(within(instagram).getByRole("radio", { name: "camoufox" }));
   expect(client.setPolicy).toHaveBeenCalledWith("instagram",
     { mode: "fallback", min_spacing_seconds: 60, daily_budget: 40, engine: "camoufox" });
 });
@@ -286,7 +294,9 @@ test("the access card saves the daily budget and the engine", async () => {
 test("an out-of-range budget is never sent", async () => {
   const client = fakeClient();
   render(<SourceAccounts client={client} onManageProxies={() => {}} />);
-  const budget = await screen.findByLabelText("Daily budget");
+  const tiktok = await screen.findByRole("region", { name: "TikTok" });
+  await userEvent.click(within(tiktok).getByRole("button", { name: "More settings" }));
+  const budget = within(tiktok).getByLabelText("Daily budget");
   await userEvent.clear(budget);
   await userEvent.type(budget, "100001{Enter}");
   expect(budget.getAttribute("aria-invalid")).toBe("true");
@@ -347,4 +357,102 @@ test("a row counts its cooldown down and names its last outcome, in the chosen l
   expect(within(table).getByText(/^(1:59:5\d|2:00:00)$/)).toBeDefined();
   expect(within(table).getByText(/^Dibatasi · /)).toBeDefined();
   expect(within(table).getByText("3 / 40")).toBeDefined();
+});
+
+// ---- Accounts page full management (spec 2026-11-30) ----
+
+const POOL = [
+  { id: "p1", scheme: "http", display: "proxy.thoth.local:8080", account_platform: "tiktok", account_label: "Cedar · backup",
+    account_id: ROWS[1].id, last_check_at: null, last_check_result: null, last_check_source: null },
+  { id: "p2", scheme: "http", display: "gw.example:10000", account_platform: null, account_label: null,
+    account_id: null, last_check_at: null, last_check_result: null, last_check_source: null },
+] as never;
+
+function poolClient(state: SourceAccountsOverview = overview()) {
+  const client = fakeClient(state);
+  client.proxies = mock(async () => POOL);
+  client.releaseCooldown = mock(async (id: string) => account({ id }));
+  return client;
+}
+
+test("every platform has its own card with its accounts and its own add button", async () => {
+  render(<SourceAccounts client={fakeClient()} onManageProxies={() => {}} />);
+  const tiktok = await screen.findByRole("region", { name: "TikTok" });
+  expect(within(tiktok).getByText("Cedar · primary")).toBeDefined();
+  const instagram = screen.getByRole("region", { name: "Instagram" });
+  expect(within(instagram).queryByText("Cedar · primary")).toBeNull();
+  await userEvent.click(within(instagram).getByRole("button", { name: "Add Instagram account" }));
+  expect(within(await screen.findByRole("dialog")).getAllByText("Instagram").length).toBeGreaterThan(0);
+});
+
+test("the mode reads in plain words and the engine and budget wait behind More", async () => {
+  render(<SourceAccounts client={fakeClient()} onManageProxies={() => {}} />);
+  const tiktok = await screen.findByRole("region", { name: "TikTok" });
+  expect(within(tiktok).getByRole("radio", { name: "When signed out fails", checked: true })).toBeDefined();
+  expect(within(tiktok).queryByLabelText("Daily budget")).toBeNull();
+  await userEvent.click(within(tiktok).getByRole("button", { name: "More settings" }));
+  expect(within(tiktok).getByLabelText("Daily budget")).toBeDefined();
+});
+
+test("a row assigns a free proxy and unassigns it again", async () => {
+  const client = poolClient();
+  render(<SourceAccounts client={client} onManageProxies={() => {}} />);
+  const select = await screen.findByRole("combobox", { name: "Proxy for Cedar · primary" });
+  await waitFor(() => expect(within(select).getByRole("option", { name: /gw.example:10000/ })).toBeDefined());
+  await userEvent.selectOptions(select, "p2");
+  expect(client.update).toHaveBeenCalledWith(ROWS[0].id, { proxy_id: "p2" });
+  const held = screen.getByRole("combobox", { name: "Proxy for Cedar · backup" });
+  await userEvent.selectOptions(held, "");
+  expect(client.update).toHaveBeenCalledWith(ROWS[1].id, { proxy_id: null });
+});
+
+test("restores the old proxy when assignment fails", async () => {
+  const client = poolClient();
+  client.update = mock(async () => { throw new SourceAccountsRequestError(409, "proxy_in_use"); });
+  render(<SourceAccounts client={client} onManageProxies={() => {}} />);
+  const select = await screen.findByRole("combobox", { name: "Proxy for Cedar · backup" }) as HTMLSelectElement;
+  await waitFor(() => expect(within(select).getByRole("option", { name: /gw.example:10000/ })).toBeDefined());
+  await userEvent.selectOptions(select, "p2");
+  expect(await screen.findByText("That proxy already serves another account.")).toBeDefined();
+  expect(select.value).toBe("p1");
+});
+
+test("a row whose proxy fails says so beside its status", async () => {
+  const failing = account({ proxy_failing: true, proxy_id: "p1", proxy_display: "proxy.thoth.local:8080" });
+  render(<SourceAccounts client={fakeClient(overview(true, [failing]))} onManageProxies={() => {}} />);
+  expect(await screen.findByText("Proxy failing")).toBeDefined();
+});
+
+test("a cooldown shows its reason and release asks first only after a platform block", async () => {
+  const blocked = account({ status: "cooldown", last_outcome: "blocked", label: "Blocked one",
+    cooldown_until: new Date(NOW + 3_600_000).toISOString(), cooldown_started_at: "2026-11-28T10:00:00Z" });
+  const limited = account({ id: "00000000-0000-0000-0000-000000000009", status: "cooldown", last_outcome: "rate_limited",
+    label: "Limited one", cooldown_until: new Date(NOW + 3_600_000).toISOString() });
+  const client = poolClient(overview(true, [blocked, limited]));
+  render(<SourceAccounts client={client} onManageProxies={() => {}} />);
+  expect(await screen.findByText(/Blocked by TikTok/)).toBeDefined();
+  await userEvent.click(screen.getByRole("button", { name: "Release cooldown for Limited one" }));
+  expect(client.releaseCooldown).toHaveBeenCalledWith(limited.id);
+  await userEvent.click(screen.getByRole("button", { name: "Release cooldown for Blocked one" }));
+  const confirm = await screen.findByRole("alertdialog");
+  expect(within(confirm).getByText(/TikTok blocked Blocked one/)).toBeDefined();
+  expect(client.releaseCooldown).toHaveBeenCalledTimes(1);
+  await userEvent.click(within(confirm).getByRole("button", { name: "Release anyway" }));
+  expect(client.releaseCooldown).toHaveBeenCalledWith(blocked.id);
+});
+
+test("the more menu disables an account and deletes it after a confirmation", async () => {
+  const client = fakeClient();
+  render(<SourceAccounts client={client} onManageProxies={() => {}} />);
+  await screen.findByText("Cedar · primary");
+  await userEvent.click(screen.getByText("More actions for Cedar · primary"));
+  await userEvent.click(screen.getByRole("button", { name: "Disable Cedar · primary" }));
+  expect(client.update).toHaveBeenCalledWith(ROWS[0].id, { disabled: true });
+  await userEvent.click(screen.getByText("More actions for Cedar · primary"));
+  await userEvent.click(screen.getByRole("button", { name: "Delete Cedar · primary" }));
+  const confirm = await screen.findByRole("alertdialog");
+  expect(within(confirm).getByText(/Delete Cedar · primary\?/)).toBeDefined();
+  expect(client.remove).not.toHaveBeenCalled();
+  await userEvent.click(within(confirm).getByRole("button", { name: "Delete account" }));
+  expect(client.remove).toHaveBeenCalledWith(ROWS[0].id);
 });
