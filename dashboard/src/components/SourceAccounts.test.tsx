@@ -474,3 +474,28 @@ test("the proxy dropdown also opens the proxy import", async () => {
   expect(within(await screen.findByRole("dialog")).getByLabelText("Proxy lines")).toBeDefined();
   expect(select.value).toBe("");
 });
+
+test("the proxy picker and the countdown stay on narrow screens", async () => {
+  render(<SourceAccounts client={fakeClient()} />);
+  const select = await screen.findByRole("combobox", { name: "Proxy for Cedar · backup" });
+  expect(select.closest("td")!.className).not.toMatch(/max-\w+:hidden/);
+  expect(select.closest("table")!.parentElement!.className).toContain("overflow-x-auto");
+  const clock = within(select.closest("tr")!).getByText(/^\d+:\d\d(:\d\d)?$/);
+  expect(clock.className).not.toMatch(/max-\w+:hidden/);
+});
+
+test("the more menu closes on Escape or a click outside, and disabling confirms", async () => {
+  render(<SourceAccounts client={fakeClient()} />);
+  const summary = await screen.findByText("More actions for Cedar · primary");
+  const menu = summary.closest("details")!;
+  await userEvent.click(summary);
+  expect(menu.open).toBe(true);
+  await userEvent.keyboard("{Escape}");
+  expect(menu.open).toBe(false);
+  await userEvent.click(summary);
+  await userEvent.click(document.body);
+  expect(menu.open).toBe(false);
+  await userEvent.click(summary);
+  await userEvent.click(screen.getByRole("button", { name: "Disable Cedar · primary" }));
+  expect(await screen.findByText("Cedar · primary was disabled.")).toBeDefined();
+});

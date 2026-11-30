@@ -759,3 +759,26 @@ def test_release_cooldown_refuses_an_expired_account(store: SourceAccountStore) 
         store.release_cooldown(account.id)
     assert caught.value.code == "not_cooling"
     assert store.account(account.id).status == "expired"
+
+
+def test_report_marks_the_leased_proxy_not_a_swapped_one(store: SourceAccountStore) -> None:
+    old, new = _proxies(store, "http://u:a@1.1.1.1:1", "http://u:b@2.2.2.2:2")
+    account = store.add_account("instagram", "a", _cookies(), old)
+    lease = store.lease("instagram")
+    assert lease.proxy_id == old
+    store.update_account(account.id, proxy_id=new)  # swapped while the run was in flight
+    store.report(
+        lease.account_id,
+        "proxy_failed",
+        lease.leased_until,
+        proxy_result="auth_failed",
+        proxy_id=lease.proxy_id,
+    )
+    results = {view.id: view.last_check_result for view in store.proxies()}
+    assert results == {old: "auth_failed", new: None}
+
+
+def test_proxy_check_accepts_an_uppercase_id(store: SourceAccountStore) -> None:
+    (proxy,) = _proxies(store, "http://u:a@1.1.1.1:1")
+    view = store.record_proxy_check(proxy.upper(), "ok", "test")
+    assert (view.id, view.last_check_result) == (proxy, "ok")

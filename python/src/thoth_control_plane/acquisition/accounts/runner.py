@@ -82,7 +82,7 @@ async def _release(
     proxy_result: str | None = None,
 ) -> None:
     try:
-        extra = {"proxy_result": proxy_result} if proxy_result else {}
+        extra = {"proxy_result": proxy_result, "proxy_id": lease.proxy_id} if proxy_result else {}
         await asyncio.to_thread(
             partial(store.report, **extra),  # type: ignore[arg-type]
             lease.account_id,

@@ -601,6 +601,11 @@ def test_source_proxy_health_only_adds_nullable_columns() -> None:
     # The outcome check widens to take a refused proxy.
     assert "ADD CONSTRAINT source_accounts_last_outcome_check" in sql
     assert "'proxy_failed'" in sql
+    # The new text columns are closed, as the store's literals are.
+    assert (
+        "CHECK (last_check_result IN ('ok', 'auth_failed', 'unreachable', 'timeout'))" in sql
+    )
+    assert "CHECK (last_check_source IN ('test', 'acquisition'))" in sql
 
 
 def test_style_templates_and_skills_are_additive_with_closed_checks() -> None:

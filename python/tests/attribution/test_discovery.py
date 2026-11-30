@@ -453,3 +453,20 @@ async def test_a_proxy_failure_keeps_the_blocked_signed_out_answer() -> None:
     with pytest.raises(DiscoveryBlocked):
         await discoverer.discover("tiktok", SOURCE)
     assert leases.released == ["proxy_failed"]
+
+
+@pytest.mark.asyncio
+async def test_a_proxy_failure_reports_the_leased_proxy() -> None:
+    from thoth_control_plane.attribution.adapters.discovery import StoreLeases
+
+    class _Store:
+        def __init__(self) -> None:
+            self.extra: dict[str, object] = {}
+
+        def report(self, account_id: str, outcome: str | None, leased_until: object, **extra):
+            self.extra = extra
+
+    store = _Store()
+    lease = AccountLease("a", "tiktok", PROXIED, datetime(2026, 10, 14, tzinfo=UTC), "p-1")
+    await StoreLeases(store).release(lease, "proxy_failed", "auth_failed")  # type: ignore[arg-type]
+    assert store.extra == {"proxy_result": "auth_failed", "proxy_id": "p-1"}

@@ -211,3 +211,30 @@ def test_the_camoufox_engine_picks_the_camoufox_session() -> None:
 
     assert camoufox._session_factory(headless=True)._factory is CamoufoxSession
     assert patchright._session_factory(headless=True)._factory is not CamoufoxSession
+
+
+class _RefusedSession(_Session):
+    def __init__(self, error: Exception) -> None:
+        super().__init__([])
+        self.error = error
+
+    async def fetch(self, url: str, **kwargs: Any) -> SimpleNamespace:
+        raise self.error
+
+
+@pytest.mark.asyncio
+async def test_a_refused_proxy_is_a_proxy_failure_not_an_error() -> None:
+    session = _RefusedSession(RuntimeError("page.goto: net::ERR_TUNNEL_CONNECTION_FAILED at x"))
+
+    result = await _discovery(session).discover(ProfileDiscovery(handle=HANDLE, limit=30))
+
+    assert (result.videos, result.reason) == ([], DiscoveryReason.PROXY_FAILED)
+    assert session.exited
+
+
+@pytest.mark.asyncio
+async def test_any_other_browser_error_still_raises() -> None:
+    with pytest.raises(RuntimeError, match="crashed"):
+        await _discovery(_RefusedSession(RuntimeError("page crashed"))).discover(
+            ProfileDiscovery(handle=HANDLE, limit=30)
+        )

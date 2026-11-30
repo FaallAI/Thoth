@@ -352,3 +352,26 @@ async def test_fallback_does_not_lease_on_an_anonymous_proxy_failure(
     script = Script(PROXY_FAILED)
     result = await _run(store, script)
     assert script.sessions == [None] and result.account is None
+
+
+@pytest.mark.asyncio
+async def test_a_proxy_swapped_mid_run_marks_the_one_that_failed(
+    store: SourceAccountStore,
+) -> None:
+    store.set_policy("instagram", "always", 0)
+    account = _proxied(store)
+    store.import_proxies(parse_proxy_list("http://u:q@5.6.7.8:9090"))
+    old, spare = (
+        next(p.id for p in store.proxies() if p.display == display)
+        for display in ("1.2.3.4:8080", "5.6.7.8:9090")
+    )
+    script = Script(PROXY_FAILED, SUCCESS)
+
+    async def acquire(*args):
+        if not script.sessions:  # the operator swaps the proxy while the first attempt runs
+            store.update_account(account, proxy_id=spare)
+        return await script(*args)
+
+    await account_runner(store, acquire, check=Checks("auth_failed"))("wf_1", URL, Path("."))
+    results = {view.id: view.last_check_result for view in store.proxies()}
+    assert results == {old: "auth_failed", spare: None}

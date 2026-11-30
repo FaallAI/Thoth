@@ -147,12 +147,12 @@ export function PlatformCard({ group, proxies, available, now, client, onChanged
     {available && group.mode !== "anonymous" && !usable && <p role="status" className="sa-banner sa-banner--warning">
       <CircleAlert aria-hidden="true" />{t("sa.noHealthy", { platform: name })}</p>}
     {group.accounts.length === 0 && <p className="sa-empty-line"><strong>{t("sa.empty", { platform: name })}</strong> {t("sa.emptyHint")}</p>}
-    {group.accounts.length > 0 && <table className="sa-rotation-table w-full border-collapse text-left text-sm">
+    {group.accounts.length > 0 && <div className="overflow-x-auto"><table className="sa-rotation-table w-full border-collapse text-left text-sm">
       <thead><tr className="border-b border-hairline text-[13px] text-muted-ink">
         <th className="py-3 pl-3 font-medium">{t("sa.col.label")}</th>
         <th className="py-3 font-medium">{t("sa.col.health")}</th>
-        <th className="py-3 font-medium max-lg:hidden">{t("sa.col.cooldown")}</th>
-        <th className="py-3 font-medium max-lg:hidden">{t("sa.col.proxy")}</th>
+        <th className="py-3 font-medium">{t("sa.col.cooldown")}</th>
+        <th className="py-3 font-medium">{t("sa.col.proxy")}</th>
         <th className="py-3 font-medium max-md:hidden">{t("sa.col.leases")}</th>
         <th className="py-3 font-medium max-md:hidden">{t("sa.col.outcome")}</th>
         <th className="py-3 font-medium max-xl:hidden">{t("sa.col.cookies")}</th>
@@ -161,7 +161,7 @@ export function PlatformCard({ group, proxies, available, now, client, onChanged
       <tbody>{group.accounts.map((account) => <AccountRow key={account.id} account={account} proxies={proxies}
         budget={group.daily_budget} now={now} client={client} onChanged={onChanged} notify={notify}
         onReimport={() => onReimport(account)} onEdit={() => onEdit(account)} onImportProxies={onImportProxies} />)}</tbody>
-    </table>}
+    </table></div>}
     <Button variant="secondary" disabled={!available} onClick={onAdd}>
       <Plus aria-hidden="true" />{t("sa.addFor", { platform: name })}</Button>
   </section>;

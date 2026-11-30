@@ -41,6 +41,24 @@ export function AccountRow({ account, proxies, budget, now, client, onChanged, n
   const [confirm, setConfirm] = useState<"release" | "delete" | null>(null);
   const menu = useRef<HTMLDetailsElement>(null);
   useEffect(() => setProxyId(account.proxy_id ?? ""), [account.proxy_id]);
+  // The native menu stays open on its own; Escape or a click elsewhere closes it, as a menu does.
+  useEffect(() => {
+    const close = (event: Event) => {
+      const element = menu.current;
+      if (!element?.open) return;
+      if (event instanceof KeyboardEvent) {
+        if (event.key !== "Escape") return;
+        element.querySelector("summary")?.focus();
+      } else if (element.contains(event.target as Node)) return;
+      element.open = false;
+    };
+    document.addEventListener("keydown", close);
+    document.addEventListener("pointerdown", close);
+    return () => {
+      document.removeEventListener("keydown", close);
+      document.removeEventListener("pointerdown", close);
+    };
+  }, []);
 
   const name = platformLabel(account.platform);
   const left = account.cooldown_until ? (Date.parse(account.cooldown_until) - now) / 1_000 : 0;
@@ -111,8 +129,8 @@ export function AccountRow({ account, proxies, budget, now, client, onChanged, n
       {account.proxy_failing && <span className="sa-chip-warn">{t("sa.proxyFailing")}</span>}
       {reason && <p className="mt-1 text-xs text-muted-ink">{reason}{since ? ` · ${since}` : ""}</p>}
     </td>
-    <td className="py-3 font-mono text-[13px] text-status-waiting max-lg:hidden">{cooling ? formatClock(left) : <span className="text-faint">—</span>}</td>
-    <td className="py-3 max-lg:hidden">
+    <td className="py-3 font-mono text-[13px] text-status-waiting">{cooling ? formatClock(left) : <span className="text-faint">—</span>}</td>
+    <td className="py-3">
       <select className="sa-proxy-select" aria-label={t("sa.proxyFor", label)} value={proxyId}
         onChange={(event) => (event.target.value === IMPORT ? onImportProxies() : void pickProxy(event.target.value))}>
         <option value="">{t("sa.direct")}</option>
@@ -154,8 +172,8 @@ export function AccountRow({ account, proxies, budget, now, client, onChanged, n
           <button type="button" aria-label={t("sa.reimportLabel", label)} onClick={() => { if (menu.current) menu.current.open = false; onReimport(); }}>{t("sa.reimport")}</button>
           <button type="button" aria-label={t("sa.editLabel", label)} onClick={() => { if (menu.current) menu.current.open = false; onEdit(); }}>{t("sa.edit")}</button>
           {account.status === "disabled"
-            ? <button type="button" aria-label={t("sa.enableLabel", label)} onClick={() => void act(() => client.update(account.id, { disabled: false }))}>{t("sa.enable")}</button>
-            : <button type="button" aria-label={t("sa.disableLabel", label)} onClick={() => void act(() => client.update(account.id, { disabled: true }))}>{t("sa.disable")}</button>}
+            ? <button type="button" aria-label={t("sa.enableLabel", label)} onClick={() => void act(() => client.update(account.id, { disabled: false }), t("sa.enabledDone", label))}>{t("sa.enable")}</button>
+            : <button type="button" aria-label={t("sa.disableLabel", label)} onClick={() => void act(() => client.update(account.id, { disabled: true }), t("sa.disabledDone", label))}>{t("sa.disable")}</button>}
           <button type="button" className="sa-danger" aria-label={t("sa.deleteLabel", label)}
             onClick={() => { if (menu.current) menu.current.open = false; setConfirm("delete"); }}>{t("sa.delete")}</button>
         </div>

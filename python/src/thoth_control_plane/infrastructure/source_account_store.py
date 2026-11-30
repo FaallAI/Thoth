@@ -142,6 +142,8 @@ class AccountLease:
     access: SessionAccess
     # Identifies this lease: a report carrying another one is stale.
     leased_until: datetime
+    # The proxy this lease runs behind, so a failure marks it even if the account's changes.
+    proxy_id: str | None = None
 
 
 def _uuid(value: str) -> uuid.UUID:
@@ -433,7 +435,8 @@ class SourceAccountStore:
                         occurred_at=now,
                     )
                 )
-                return AccountLease(str(row.id), platform, access, row.leased_until)
+                proxy = str(row.proxy_id) if row.proxy_id is not None else None
+                return AccountLease(str(row.id), platform, access, row.leased_until, proxy)
         return None
 
     def _check_quota(
@@ -507,12 +510,14 @@ class SourceAccountStore:
         leased_until: datetime | None = None,
         *,
         proxy_result: ProxyFailure | None = None,
+        proxy_id: str | None = None,
     ) -> None:
         """Release a lease; `outcome` None releases it without touching the account's health.
 
         With `leased_until`, a lease that is no longer the account's (expired and re-leased,
         or ended by a re-import) is ignored. `proxy_failed` with `proxy_result` marks the
-        account's proxy as failing and leaves the account's health alone (spec 2026-11-30).
+        leased proxy (`proxy_id`, else the account's) as failing and leaves the account's
+        health alone (spec 2026-11-30).
         """
         now = self._clock()
         with self._sessions.begin() as session:
@@ -540,8 +545,9 @@ class SourceAccountStore:
                 row.cooldown_started_at = health.cooldown_started_at
                 row.success_count, row.failure_count = health.success_count, health.failure_count
                 row.last_outcome = outcome
-                if outcome == "proxy_failed" and proxy_result and row.proxy_id is not None:
-                    proxy = session.get(SourceProxyRow, row.proxy_id)
+                marked = _uuid(proxy_id) if proxy_id else row.proxy_id
+                if outcome == "proxy_failed" and proxy_result and marked is not None:
+                    proxy = session.get(SourceProxyRow, marked)
                     if proxy is not None:
                         proxy.last_check_at, proxy.last_check_result = now, proxy_result
                         proxy.last_check_source = "acquisition"
@@ -660,7 +666,11 @@ class SourceAccountStore:
         return row
 
     def _proxy_view(self, proxy_id: str) -> ProxyView:
-        return next(view for view in self.proxies() if view.id == proxy_id)
+        key = str(_uuid(proxy_id))
+        view = next((view for view in self.proxies() if view.id == key), None)
+        if view is None:  # deleted meanwhile
+            raise SourceAccountError("not_found")
+        return view
 
     def _row(self, session: Session, account_id: str) -> SourceAccountRow:
         row = session.get(SourceAccountRow, _uuid(account_id))

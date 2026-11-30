@@ -7,6 +7,10 @@
 ALTER TABLE source_proxies ADD COLUMN last_check_at TIMESTAMPTZ;
 ALTER TABLE source_proxies ADD COLUMN last_check_result TEXT;
 ALTER TABLE source_proxies ADD COLUMN last_check_source TEXT;
+ALTER TABLE source_proxies ADD CONSTRAINT source_proxies_last_check_result_check
+    CHECK (last_check_result IN ('ok', 'auth_failed', 'unreachable', 'timeout'));
+ALTER TABLE source_proxies ADD CONSTRAINT source_proxies_last_check_source_check
+    CHECK (last_check_source IN ('test', 'acquisition'));
 ALTER TABLE source_accounts ADD COLUMN cooldown_started_at TIMESTAMPTZ;
 
 -- A refused proxy is recorded as the account's last outcome without touching its health.
