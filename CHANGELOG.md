@@ -2,6 +2,31 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-11-30 - Accounts page: full management from the dashboard
+
+**Why** (operator, 2026-11-30): the Accounts page was hard to understand and to manage, "how to manage accounts per platform, how to assign or unassign a proxy, how to delete or add", and the operator wants to manage everything from the dashboard. The same day a probe found the Instagram account's DataImpulse proxy answering `407`, which acquisition reported as `request_blocked`, so a proxy fault was cooling accounts down.
+
+**What changed** (branch `feat/accounts-full-management`, spec `docs/superpowers/specs/2026-11-30-accounts-page-full-management-design.md`):
+- One card per platform: plain-language access settings ("Use an account: never / when signed out fails / always"; engine and budget behind "More settings"), its accounts, and "+ Add [platform] account".
+- Each account row assigns or unassigns its proxy in place (native select, with "+ Import proxies"), shows why it cools down and since when, and offers Release cooldown. A release after a platform block or challenge asks first. The ⋯ menu holds re-import, edit, enable/disable and delete with a confirmation.
+- The proxy pool moves onto the same page with its last test, Test, Test all, Replace credentials and Delete. `/accounts/proxies` redirects there, and a banner appears when a proxy fails.
+- Server: migration `0038` (proxy check columns, `cooldown_started_at`, and the `last_outcome` check widened for `proxy_failed`), and new routes `POST /source-proxies/{id}/test`, `POST /source-proxies/test`, `PUT /source-proxies/{id}` and `POST /source-accounts/{id}/release-cooldown`.
+- Proxy failures (curl `CONNECT tunnel failed`/407, Chromium `ERR_PROXY_*`, urllib3 tunnel errors) are a new reason, `proxy_failed`. The account's health is untouched. The proxy is tested once and marked failing, and accounts behind a failing proxy leave rotation until a passing test or new credentials. The run falls back to its signed-out answer.
+
+**Verification:**
+- `make lint` is clean. Full `make test` at `3c019d6`: 5534 passed, 254 skipped. `make test-postgres`: 232 passed. Dashboard: 2056 pass, `tsc -b` clean, build ok.
+- A fresh whole-branch review ("with fixes") found four issues, fixed in `be0ef84`, each test-first: discovery still mapped proxy failures to blocks; discovery lost the signed-out answer after a proxy failure; the 0038 rollback note was wrong; the row dropdown lacked "+ Import proxies". After the fixes, acquisition and attribution ran 1360 passed and lint was clean. The full-suite rerun was stopped at 39% (no failure by then) when the low-memory reaper killed it, so it still has to run before the push.
+- Deferred minors: `retries=0` relies on Scrapling >=0.4.15; columns hide below 1024 px; the ⋯ menu does not close on Escape; a proxy swapped mid-run could be marked; `_proxy_view` can 500 on a concurrent delete; there is no CHECK on the new text columns; signed-in Instagram reels does not mark a failing proxy.
+
+**Rollback:** older images refuse a stored `proxy_failed`. Before restoring older pins, run `UPDATE source_accounts SET last_outcome = NULL WHERE last_outcome = 'proxy_failed';`. The new columns may stay.
+
+**Next steps (each its own operator gate):**
+1. Rerun the full `make test`, then push and open the PR.
+2. Deploy the branch image to stage1 (migration 0038; this branch merges before any other migration branch, and the parked Stage 8 Discovery renumbers to 0039).
+3. Read-only e2e audit of `/accounts` at 390, 768 and 1280 px in both languages, and an operator check: Test all on stage1 against the 407 seen on 2026-11-30.
+4. The operator fixes the DataImpulse account (balance, plan or password), then releases the TikTok and YouTube cooldowns from the page if they were proxy faults.
+5. Next feature: the Instagram signed-in fallback for withheld posts, then Style Template Slice 2.
+
 ## 2026-11-30 - Footage: stop a long video's discussion scan from stalling the worker
 
 **Why** (operator, 2026-11-30): a stage1 worker log showed `Timeout (0:00:01)!` stack dumps. The first dump (2026-11-29 16:07 UTC, `wf_1d16daa66aaa51aad2374a50`) caught the event loop stalled 2.3 s inside `pick_discussions` (`footage/moments.py`), past the 2 s at which Temporal can report a deadlock. The run still completed.
