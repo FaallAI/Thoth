@@ -9917,6 +9917,13 @@
             "title": "Media Kind",
             "type": "string"
           },
+          "objects": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Objects",
+            "type": "array"
+          },
           "ocr_outcome": {
             "anyOf": [
               {
@@ -9933,6 +9940,17 @@
               }
             ],
             "title": "Ocr Outcome"
+          },
+          "ocr_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ocr Text"
           },
           "owner_handle": {
             "anyOf": [

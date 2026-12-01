@@ -5569,8 +5569,12 @@ export interface components {
              * @enum {string}
              */
             media_kind: "video" | "image" | "none";
+            /** Objects */
+            objects?: string[];
             /** Ocr Outcome */
             ocr_outcome?: ("clean" | "cover" | "subtitle" | "overlay") | null;
+            /** Ocr Text */
+            ocr_text?: string | null;
             /** Owner Handle */
             owner_handle?: string | null;
             /** Platform */

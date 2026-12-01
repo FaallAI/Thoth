@@ -283,3 +283,63 @@ def test_footage_provenance_carries_its_caption_and_description() -> None:  # sp
     assert first["caption"] == "Menang Piala Citra!"
     assert first["description"] == "A filmmaker on stage"
     assert len(second["caption"]) == 300 and second["description"] is None
+
+
+SLIDE_TEXT = "Sumber:TikTok/dubbers17\nDitonton 120.000 kali"
+
+
+def _reading(index: int, image: dict[str, Any], **changes: Any) -> dict[str, Any]:
+    return {"index": index, "media": image, **changes}
+
+
+def test_a_video_main_lists_its_photo_slides_as_excluded_materials() -> None:
+    # Operator option A (spec 2026-12-01): the photos stay readable without covering the video.
+    second = IMAGE | {"location": "reports/wf_a/media/slide-2.jpg"}
+    data = content_set()
+    data["slides"] = [
+        _reading(
+            2,
+            second,
+            ocr_text=SLIDE_TEXT,
+            objects=["TikTok profile screenshot", "phone"],
+            summary="A TikTok profile page",
+        )
+    ]
+
+    projected = project_content_set(parse(data))
+
+    items = projected.projection.items
+    assert [(i.role, i.order, i.media_kind, i.title) for i in items] == [
+        ("main", 0, "video", "judul"),
+        ("slide", 0, "image", "Slide 2"),
+    ]
+    assert projected.media["slide_000"].location.as_posix() == second["location"]
+    why = projected.provenance["slide_000"]
+    assert (why["ocr_text"], why["objects"], why["description"]) == (
+        SLIDE_TEXT,
+        ["TikTok profile screenshot", "phone"],
+        "A TikTok profile page",
+    )
+    entries = {entry.item_id: entry for entry in inventory(projected.projection)}
+    assert (entries["slide_000"].disposition, entries["slide_000"].scene_id) == (
+        "excluded",
+        "scene_001",
+    )
+    assert entries["main_000"].disposition == "unresolved"
+
+
+def test_an_images_main_carries_each_image_reading_and_plays_its_slides() -> None:
+    second = IMAGE | {"location": "reports/wf_a/media/slide-2.jpg"}
+    data = content_set(kind="images", video=None, ocr=None, images=[IMAGE, second])
+    data["slides"] = [
+        _reading(1, IMAGE, ocr_text="satu"),
+        _reading(2, second, ocr_text="dua", objects=["phone"]),
+    ]
+
+    projected = project_content_set(parse(data))
+
+    assert [(i.role, i.order) for i in projected.projection.items] == [("main", 0), ("slide", 0)]
+    assert projected.provenance["main_000"]["ocr_text"] == "satu"
+    assert projected.provenance["slide_000"]["objects"] == ["phone"]
+    entries = {entry.item_id: entry for entry in inventory(projected.projection)}
+    assert entries["slide_000"].disposition == "unresolved"
