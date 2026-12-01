@@ -1,0 +1,119 @@
+{
+  "require": [
+    [
+      "ScheduledServerJS",
+      "handle",
+      null,
+      [
+        {
+          "__bbox": {
+            "require": [
+              [
+                "RelayPrefetchedStreamCache",
+                "next",
+                [],
+                [
+                  "adp_PolarisPostRootQuery_example",
+                  {
+                    "__bbox": {
+                      "complete": true,
+                      "result": {
+                        "data": {
+                          "xdt_api__v1__media__shortcode__web_info": {
+                            "items": [
+                              {
+                                "__typename": "XDTMediaDict",
+                                "code": "code_001",
+                                "id": "3000000000000000001_400000001",
+                                "pk": "3000000000000000001",
+                                "media_type": 8,
+                                "product_type": "carousel_container",
+                                "user": {
+                                  "pk": "400000001",
+                                  "username": "user_001",
+                                  "full_name": "User One",
+                                  "__typename": "XDTUserDict"
+                                },
+                                "caption": {
+                                  "text": "Age-restricted carousel caption",
+                                  "pk": "17800000000000001",
+                                  "created_at": 1700000000
+                                },
+                                "taken_at": 1700000000,
+                                "like_count": 1787,
+                                "comment_count": 81,
+                                "like_and_view_counts_disabled": false,
+                                "commenting_disabled_for_viewer": true,
+                                "preview_comments": [],
+                                "carousel_media_count": 2,
+                                "carousel_media": [
+                                  {
+                                    "code": "code_001",
+                                    "pk": "3000000000000000101",
+                                    "media_type": 1,
+                                    "image_versions2": {
+                                      "candidates": [
+                                        {
+                                          "url": "https://img.example.test/1-small.jpg",
+                                          "width": 320,
+                                          "height": 400
+                                        },
+                                        {
+                                          "url": "https://img.example.test/1-big.jpg",
+                                          "width": 1080,
+                                          "height": 1350
+                                        }
+                                      ]
+                                    },
+                                    "video_versions": null
+                                  },
+                                  {
+                                    "code": "code_001",
+                                    "pk": "3000000000000000102",
+                                    "media_type": 2,
+                                    "image_versions2": {
+                                      "candidates": [
+                                        {
+                                          "url": "https://img.example.test/2-small.jpg",
+                                          "width": 320,
+                                          "height": 400
+                                        },
+                                        {
+                                          "url": "https://img.example.test/2-big.jpg",
+                                          "width": 1080,
+                                          "height": 1350
+                                        }
+                                      ]
+                                    },
+                                    "video_versions": [
+                                      {
+                                        "url": "https://video.example.test/2-low.mp4",
+                                        "width": 480,
+                                        "height": 600,
+                                        "type": 101
+                                      },
+                                      {
+                                        "url": "https://video.example.test/2-high.mp4",
+                                        "width": 720,
+                                        "height": 900,
+                                        "type": 102
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    ]
+  ]
+}

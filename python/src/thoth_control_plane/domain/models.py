@@ -490,6 +490,7 @@ SOURCE_EVENT_REASONS = (
             "login_wall",
             "browser_unavailable",
             "proxy_failed",
+            "content_gated",
         }
     )
     | ASSEMBLY_REASONS

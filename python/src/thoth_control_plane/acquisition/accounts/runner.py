@@ -117,7 +117,9 @@ def account_runner(
         anonymous: AcquisitionResult | None = None
         if mode == "fallback":
             anonymous = await attempt(None)
-            if account_outcome(anonymous) not in ("blocked", "login_wall"):
+            # A post withheld from signed-out visitors is worth an account too (spec 2026-11-30).
+            gated = anonymous.failure is not None and anonymous.failure.code == "content_gated"
+            if not gated and account_outcome(anonymous) not in ("blocked", "login_wall"):
                 return anonymous
         quota_exhausted = False
         try:

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import logging
 import re
 import time
 from collections.abc import Awaitable, Callable
@@ -39,6 +40,7 @@ from thoth_control_plane.acquisition.browser import (
     _default_session_factory,
     _increment_active_sessions,
     _parse_captured_xhr,
+    is_transport_drop,
 )
 from thoth_control_plane.acquisition.cards import MEDIA_BOX_JS, CardRejected, media_box, write_card
 from thoth_control_plane.acquisition.materializer import (
@@ -66,8 +68,11 @@ from thoth_control_plane.acquisition.service import (
     _make_attempt,
 )
 
+logger = logging.getLogger(__name__)
+
 # Decided by the Stage 3a comparison (restricted evidence in the checkpoint).
 CONTENT_METHOD: Literal["request", "headless"] = "request"
+
 REQUEST_OPTIONS: dict[str, Any] = {
     "impersonate": "chrome",
     "stealthy_headers": True,
@@ -113,7 +118,14 @@ class RequestFetchError(Exception):
 async def _scrapling_get(url: str, **kwargs: Any) -> Any:
     from scrapling.fetchers import AsyncFetcher
 
-    return await AsyncFetcher.get(url, **kwargs)
+    try:
+        return await AsyncFetcher.get(url, **kwargs)
+    except Exception as error:
+        if not is_transport_drop(error):
+            raise
+        # A connection that broke mid-request is usually a blip: one more try (2026-11-30).
+        logger.warning("request connection dropped; trying once more")
+        return await AsyncFetcher.get(url, **kwargs)
 
 
 def _blocked(final_url: object) -> bool:

@@ -1,0 +1,51 @@
+{
+  "require": [
+    [
+      "ScheduledServerJS",
+      "handle",
+      null,
+      [
+        {
+          "__bbox": {
+            "require": [
+              [
+                "RelayPrefetchedStreamCache",
+                "next",
+                [],
+                [
+                  "adp_PolarisPostRootQuery_example",
+                  {
+                    "__bbox": {
+                      "complete": true,
+                      "result": {
+                        "data": {
+                          "xig_polaris_media": {
+                            "__typename": "XIGPolarisCarouselMedia",
+                            "code": "code_001",
+                            "id": "3000000000000000001_400000001",
+                            "pk": "3000000000000000001",
+                            "if_not_gated_logged_out": null,
+                            "gating_ruling": {
+                              "gating_type": 3,
+                              "title": "Age-restricted content",
+                              "description": "This content is age-restricted based on your age or account settings."
+                            },
+                            "comments_connection": {
+                              "edges": [],
+                              "geoblocked_comment_notices": [],
+                              "page_info": null
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    ]
+  ]
+}

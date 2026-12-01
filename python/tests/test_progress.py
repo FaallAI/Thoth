@@ -80,6 +80,7 @@ async def test_the_catalogue_holds_exactly_the_spec_codes() -> None:
         "source.capture_embed_cards",
         "source.capture_profile",
         "source.login_wall",
+        "source.content_gated",
         "source.save_report",
         "attribution.read_text",
         "attribution.ask_vision",
@@ -267,3 +268,10 @@ async def test_flush_writes_the_held_update_when_the_scope_ends(sink: Sink, cloc
     await progress.flush(scope)
     await progress.flush(scope)  # idempotent
     assert [record.n for _, record in sink.records] == [1, 2]
+
+
+def test_a_gated_instagram_post_is_a_recorded_warning() -> None:
+    # Spec 2026-11-30 (Instagram gated posts): an uncatalogued step would be dropped unseen.
+    from thoth_control_plane.progress import CATALOGUE
+
+    assert CATALOGUE["source.content_gated"] == "warning"

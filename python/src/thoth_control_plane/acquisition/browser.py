@@ -661,12 +661,32 @@ def _is_timeout(error: Exception) -> bool:
     return "timeout" in type(error).__name__.lower()
 
 
+# curl's broken-connection errors (HTTP/2 stream, TLS connect, empty reply, send, receive).
+TRANSPORT_DROP_MARKERS = (
+    "curl: (16)",
+    "curl: (35)",
+    "curl: (52)",
+    "curl: (55)",
+    "curl: (56)",
+    "curl: (92)",
+)
+
+
+def is_transport_drop(error: BaseException) -> bool:
+    """The connection broke mid-request; a proxy refusing its tunnel (also curl 56) is not this."""
+    text = str(error)
+    return not is_proxy_failure(error) and any(marker in text for marker in TRANSPORT_DROP_MARKERS)
+
+
 def _classify_request_error(error: Exception) -> AcquisitionReason:
     """A plain request's failure: a timeout, a refused proxy (never the site), else a block."""
     if _is_timeout(error):
         return AcquisitionReason.REQUEST_TIMEOUT
     if is_proxy_failure(error):
         return AcquisitionReason.PROXY_FAILED
+    if is_transport_drop(error):
+        # The network gave out before the site answered: it judged no account (2026-11-30).
+        return AcquisitionReason.REQUEST_TIMEOUT
     return AcquisitionReason.REQUEST_BLOCKED
 
 

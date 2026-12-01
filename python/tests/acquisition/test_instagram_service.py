@@ -76,6 +76,22 @@ async def test_request_fetcher_returns_script_texts() -> None:
         (_response(url="https://www.instagram.com/challenge/"), AcquisitionReason.REQUEST_BLOCKED),
         (TimeoutError(), AcquisitionReason.REQUEST_TIMEOUT),
         (RuntimeError("boom"), AcquisitionReason.REQUEST_BLOCKED),
+        # A dead Instagram session answers 302 -> / with a fresh sessionid, forever (2026-11-30).
+        (
+            RuntimeError("Failed to perform, curl: (47) Maximum (30) redirects followed."),
+            AcquisitionReason.LOGIN_WALL,
+        ),
+        (type("TooManyRedirects", (Exception,), {})("loop"), AcquisitionReason.LOGIN_WALL),
+        # A dropped connection is the network, not the site: it must cool no account (2026-11-30).
+        (
+            RuntimeError("Failed to perform, curl: (56) Connection closed abruptly."),
+            AcquisitionReason.REQUEST_TIMEOUT,
+        ),
+        (RuntimeError("curl: (52) Empty reply"), AcquisitionReason.REQUEST_TIMEOUT),
+        (
+            RuntimeError("curl: (56) CONNECT tunnel failed, response 407"),
+            AcquisitionReason.PROXY_FAILED,
+        ),
     ],
 )
 async def test_request_fetcher_classifies_failures(result: Any, reason: AcquisitionReason) -> None:
