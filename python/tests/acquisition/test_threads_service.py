@@ -338,6 +338,7 @@ async def test_request_fetcher_returns_script_texts() -> None:
         (_response(url="https://www.threads.com/login?next=x"), AcquisitionReason.LOGIN_WALL),
         (TimeoutError(), AcquisitionReason.REQUEST_TIMEOUT),
         (RuntimeError("boom"), AcquisitionReason.REQUEST_BLOCKED),
+        (RuntimeError("curl: (56) Recv failure"), AcquisitionReason.REQUEST_TIMEOUT),
     ],
 )
 async def test_request_fetcher_classifies_failures(
@@ -351,6 +352,49 @@ async def test_request_fetcher_classifies_failures(
     with pytest.raises(RequestFetchError) as caught:
         await ThreadsRequestFetcher(get).fetch(URL)
     assert caught.value.reason is reason
+
+
+def _flaky(errors: list[Exception]) -> tuple[Any, list[str]]:
+    calls: list[str] = []
+
+    async def get(url: str, **kwargs: Any) -> Any:
+        calls.append(url)
+        if errors:
+            raise errors.pop(0)
+        return _response()
+
+    return get, calls
+
+
+@pytest.mark.asyncio
+async def test_a_dropped_connection_is_tried_once_more(monkeypatch: pytest.MonkeyPatch) -> None:
+    from scrapling.fetchers import AsyncFetcher
+
+    get, calls = _flaky([RuntimeError("Failed to perform, curl: (56) Connection closed abruptly.")])
+    monkeypatch.setattr(AsyncFetcher, "get", staticmethod(get))
+    assert (await threads_service._scrapling_get(URL)).status == 200
+    assert len(calls) == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "error",
+    [
+        RuntimeError("Failed to perform, curl: (56) CONNECT tunnel failed, response 407"),
+        TimeoutError(),
+        RuntimeError("boom"),
+    ],
+)
+async def test_other_request_failures_are_not_tried_again(
+    monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    from scrapling.fetchers import AsyncFetcher
+
+    get, calls = _flaky([error, error])
+    monkeypatch.setattr(AsyncFetcher, "get", staticmethod(get))
+    with pytest.raises(type(error)):
+        await threads_service._scrapling_get(URL)
+    assert len(calls) == 1
 
 
 class _Locator:
