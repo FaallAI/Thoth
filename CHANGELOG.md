@@ -2,6 +2,32 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-12-01 - Mixed carousels: cross-slide credits and photo reading
+
+**Why:** run `wf_96d9bee933b81ad156390452` on `https://www.instagram.com/p/DgZcJZFgVBP/` (9 slides from `@trendingbuzz.id`: 3 videos, 6 photos) kept the reposter's video. The credit `Sumber:TikTok/dubbers17` sits on photo slides 2-9, but attribution read OCR only from the first video's opening seconds. It also called slide 1 (a TikTok clip in a news frame, `subject_media=text`, no creator on screen) an original reaction before reading any credit. The photo slides never reached OCR, Studio or the script, and footage ended `none` once both later video slides were rejected for subtitles.
+
+**What changed** (branch `feat/mixed-carousel-ocr-and-credit-attribution`, spec `docs/superpowers/specs/2026-12-01-mixed-carousel-ocr-and-credit-attribution-design.md`):
+- One set of named-credit rules in `attribution/credit.py`, shared with `footage/reposts.py`. It reads platform words as OCR misreads them (`TaTok`, `TakTok`, `TiTok` count as TikTok).
+- Attribution OCR-reads every photo slide and the opening seconds of every other video slide. Those video frames also join the frames matched against candidates, so a match on slide 2+ can replace the main.
+- The reaction shortcut to `original` is skipped when the caption or any frame credits another `@handle`-shaped account, or when a text/image subject shows no creator. A plain channel name ("Sumber: Kompas TV") does not count, so creator reactions to a named news clip are still judged.
+- `ContentSet.slides` (default `[]`): each photo slide's OCR text, plus objects and a summary from the source vision model in batches of 6. It degrades to OCR only. When attribution replaces the main, the repost's photos are kept (operator option A).
+- Studio Materials list a video post's photo slides with `ocr_text`, `objects` and a description, excluded from the timeline. An images main still plays its slides. The narration facts and evidence include the slides. `openapi.json` and the dashboard types are regenerated.
+- Footage: a carousel whose video slides are all rejected now continues into the normal context/query, search and creator path on the same run.
+
+**Verification:**
+- Each task test-first. Final review by a fresh reviewer: two Important findings fixed test-first (the credit guard narrowed to handles; slide analysis in assembly degrades instead of failing the set). Full `make test`: 5602 passed, 258 skipped. `make test-postgres`: 236 passed. `make lint` clean. Dashboard: 2058 pass, `tsc -b` clean, build ok.
+- Deferred minors: credit prefix boxes can join across frames in attribution; `frame_handles` reads an iterable twice; slide videos are sampled to 600 s before matching is known to run; no total cap on slide lines in the script request; slide titles can repeat across the repost and the original; the footage fallthrough repeats some setup and its plan step.
+- Rulings for the operator: a caption credit to another account (`cr: @source`) still skips the reaction shortcut, as the spec says; vision summaries count as script evidence.
+
+**Rollback:** no migration. An older image refuses a stored Content Set that holds `slides` (strict models), so Studio shows no provenance for such runs. Roll back only with no run in flight.
+
+**Next steps (each its own operator gate):**
+1. Codex review of the diff.
+2. Push the branch and open its PR.
+3. Deploy the branch CI image to stage1.
+4. Live rerun of `https://www.instagram.com/p/DgZcJZFgVBP/` on stage1.
+5. Still owed: the e2e audit of `/accounts` and Test all; the five DataImpulse proxies answering 407; the remote-browser login feature; Style Template Slice 2.
+
 ## 2026-12-01 - Dropped connections no longer cool accounts
 
 **Why:** on stage1, run `wf_38b83eb694b4d4d27eb76a74` found the Instagram post gated and leased operator-1 as designed. The signed-in GET then failed with `curl: (56) Connection closed abruptly`. Every request error that was neither a timeout nor a proxy refusal read as `request_blocked`, so the run failed and operator-1 was cooled as `blocked`. Ten paced GETs through the same proxy (`:823`) all returned 200 right after, so the drop was a blip.
