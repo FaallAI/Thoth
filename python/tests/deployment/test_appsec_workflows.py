@@ -50,3 +50,16 @@ def test_dast_scans_behind_the_sign_in_on_a_throwaway_stack() -> None:
     assert "::add-mask::" in dast
     # Proven on the pull request that changes it, not only after a merge.
     assert ".github/workflows/dast.yml" in dast.split("jobs:", 1)[0]
+
+
+def test_dependabot_keeps_the_python_runtime_line_and_bumps_remotion_together() -> None:
+    """Dependabot, 2026-12-01: PR #153 moved the runtime to Python 3.15 against the pinned
+    3.12 line, and PR #154 moved @remotion/player alone, apart from the renderer's Remotion."""
+    text = (ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
+    docker = text.split("package-ecosystem: docker", 1)[1].split("package-ecosystem:", 1)[0]
+    assert "dependency-name: python" in docker
+    assert "version-update:semver-minor" in docker and "version-update:semver-major" in docker
+    bun = text.split("package-ecosystem: bun", 1)[1].split("package-ecosystem:", 1)[0]
+    # The first matching group takes a package, so Remotion's group comes first.
+    assert bun.index("remotion:") < bun.index("javascript:")
+    assert '"remotion"' in bun and '"@remotion/*"' in bun

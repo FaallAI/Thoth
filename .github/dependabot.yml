@@ -17,6 +17,9 @@ updates:
     schedule:
       interval: weekly
     groups:
+      # Remotion moves as one: the dashboard player must match the renderer (PR #154).
+      remotion:
+        patterns: ["remotion", "@remotion/*"]
       javascript:
         patterns: ["*"]
   - package-ecosystem: npm
@@ -33,6 +36,10 @@ updates:
     groups:
       base-images:
         patterns: ["*"]
+    ignore:
+      # The runtime stays on the Python 3.12 line the venv and contract pin (PR #153 tried 3.15).
+      - dependency-name: python
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
