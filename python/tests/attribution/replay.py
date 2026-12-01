@@ -137,15 +137,29 @@ def ReplayVisionCover(case: dict[str, Any]) -> Any:
 
 
 class ReplayDecisions:
-    def __init__(self, decisions: dict[str, Any], assessment: dict[str, Any] | None = None) -> None:
+    def __init__(
+        self,
+        decisions: dict[str, Any],
+        assessment: dict[str, Any] | None = None,
+        topics: list[float] | None = None,
+    ) -> None:
         self._decisions = decisions
         self._assessment = assessment
+        self._topics = list(topics or [])
         self.calls: list[tuple[dict[str, object], list[str]]] = []
         self.assessed: list[dict[str, object]] = []
+        self.topics: list[dict[str, object]] = []
 
     async def decide(self, evidence: dict[str, object], handles: Sequence[str]) -> Decisions:
         self.calls.append((evidence, list(handles)))
         return Decisions(**self._decisions)
+
+    async def same_topic(self, state: dict[str, object]) -> float:
+        # One recorded answer per finalist asked, in order (spec 2026-12-01 amendment).
+        self.topics.append(state)
+        if not self._topics:
+            raise AssertionError("this case recorded no topic answer")
+        return float(self._topics.pop(0))
 
     async def assess(self, state: dict[str, object], *, with_comments: bool) -> Assessment:
         self.assessed.append(state)
@@ -156,11 +170,17 @@ class ReplayDecisions:
 
 
 class ReplayTranscriber:
-    def __init__(self, recorded: Any) -> None:
+    def __init__(self, recorded: Any, candidates: dict[str, str] | None = None) -> None:
         self._recorded = recorded
+        # A candidate's speech by its video key: what the topic check reads (2026-12-01).
+        self._candidates = candidates or {}
         self.calls = 0
+        self.candidate_calls: list[str] = []
 
     async def transcribe(self, video: Path, *, seconds: float) -> Transcript:
+        if video.stem in self._candidates:
+            self.candidate_calls.append(video.stem)
+            return Transcript("id", (Segment(0.0, 5.0, self._candidates[video.stem]),))
         self.calls += 1
         if isinstance(self._recorded, str) and self._recorded.startswith("raise:"):
             raise AttributionError(self._recorded.removeprefix("raise:"))
@@ -227,9 +247,9 @@ def replay_ports(case: dict[str, Any]) -> AttributionPorts:
         discoverer=ReplayDiscoverer(case.get("discovery")),
         acquirer=ReplayAcquirer(case.get("acquired", {})),
         vision=ReplayVision(case["cover"], case.get("classify", {})),
-        decisions=ReplayDecisions(case["decisions"], case.get("assessment")),
+        decisions=ReplayDecisions(case["decisions"], case.get("assessment"), case.get("topics")),
         scenes=ReplayScenes(case.get("cuts", [])),
-        transcriber=ReplayTranscriber(case.get("transcript")),
+        transcriber=ReplayTranscriber(case.get("transcript"), case.get("candidate_speech")),
         diarizer=ReplayDiarizer(case.get("turns")),
         motion=ReplayMotion(case.get("motion")),
     )

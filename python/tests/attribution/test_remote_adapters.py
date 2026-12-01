@@ -350,3 +350,21 @@ async def test_profile_discoverer_routes_by_platform() -> None:
     production = ProfileDiscoverer()
     assert production.supports("threads") is False
     assert all(production.supports(p) for p in ("tiktok", "instagram", "x", "youtube"))
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_jev_judges_whether_two_texts_cover_the_same_topic() -> None:
+    from thoth_control_plane.attribution.adapters.jev import JEV_URL, JevDecisionModel
+
+    route = respx.post(JEV_URL).mock(
+        return_value=httpx.Response(200, json={"answers": {"same_topic": {"noul": 0.82}}})
+    )
+    state = {"repost_text": "banjir kemang", "candidate_text": "air naik di kemang"}
+
+    assert await JevDecisionModel("synthetic-jev-key").same_topic(state) == 0.82
+    body = json.loads(route.calls.last.request.content)
+    assert body["state"] == state and body["questions"]["same_topic"]["type"] == "noul"
+    route.mock(return_value=httpx.Response(500, json={"error": "down"}))
+    with pytest.raises(AttributionError):
+        await JevDecisionModel("synthetic-jev-key").same_topic(state)

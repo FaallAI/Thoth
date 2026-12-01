@@ -65,6 +65,14 @@ def _video(n: int, published: str) -> dict[str, Any]:
     }
 
 
+# Both candidates on the repost's topic: an unmeasured finalist must pass the topic check
+# (operator, 2026-12-01).
+ON_TOPIC = {
+    "candidate_speech": {"original": "banjir di jatim", "other": "banjir di jatim"},
+    "topics": [0.9, 0.9],
+}
+
+
 def _case(**overrides: Any) -> dict[str, Any]:
     case: dict[str, Any] = {
         "frames": {
@@ -187,7 +195,7 @@ async def test_unmeasured_commentary_and_reaction_finalists_are_skipped() -> Non
     assert commentary.attribution.candidates["commentary"] == 2
     assert sorted(ports.acquirer.discarded) == ["wf_ref-c1", "wf_ref-c2"]
 
-    speaking = _case(unmatchable=["repost"])
+    speaking = _case(unmatchable=["repost"], **ON_TOPIC)
     speaking["frames"]["original"] = _frames(
         5, {n: [[f"kata ke {n}", 0.70, 0.76]] for n in range(5)}
     )
@@ -292,7 +300,9 @@ async def test_candidate_sampling_stops_at_the_candidate_limit() -> None:
 
 @pytest.mark.asyncio
 async def test_a_repost_without_video_replaces_with_low_confidence() -> None:
-    outcome, ports = await _identify(_case(), _report(video=False, text="via @vincentius.christ76"))
+    outcome, ports = await _identify(
+        _case(**ON_TOPIC), _report(video=False, text="via @vincentius.christ76")
+    )
 
     assert (outcome.attribution.verdict, outcome.attribution.confidence) == ("replaced", "low")
     assert "repost" not in ports.frames.calls
@@ -300,7 +310,7 @@ async def test_a_repost_without_video_replaces_with_low_confidence() -> None:
 
 @pytest.mark.asyncio
 async def test_flat_repost_frames_leave_the_match_unmeasured() -> None:
-    flat = _case()
+    flat = _case(**ON_TOPIC)
     flat["unmatchable"] = ["repost"]
 
     outcome, _ = await _identify(flat)
@@ -831,3 +841,88 @@ async def test_a_frame_credit_skips_the_reaction_shortcut_even_with_a_creator_on
 
     assert ports.transcriber.calls == 0 and ports.decisions.assessed == []
     assert outcome.attribution.verdict == "replaced"
+
+
+class KeywordEmbedder:
+    """Unit vectors that only say whether a text is about the flood."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def embed(self, texts: Any) -> list[list[float]]:
+        self.calls += 1
+        return [[1.0, 0.0] if "banjir" in text.lower() else [0.0, 1.0] for text in texts]
+
+
+def _photo_case(**overrides: Any) -> dict[str, Any]:
+    # A photo-only repost: no frames to match, so the topic decides (operator, 2026-12-01).
+    case = _case(
+        candidate_speech={
+            "original": "air banjir masuk rumah warga di kemang",
+            "other": "air banjir naik lagi di jalan kemang",
+        },
+        **overrides,
+    )
+    case["acquired"][_url(3)]["report"]["post"]["text"] = "banjir pagi ini"
+    case["acquired"][_url(2)]["report"]["post"]["text"] = "banjir lagi"
+    return case
+
+
+async def _identify_photos(case: dict[str, Any], embedder: Any = None):
+    from dataclasses import replace
+
+    ports = replace(replay_ports(case), embedder=embedder) if embedder else replay_ports(case)
+    report = _report(video=False, text="Banjir besar di Kemang, via @vincentius.christ76")
+    outcome = await SourceAttributor(ports, Tuning(finalist_concurrency=1)).identify(
+        "wf_ref", parse_report(report), None
+    )
+    return outcome, ports
+
+
+@pytest.mark.asyncio
+async def test_a_photo_repost_is_replaced_by_a_candidate_on_the_same_topic() -> None:
+    outcome, ports = await _identify_photos(_photo_case(topics=[0.9]), KeywordEmbedder())
+
+    attribution = outcome.attribution
+    assert (attribution.verdict, attribution.confidence) == ("replaced", "low")
+    assert str(attribution.source.canonical_url) == _url(3)
+    state = ports.decisions.topics[0]
+    assert "Banjir besar di Kemang" in state["repost_text"]
+    assert "banjir pagi ini" in state["candidate_text"]
+    assert "air banjir masuk rumah warga" in state["candidate_text"]
+    assert ports.transcriber.candidate_calls == ["original"]
+    details = {item.detail for item in attribution.evidence}
+    assert "no frames to match; same topic 0.90, text similarity 1.00" in details
+
+
+@pytest.mark.asyncio
+async def test_a_candidate_on_another_topic_is_rejected_and_the_next_one_judged() -> None:
+    outcome, ports = await _identify_photos(_photo_case(topics=[0.3, 0.8]))
+
+    attribution = outcome.attribution
+    assert attribution.verdict == "replaced"
+    assert str(attribution.source.canonical_url) == _url(2)
+    assert attribution.candidates["off_topic"] == 1
+    assert len(ports.decisions.topics) == 2
+
+
+@pytest.mark.asyncio
+async def test_a_clearly_unrelated_candidate_never_reaches_the_paid_judge() -> None:
+    case = _photo_case(topics=[])
+    case["acquired"][_url(3)]["report"]["post"]["text"] = "resep kue"
+    case["acquired"][_url(2)]["report"]["post"]["text"] = "tips belajar"
+    case["candidate_speech"] = {"original": "cara membuat kue", "other": "cara belajar cepat"}
+
+    outcome, ports = await _identify_photos(case, KeywordEmbedder())
+
+    assert (outcome.attribution.verdict, outcome.attribution.reason) == ("unresolved", "no_match")
+    assert outcome.attribution.candidates["off_topic"] == 2
+    assert ports.decisions.topics == []
+
+
+@pytest.mark.asyncio
+async def test_a_matched_video_repost_never_asks_about_the_topic() -> None:
+    outcome, ports = await _identify(_case(topics=[]))
+
+    assert outcome.attribution.verdict == "replaced"
+    assert ports.decisions.topics == [] and ports.transcriber.candidate_calls == []

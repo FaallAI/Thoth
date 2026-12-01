@@ -66,6 +66,10 @@ DISCUSSES_CREATOR = (
     "Do these comments discuss the creator's own take (agree, disagree, argue with or quote "
     "the creator), rather than only the event shown in the other post?"
 )
+SAME_TOPIC = (
+    "Do these two posts cover the same topic or the same event? repost_text is the post's caption "
+    "and the text printed on its photos; candidate_text is another video's caption and speech."
+)
 PLATFORMS: frozenset[str] = frozenset(get_args(Platform))
 T = TypeVar("T")
 # Each answered request and its raw answers while an attribution run records them (operator,
@@ -101,6 +105,14 @@ class JevDecisionModel:
             }
         body = {"model": JEV_MODEL, "state": evidence, "questions": questions}
         return await self._ask(body, lambda answers: _parse(answers, handles))
+
+    async def same_topic(self, state: dict[str, object]) -> float:
+        """Spec 2026-12-01 amendment: P(the repost and a candidate cover the same topic)."""
+        questions = {"same_topic": {"type": "noul", "instructions": SAME_TOPIC}}
+        body = {"model": JEV_MODEL, "state": state, "questions": questions}
+        return await self._ask(
+            body, lambda answers: min(1.0, max(0.0, float(answers["same_topic"]["noul"])))
+        )
 
     async def assess(self, state: dict[str, object], *, with_comments: bool) -> Assessment:
         """Spec 2026-10-13: how much a reaction adds, and whether its comments discuss it."""

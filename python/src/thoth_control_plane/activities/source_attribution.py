@@ -66,6 +66,7 @@ from thoth_control_plane.domain.models import (
     SourceProgressEvent,
     StrictModel,
 )
+from thoth_control_plane.footage.adapters.embedder import OnnxEmbedder
 from thoth_control_plane.infrastructure.media_store import (
     LocalMediaStore,
     MediaStore,
@@ -174,6 +175,7 @@ def build_production_ports(settings: Settings, artifact_root: Path) -> Attributi
         transcriber=WhisperTranscriber(settings.THOTH_WHISPER_MODEL_DIR),
         diarizer=SherpaDiarizer(settings.THOTH_DIARIZATION_MODEL_DIR),
         motion=PillowMotion(),
+        embedder=OnnxEmbedder(settings.THOTH_EMBEDDING_MODEL_DIR),
     )
 
 
