@@ -28,6 +28,21 @@ All notable changes to this project will be documented in this changelog.
 4. Live rerun of `https://www.instagram.com/p/DgZcJZFgVBP/` on stage1.
 5. Still owed: the e2e audit of `/accounts` and Test all; the five DataImpulse proxies answering 407; the remote-browser login feature; Style Template Slice 2.
 
+## 2026-12-01 - Image security updates and Dependabot rules
+
+**Why:** Trivy reported 8 HIGH findings in the `thoth` image (zlib1g, libzstd1, PAM, CUPS). All of them have Debian bookworm fixes, but the runtime stage never upgraded its base packages; the renderer and web images already do. Three Dependabot PRs also failed: #153 moved the runtime to Python 3.15, #154 moved `@remotion/player` away from the renderer's Remotion, and #143 bumped pytest past nested `approx` support.
+
+**What changed** (branch `fix/image-security-updates`):
+- The `thoth` runtime stage runs `apt-get upgrade --yes` before its installs, and the container contract test pins it.
+- Dependabot ignores minor and major updates to the `python` base image, so the 3.12 line stays. Remotion packages (`remotion`, `@remotion/*`) get their own group, so they move together.
+- PRs #153 and #154 are closed; #143 waits for its own branch.
+
+**Verification:** test-first: the two new assertions failed before the change. `make test T=tests/deployment`: 186 passed. `make lint` clean.
+
+**Left open:** `thoth-web` still has `golang.org/x/net` v0.60.0 inside Caddy 2.11.9, the latest release; it waits for the next Caddy release.
+
+**Next steps (each its own operator gate):** merge after CI. The next deploy carries the upgraded packages, and the Trivy scan of the published image should clear the 8 findings. #143 (Python dependency group, including the pytest `approx` test fixes) gets its own branch.
+
 ## 2026-12-01 - Dropped connections no longer cool accounts
 
 **Why:** on stage1, run `wf_38b83eb694b4d4d27eb76a74` found the Instagram post gated and leased operator-1 as designed. The signed-in GET then failed with `curl: (56) Connection closed abruptly`. Every request error that was neither a timeout nor a proxy refusal read as `request_blocked`, so the run failed and operator-1 was cooled as `blocked`. Ten paced GETs through the same proxy (`:823`) all returned 200 right after, so the drop was a blip.

@@ -23,6 +23,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PATH=/opt/thoth/python/.venv/bin:/usr/local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin
 
 RUN apt-get update \
+    && apt-get upgrade --yes \
     && apt-get install --yes --no-install-recommends ca-certificates ffmpeg tini \
         libgl1 libglib2.0-0 \
     && rm -rf /var/lib/apt/lists/* \

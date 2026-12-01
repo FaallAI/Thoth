@@ -871,6 +871,8 @@ def test_the_images_leave_no_package_cache_and_take_the_os_fixes() -> None:
     dockerfile = _repo_text("Dockerfile")
     syncs = [line for line in dockerfile.splitlines() if "uv sync --frozen" in line]
     assert syncs and all("--no-cache" in line for line in syncs)
+    # Trivy, 2026-11-30: zlib, zstd, PAM and CUPS had Debian fixes the runtime never took.
+    assert "apt-get update \\\n    && apt-get upgrade --yes \\\n" in dockerfile
     renderer = _repo_text("Dockerfile.renderer")
     assert "apt-get upgrade --yes" in renderer
     assert renderer.index("bun install --frozen-lockfile --production") < renderer.index(
