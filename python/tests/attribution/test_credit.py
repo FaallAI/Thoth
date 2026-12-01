@@ -50,3 +50,34 @@ def test_near_variants_come_only_from_the_evidence() -> None:
 
     assert credit.near_variants("ferdysambo_offcial", options) == ["ferdysambo_official"]
     assert credit.near_variants("other.account", options) == []
+
+
+def test_frame_handles_extracts_named_credits_and_ocr_typos() -> None:
+    lines = ["TRENDINGBUZZ", "Sumber:TaTok/dubbers17", "Vd:tt)", "user16602878885-Pencipta"]
+    assert "dubbers17" in credit.frame_handles(lines)
+    assert credit.frame_explicit_credits(lines) == [("dubbers17", "tiktok")]
+
+
+def test_a_credit_prefix_box_joins_the_label_box_beside_it() -> None:
+    assert credit.frame_explicit_credits(["Sumber:", "TakTok/dubibers17"]) == [
+        ("dubibers17", "tiktok")
+    ]
+
+
+def test_platform_words_tolerate_ocr_misreads() -> None:
+    assert credit.normalize_platform_word("TaTok") == "tiktok"
+    assert credit.normalize_platform_word("TiTok") == "tiktok"
+    assert credit.normalize_platform_word("YouTube") == "youtube"
+    assert credit.normalize_platform_word("Instgram") == "instagram"
+    assert credit.normalize_platform_word("Twitter") == "x"
+    assert credit.normalize_platform_word("Tokyo") is None
+
+
+def test_has_third_party_credit_ignores_owner_and_placeholders() -> None:
+    assert credit.has_third_party_credit("", ["Sumber:TikTok/dubbers17"], "trendingbuzz.id")
+    assert not credit.has_third_party_credit(
+        "", ["Sumber:TikTok/trendingbuzz.id"], "trendingbuzz.id"
+    )
+    assert not credit.has_third_party_credit("", ["Sumber: Istimewa"], "trendingbuzz.id")
+    assert credit.has_third_party_credit("cr: @orig_creator", [], "reposter")
+    assert not credit.has_third_party_credit("lucu banget @teman", [], "reposter")
