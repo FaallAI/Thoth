@@ -809,12 +809,25 @@ async def test_a_creator_reaction_over_a_named_news_source_stays_original() -> N
 
 
 @pytest.mark.asyncio
-async def test_a_caption_credit_to_another_account_skips_the_reaction_shortcut() -> None:
-    # Spec 2026-12-01: an explicit third-party credit in the caption never reads as original.
+async def test_a_creator_reaction_crediting_its_clip_in_the_caption_is_still_judged() -> None:
+    # Operator, 2026-12-01: creators credit the clip they react to ("cr: @akun"); with the
+    # creator on screen the caption credit alone leaves the reaction to be judged.
     report = _reaction_report()
     report["post"]["text"] = f"cr: @{SOURCE}"
 
     outcome, ports = await _identify(_reaction_case(), report)
 
-    assert ports.transcriber.calls == 0 and ports.decisions.calls
+    assert ports.transcriber.calls == 1 and len(ports.decisions.assessed) == 1
+    assert outcome.attribution.verdict == "original"
+
+
+@pytest.mark.asyncio
+async def test_a_frame_credit_skips_the_reaction_shortcut_even_with_a_creator_on_screen() -> None:
+    # Operator, 2026-12-01: a burned-in @handle credit marks another creator's clip.
+    case = _reaction_case()
+    case["frames"]["repost"][1]["boxes"] = [[f"Sumber:TikTok/{SOURCE}", 0.9, 0.95]]
+
+    outcome, ports = await _identify(case, _reaction_report())
+
+    assert ports.transcriber.calls == 0 and ports.decisions.assessed == []
     assert outcome.attribution.verdict == "replaced"

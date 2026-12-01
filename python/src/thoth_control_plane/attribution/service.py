@@ -212,7 +212,9 @@ class SourceAttributor:
         read_by_vision = credit.vision_handles(cover.handles) if cover is not None else []
         options = credit.credit_options(caption_handles, [*found_in_frames, *read_by_vision], owner)
         evidence = _text_evidence(caption_handles, found_in_frames, read_by_vision, owner, cover)
-        credited = credit.has_third_party_credit(report.post.text, lines, owner)
+        # Only a credit burned into a frame or slide marks another creator's clip; creators
+        # credit the clip they react to in the caption (operator, 2026-12-01).
+        credited = credit.has_third_party_credit("", lines, owner)
         if (
             cover is not None
             and video is not None
