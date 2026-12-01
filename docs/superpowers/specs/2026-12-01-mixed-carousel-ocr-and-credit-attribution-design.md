@@ -47,6 +47,14 @@ carousel of 3 videos and 6 photos from news aggregator `@trendingbuzz.id`) expos
    - Amended by the operator on 2026-12-01: a credit only in the caption (`cr: @akun`) does not
      skip the reaction judge when the creator is on screen, because creators credit the clip they
      react to. The caption credit still feeds the credit decision when the judge calls it a repost.
+   - Amended by the operator on 2026-12-01: when the repost has no frames to match (a photo-only
+     carousel, a post without video, flat frames), a candidate replaces it only when it covers the
+     same topic. Each finalist's caption plus a local Whisper transcript of its first 180 s is
+     compared with the post's caption and slide OCR: a local embedding below 0.2 rejects it as
+     `off_topic` without a paid call; otherwise Jev's `same_topic` probability must reach 0.6. The
+     first finalist that passes ends the search; none passing leaves the verdict `unresolved`
+     (`no_match`). A failing Whisper or Jev stops attribution with a typed error; a missing
+     embedder skips only the prefilter.
    - Compare finalists against the repost's extra carousel video frames as well as `video[0]` so a
      match on slide 2+ can still replace the main video (`verdict = "replaced"`).
 2. **Carousel photo OCR + object reading (even when `main` is replaced, Operator Option A):**
