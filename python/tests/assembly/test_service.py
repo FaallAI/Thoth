@@ -522,3 +522,91 @@ def test_admitted_said_reaches_the_footage(tmp_path: Path) -> None:  # spec 2026
 def test_a_clip_without_said_has_none(tmp_path: Path) -> None:
     content = _footage_build(tmp_path, FootageReader(_run(), [_clip_view(_clean_ocr())]))
     assert content.footage[0].said == []
+
+
+def _mixed(workflow_id: str = "wf_a") -> SourceReport:
+    data = json.loads(report(workflow_id=workflow_id).model_dump_json())
+    video = data["media"][0]
+    data["media"] = [video] + [
+        video
+        | {
+            "media_id": f"media_{n}",
+            "kind": "image",
+            "index": n,
+            "location": f"reports/{workflow_id}/media/{n}.jpg",
+            "media_type": "image/jpeg",
+            "bytes": 5000,
+            "duration_seconds": None,
+            "checksum": "sha256:" + str(n) * 64,
+        }
+        for n in (2, 3)
+    ]
+    return SourceReport.model_validate_json(json.dumps(data))
+
+
+class SlideText:
+    async def read(self, frame: Frame) -> list[TextBox]:
+        return [TextBox("Sumber:TikTok/dubbers17", 0.8, 0.9)] if frame.jpeg == b"x" else []
+
+
+class SlideVision:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def describe(self, frames: Any) -> Any:
+        from thoth_control_plane.assembly.ports import SlideDescription
+
+        self.calls += 1
+        return [
+            SlideDescription(slide=n, objects=["TikTok profile screenshot"], summary="a profile")
+            for n in range(1, len(frames) + 1)
+        ]
+
+
+def test_mixed_carousel_video_main_keeps_and_reads_input_photo_slides_when_replaced(
+    tmp_path: Path,
+) -> None:
+    repost = _mixed()
+    original = report(workflow_id="wf_a-c1", owner="source", url=ORIGINAL_URL)
+    touch(tmp_path, repost, original)
+    vision = SlideVision()
+    assembler = ContentAssembler(
+        AssemblyPorts(frames=Frames(), probe=Probe(), text=SlideText(), slide_reader=vision),
+        clock=lambda: NOW,
+    )
+
+    content = asyncio.run(
+        assembler.build(
+            AssemblyInputs(
+                workflow_id="wf_a",
+                report=repost,
+                attribution=attribution("replaced"),
+                original=original,
+                artifact_root=tmp_path,
+            )
+        )
+    )
+
+    assert content.main.kind == "video" and content.main.source == "original"
+    assert [(s.index, s.source) for s in content.slides] == [(2, "input"), (3, "input")]
+    assert content.slides[0].ocr_text == "Sumber:TikTok/dubbers17"
+    assert content.slides[0].objects == ["TikTok profile screenshot"]
+    assert vision.calls == 1
+
+
+def test_an_images_main_reads_each_photo_once(tmp_path: Path) -> None:
+    data = json.loads(report(media="images").model_dump_json())
+    for n, item in enumerate(data["media"], start=1):
+        item["checksum"] = "sha256:" + str(n) * 64
+    main = SourceReport.model_validate_json(json.dumps(data))
+    touch(tmp_path, main)
+    assembler = ContentAssembler(
+        AssemblyPorts(frames=Frames(), probe=Probe(), text=SlideText()), clock=lambda: NOW
+    )
+
+    content = asyncio.run(
+        assembler.build(AssemblyInputs("wf_a", main, None, None, artifact_root=tmp_path))
+    )
+
+    assert content.main.kind == "images"
+    assert [(s.index, s.objects) for s in content.slides] == [(1, []), (2, [])]

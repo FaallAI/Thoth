@@ -190,6 +190,7 @@ def build_production_assembler(settings: Settings) -> Assembler:
     from thoth_control_plane.assembly.adapters.decoder import PyAvFrameDecoder
     from thoth_control_plane.assembly.adapters.figures import AgnoFigureModel
     from thoth_control_plane.assembly.adapters.region import FfmpegRegionTracker
+    from thoth_control_plane.assembly.adapters.slides import AgnoSlideReader
     from thoth_control_plane.assembly.service import AssemblyPorts, ContentAssembler
     from thoth_control_plane.attribution.adapters.frames import FfmpegFrameSource, FfprobeDuration
     from thoth_control_plane.attribution.adapters.ocr import RapidOcrReader
@@ -210,6 +211,9 @@ def build_production_assembler(settings: Settings) -> Assembler:
             comments=JevCommentJudge(openrouter) if openrouter else None,
             tracker=FfmpegRegionTracker(settings.THOTH_FFMPEG),
             judge=AgnoCaptionJudge(openrouter, settings.THOTH_SOURCE_VISION_MODEL)
+            if openrouter
+            else None,
+            slide_reader=AgnoSlideReader(openrouter, settings.THOTH_SOURCE_VISION_MODEL)
             if openrouter
             else None,
             footage=FootageStore.connect(settings.THOTH_EDITOR_DATABASE_URL.get_secret_value())

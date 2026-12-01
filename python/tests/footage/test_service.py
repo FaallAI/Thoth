@@ -3538,3 +3538,40 @@ async def test_the_mid_run_cut_reads_only_the_frame_traced_originals(  # final m
     await _trace_ocr(builder, state)
     assert captions.calls == [CEREMONY_URL]
     assert {c.url: c for c in store.candidates("wf_a")}[MEDIUM].status == "pending"
+
+
+async def test_carousel_with_all_subtitle_videos_falls_through_to_normal_search(
+    store: FootageStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # DgZcJZFgVBP, 2026-12-01: every video slide carried subtitles and the run ended "none".
+    from thoth_control_plane.assembly.models import MainOcr
+    from thoth_control_plane.footage import service
+
+    async def ocr(video: Any, *args: Any, **kwargs: Any) -> Any:
+        subtitled = Path(video).name.startswith("slide-")
+        blur = [{"x": 0.1, "y": 0.8, "w": 0.8, "h": 0.1}] if subtitled else []
+        return MainOcr(
+            analyzed_at=NOW,
+            requested_frames=4,
+            valid_frames=4,
+            outcome="subtitle" if subtitled else "clean",
+            trim_start=0.0,
+            mute_audio=subtitled,
+            subtitle_blur=blur,
+        )
+
+    monkeypatch.setattr(service, "analyze_main_ocr", ocr)
+    _slides(tmp_path, 3)
+    search = Search(_hits(_video(1)))
+
+    result = await _builder(store, search=search).build(_inputs(tmp_path, _report(slides=3)))
+
+    assert result.status == "ok" and result.admitted == 1
+    assert result.rejected == {"subtitle": 2}
+    assert search.calls
+    run = store.run("wf_a")
+    assert run is not None and [o.query for o in run.objects] == [
+        "banjir kemang",
+        "mobil terendam kemang",
+    ]
+    assert {c.source for c in store.admitted("wf_a")} == {"search"}

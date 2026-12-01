@@ -557,17 +557,25 @@ class FootageBuilder:
                     for url in slides
                 ],
             )
-            return await self._check_all(inputs, main, started, state, [CAROUSEL], slides)
+            done = await self._check_all(
+                inputs, main, started, state, [CAROUSEL], slides, finalize=False
+            )
+            if done is not None:
+                return done
+            # Every video slide was rejected: search as for any other post (spec 2026-12-01).
+            run = await asyncio.to_thread(self._store.run, workflow)
 
         card = ContextCard.model_validate(run.context) if run and run.context else None
+        # A carousel that admitted nothing left its run without queries or a card.
+        planning = run is None or (bool(slides) and not run.objects and run.context is None)
         begun = None
-        if run is None and self._context_enabled and self._ports.card is not None:
+        if planning and self._context_enabled and self._ports.card is not None:
             begun = await self._start_context(workflow, main, inputs)
             if state.over:  # a card model that ignored its cancellation came back late
                 raise asyncio.CancelledError
             if begun is not None:
                 card, run = begun
-        if run is None:
+        if planning and begun is None:
             found = await self._objects(main, inputs.attribution)
             if state.over:  # a query model that ignored its cancellation came back late
                 raise asyncio.CancelledError
@@ -576,7 +584,8 @@ class FootageBuilder:
                 await asyncio.to_thread(self._store.finish_run, workflow, "unavailable")
                 return FootageResult(status="unavailable")
             await progress.step("footage.plan_queries", params={"count": len(found)})
-            run = await asyncio.to_thread(self._store.start_run, workflow, found)
+            run = await self._begin(workflow, found)
+        assert run is not None
         objects = run.objects
         if not objects:
             await asyncio.to_thread(self._store.finish_run, workflow, "none")
@@ -620,7 +629,9 @@ class FootageBuilder:
         queries = [obj.query for obj in objects]
         if creators:
             queries.append(creator_query(main.post.owner_handle))
-        return await self._check_all(inputs, main, started, state, queries, {}, people, identity)
+        result = await self._check_all(inputs, main, started, state, queries, {}, people, identity)
+        assert result is not None  # a finalizing check always finishes the run
+        return result
 
     async def _creator(
         self,
@@ -738,6 +749,15 @@ class FootageBuilder:
         )
         return live_videos + admitted_photos
 
+    async def _begin(self, workflow: str, objects: list[FootageObject]) -> RunView:
+        """The run with its queries; a carousel's run already exists without any."""
+        run = await asyncio.to_thread(self._store.start_run, workflow, objects)
+        if objects and not run.objects:
+            await asyncio.to_thread(self._store.add_objects, workflow, objects)
+            run = await asyncio.to_thread(self._store.run, workflow)
+            assert run is not None
+        return run
+
     async def _start_context(
         self, workflow: str, main: SourceReport, inputs: FootageInputs
     ) -> tuple[ContextCard, RunView] | None:
@@ -753,7 +773,7 @@ class FootageBuilder:
             logger.warning("footage context card has no queries; object queries")
             return None
         await progress.step("footage.plan_queries", params={"count": len(objects)})
-        run = await asyncio.to_thread(self._store.start_run, workflow, objects)
+        run = await self._begin(workflow, objects)
         await asyncio.to_thread(self._store.set_context, workflow, card.model_dump())
         logger.info("footage context card people=%d queries=%d", len(card.people), len(objects))
         return card, run
@@ -1388,7 +1408,11 @@ class FootageBuilder:
         carousel: dict[str, PurePosixPath],
         people: frozenset[str] = frozenset(),
         identity: MainIdentity | None = None,
-    ) -> FootageResult:
+        *,
+        finalize: bool = True,
+    ) -> FootageResult | None:
+        """Screen the pending candidates and finish the run; with `finalize` off, a run that
+        admitted nothing is left open (None) for the search path."""
         state.phase = "checks"
         workflow, root = inputs.workflow_id, inputs.artifact_root
         state.main_published = main.post.published_at
@@ -1460,6 +1484,8 @@ class FootageBuilder:
                 )
         photos = await asyncio.to_thread(self._store.admitted, workflow, "image")
         status: FootageStatus = "ok" if total or photos else "none"
+        if status == "none" and not finalize:
+            return None
         if inputs.publish is not None:
             await self._publish(workflow, inputs.publish)
         await asyncio.to_thread(self._store.finish_run, workflow, status)

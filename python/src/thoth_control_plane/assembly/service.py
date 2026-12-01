@@ -28,6 +28,7 @@ from thoth_control_plane.assembly.models import (
     MAX_COMMENTS,
     MAX_FOOTAGE,
     MAX_PHOTOS,
+    MAX_SLIDES,
     Comment,
     ContentSet,
     Figure,
@@ -37,6 +38,7 @@ from thoth_control_plane.assembly.models import (
     MainOcr,
     MediaRef,
     Photo,
+    SlideReading,
 )
 from thoth_control_plane.assembly.ocr import analyze_main_ocr
 from thoth_control_plane.assembly.ports import (
@@ -49,8 +51,10 @@ from thoth_control_plane.assembly.ports import (
     FrameDecoder,
     FrameSampler,
     RegionTracker,
+    SlideVisionReader,
     TextReader,
 )
+from thoth_control_plane.assembly.slides import Candidate, analyze_carousel_slides
 from thoth_control_plane.attribution.models import SourceAttribution
 from thoth_control_plane.domain.narration import TranscriptSegment
 
@@ -77,6 +81,7 @@ class AssemblyPorts:
     footage: FootageReader | None = None
     decoder: FrameDecoder | None = None
     bands: BandReader | None = None
+    slide_reader: SlideVisionReader | None = None
 
 
 @dataclass(frozen=True)
@@ -134,6 +139,23 @@ def _main_fields(report: SourceReport, source: Literal["input", "original"]) -> 
         # A text-only post's card already is the main (spec 5c-2, G1).
         fields["post_card"] = post_card_ref(report.post_card)
     return fields
+
+
+def _slide_candidates(
+    reports: Sequence[tuple[Literal["input", "original"], SourceReport]],
+) -> list[Candidate]:
+    """Photo slides of the main's post, then of the repost it replaced (operator option A,
+    spec 2026-12-01): the same bytes or file once, at most `MAX_SLIDES`."""
+    seen: set[str] = set()
+    candidates: list[Candidate] = []
+    for source, report in reports:
+        for media in report.media:
+            keys = {media.checksum, str(media.location)}
+            if media.kind != "image" or keys & seen:
+                continue
+            seen |= keys
+            candidates.append((media.index, source, _media_ref(media)))
+    return candidates[:MAX_SLIDES]
 
 
 def _headline(attribution: SourceAttribution | None) -> str:
@@ -281,6 +303,7 @@ class ContentAssembler:
                 await figures_task
             raise
         figures, status = await figures_task
+        slides = await self._slides(main_report, source, verdict, inputs)
         comments = await self._comments(
             fields["description"],
             _headline(inputs.attribution),
@@ -298,11 +321,32 @@ class ContentAssembler:
                 footage=footage,
                 footage_status=footage_status,
                 photos=photos,
+                slides=slides,
                 style_a=True,
             )
         except ValidationError:
             logger.warning("content set rejected by its validators")
             raise AssemblyError("content_set_invalid") from None
+
+    async def _slides(
+        self,
+        main_report: SourceReport,
+        source: Literal["input", "original"],
+        verdict: str,
+        inputs: AssemblyInputs,
+    ) -> list[SlideReading]:
+        reports: list[tuple[Literal["input", "original"], SourceReport]] = [(source, main_report)]
+        if verdict == "replaced":
+            reports.append(("input", inputs.report))
+        candidates = _slide_candidates(reports)
+        if not candidates:
+            return []
+        return await analyze_carousel_slides(
+            candidates,
+            root=inputs.artifact_root,
+            text=self._ports.text,
+            vision=self._ports.slide_reader,
+        )
 
     async def _footage(self, workflow_id: str) -> tuple[list[Footage], FootageStatus]:
         reader = self._ports.footage
