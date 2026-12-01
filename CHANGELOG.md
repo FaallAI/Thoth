@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-12-01 - Dropped connections no longer cool accounts
+
+**Why:** on stage1, run `wf_38b83eb694b4d4d27eb76a74` found the Instagram post gated and leased operator-1 as designed. The signed-in GET then failed with `curl: (56) Connection closed abruptly`. Every request error that was neither a timeout nor a proxy refusal read as `request_blocked`, so the run failed and operator-1 was cooled as `blocked`. Ten paced GETs through the same proxy (`:823`) all returned 200 right after, so the drop was a blip.
+
+**What changed** (branch `feat/instagram-gated-fallback`, PR #151):
+- A broken connection (curl 16, 35, 52, 55, 56 and 92) is `request_timeout`: retryable, and it leaves the account's health alone. A proxy that refuses its tunnel (also curl 56, `CONNECT tunnel failed`) stays `proxy_failed`.
+- The shared Scrapling GET (Instagram, Threads and X requests, signed in or out) tries once more after a broken connection, and logs a warning. Timeouts, proxy refusals and other errors are not tried again.
+
+**Verification:** test-first (the new rows and the retry test failed before the change). Full `make test`: 5567 passed, 256 skipped. `make lint` clean.
+
+**Next steps (each its own operator gate):**
+1. Push the fix to PR #151 and let CI pass.
+2. Redeploy the branch image to stage1; the operator releases operator-1's cooldown (or waits it out) and retries the run.
+3. Merge PR #151 after the operator's check.
+4. Still owed from PR #150: the read-only e2e audit of `/accounts` and Test all; the operator replaces the five DataImpulse proxies answering 407.
+5. Next feature: the remote-browser login and run takeover in the dashboard; then Style Template Slice 2.
+
 ## 2026-11-30 - Instagram gated posts: signed-in fallback
 
 **Why:** run `wf_4f7fd49fe98d28fc4ab57a8e` failed with `request_incomplete` on an Instagram post. Probes the same day showed the post is age-gated: signed out, the page names the post but withholds it (`xig_polaris_media` with `if_not_gated_logged_out: null` and a `gating_ruling`), so the `fallback` mode never tried an account. operator-1's session had also died: Instagram answered `302 -> /` with a new `sessionid`, in a loop, which read as `request_blocked`. After the operator signed in again through a throwaway remote-browser spike, a signed-in GET returned the post in `xdt_api__v1__media__shortcode__web_info.items[]`, the item shape the parser already reads.
