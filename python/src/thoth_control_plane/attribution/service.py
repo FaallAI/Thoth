@@ -66,6 +66,8 @@ from thoth_control_plane.attribution.scenes import Shot, label, shots, vision_fr
 
 logger = logging.getLogger(__name__)
 T = TypeVar("T")
+# A carousel item beside the main video: what it is and where its file is (spec 2026-12-01).
+Slide = tuple[Literal["video", "image"], Path]
 
 
 @dataclass(frozen=True)
@@ -165,27 +167,44 @@ class SourceAttributor:
         return self._ports
 
     async def identify(
-        self, workflow_id: str, report: SourceReport, video: Path | None
+        self,
+        workflow_id: str,
+        report: SourceReport,
+        video: Path | None,
+        *,
+        slides: Sequence[Slide] = (),
     ) -> AttributionOutcome:
-        outcome = await self._identify(workflow_id, report, video)
+        outcome = await self._identify(workflow_id, report, video, slides)
         # The verdict write leaves the event loop (`step` runs it on a worker thread):
         # on the loop thread the insert would block heartbeats and every other activity.
         await progress.step("attribution.verdict", params={"verdict": outcome.attribution.verdict})
         return outcome
 
     async def _identify(
-        self, workflow_id: str, report: SourceReport, video: Path | None
+        self, workflow_id: str, report: SourceReport, video: Path | None, slides: Sequence[Slide]
     ) -> AttributionOutcome:
         frames = await self._frames(video)
         if video is not None and not frames:
             # The video exists but sampling failed: no evidence, so no verdict on the source.
             return self._finish(workflow_id, report, "unresolved", [], reason="frames_failed")
+        # Every other carousel item is read too: a credit is often printed on later slides
+        # only, and the original can match a later video slide (spec 2026-12-01).
+        slide_frames: list[Frame] = []
+        to_read = [frame for frame in frames if frame.second < self._tuning.credit_seconds]
+        for kind, path in slides:
+            if kind == "image":
+                image = await self._guard(asyncio.to_thread(path.read_bytes), "slide")
+                if image:
+                    to_read.append(Frame(0.0, image))
+                continue
+            sampled = await self._frames(path, self._tuning.candidate_seconds)
+            slide_frames += sampled
+            to_read += [frame for frame in sampled if frame.second < self._tuning.credit_seconds]
         lines: list[str] = []
-        if frames:
+        if to_read:
             await progress.step("attribution.read_text")
-        for frame in frames:
-            if frame.second < self._tuning.credit_seconds:
-                lines += [box.text for box in await self._read(frame)]
+        for frame in to_read:
+            lines += [box.text for box in await self._read(frame)]
         cover, labelled = await self._cover(frames, video)
         owner = report.post.owner_handle
         caption_handles = credit.text_handles(report.post.text)
@@ -193,10 +212,12 @@ class SourceAttributor:
         read_by_vision = credit.vision_handles(cover.handles) if cover is not None else []
         options = credit.credit_options(caption_handles, [*found_in_frames, *read_by_vision], owner)
         evidence = _text_evidence(caption_handles, found_in_frames, read_by_vision, owner, cover)
+        credited = credit.has_third_party_credit(report.post.text, lines, owner)
         if (
             cover is not None
             and video is not None
             and cover.reaction_shape != "none"
+            and not _repost_shaped(cover, credited)
             and await self._reaction(report, video, frames, cover, labelled, lines, evidence)
         ):
             return self._finish(workflow_id, report, "original", evidence, confidence="high")
@@ -213,7 +234,9 @@ class SourceAttributor:
                 confidence="high" if decided.by_model else "low",
             )
 
-        platform: Platform = decided.platform or report.source.platform
+        platform: Platform = (
+            decided.platform or _credited_platform(decided.handle, lines) or report.source.platform
+        )
         counts: Counter[str] = Counter()
         if not self._ports.discoverer.supports(platform):
             return self._finish(
@@ -266,7 +289,7 @@ class SourceAttributor:
         ]
         winner: _Finalist | None = None
         try:
-            winner = await self._evaluate(finalists, await self._prepare(frames))
+            winner = await self._evaluate(finalists, await self._prepare([*frames, *slide_frames]))
         finally:
             # Also on cancellation: an acquired finalist is a directory of media on disk.
             for finalist in finalists:
@@ -624,6 +647,28 @@ class SourceAttributor:
         return AttributionOutcome(
             self._attribution(workflow_id, report, verdict, evidence, **fields)  # type: ignore[arg-type]
         )
+
+
+def _repost_shaped(cover: CoverReading, credited: bool) -> bool:
+    """A reaction that cannot be an original: it names a third-party source, or it lays a text
+    or image post out with no creator on screen (a news card, spec 2026-12-01)."""
+    creatorless = cover.subject_media in ("text", "image") and not any(
+        shown in ("creator", "both") for shown in cover.shows
+    )
+    return credited or creatorless
+
+
+def _credited_platform(handle: str, lines: list[str]) -> Platform | None:
+    """The platform a frame credit names beside the chosen handle ("Sumber:TikTok/x")."""
+    key = credit.normalize(handle)
+    return next(
+        (
+            platform
+            for found, platform in credit.frame_explicit_credits(lines)
+            if credit.normalize(found) == key
+        ),
+        None,
+    )
 
 
 def _outcome(finalist: _Finalist) -> str:

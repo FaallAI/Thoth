@@ -707,3 +707,90 @@ async def test_a_reaction_case_without_a_motion_recording_fails_loudly() -> None
 
     with pytest.raises(AssertionError, match="motion"):
         await _identify(case, _reaction_report())
+
+
+CREDIT_SLIDE = {"second": 0.0, "boxes": [["Sumber:TikTok/vincentius.christ76", 0.9, 0.95]]}
+
+
+@pytest.mark.asyncio
+async def test_explicit_credit_on_an_image_slide_skips_the_reaction_shortcut(
+    tmp_path: Path,
+) -> None:
+    # DgZcJZFgVBP, 2026-12-01: the credit sits on photo slides, never on the first video.
+    slide = tmp_path / "slide3.jpg"
+    slide.write_bytes(b"slide3:0.0")  # the replay reader keys a frame by its bytes
+    case = _reaction_case()
+    case["frames"]["slide3"] = [CREDIT_SLIDE]
+    ports = replay_ports(case)
+
+    outcome = await SourceAttributor(ports).identify(
+        "wf_ref", parse_report(_reaction_report()), VIDEO, slides=[("image", slide)]
+    )
+
+    assert outcome.attribution.verdict == "replaced"
+    assert ports.transcriber.calls == 0 and ports.decisions.assessed == []
+    frame_text = ports.decisions.calls[0][0]["frame_text"]
+    assert "Sumber:TikTok/vincentius.christ76" in frame_text
+
+
+@pytest.mark.asyncio
+async def test_a_creatorless_text_reaction_checks_the_credit_instead_of_calling_it_original() -> (
+    None
+):
+    # A green-screen news card over a text post, no creator on screen: a repost frame, not a
+    # creator reacting (DgZcJZFgVBP slide 1).
+    cover = {**REACTION_COVER, "subject_media": "text", "shows": ["subject", "other", "other"]}
+    case = _reaction_case(cover=cover, turns=[[4.0, 35.0, 1]])
+
+    outcome, ports = await _identify(case, _reaction_report())
+
+    assert outcome.attribution.verdict == "replaced"
+    assert ports.decisions.calls and ports.transcriber.calls == 0
+
+
+@pytest.mark.asyncio
+async def test_a_creator_reaction_without_a_third_party_credit_stays_original(
+    tmp_path: Path,
+) -> None:
+    slide = tmp_path / "slide3.jpg"
+    slide.write_bytes(b"slide3:0.0")
+    case = _reaction_case()
+    case["frames"]["slide3"] = [{"second": 0.0, "boxes": [["Sumber: Istimewa", 0.9, 0.95]]}]
+    ports = replay_ports(case)
+
+    outcome = await SourceAttributor(ports).identify(
+        "wf_ref", parse_report(_reaction_report()), VIDEO, slides=[("image", slide)]
+    )
+
+    assert outcome.attribution.verdict == "original"
+
+
+@pytest.mark.asyncio
+async def test_a_match_on_a_later_carousel_video_replaces_the_main() -> None:
+    case = _case(
+        matches={"original": [0, 0, 0], "repost+slide2>original": [0, 0, 0, 90, 70]},
+    )
+    case["frames"]["slide2"] = _frames(2)
+    ports = replay_ports(case)
+
+    outcome = await SourceAttributor(ports, Tuning(finalist_concurrency=1)).identify(
+        "wf_ref", parse_report(_report()), VIDEO, slides=[("video", Path("slide2.mp4"))]
+    )
+
+    assert outcome.attribution.verdict == "replaced"
+    details = {item.detail for item in outcome.attribution.evidence}
+    assert "2 repost frames hold it, up to 90 inliers" in details
+
+
+@pytest.mark.asyncio
+async def test_a_carousel_video_slide_is_read_for_its_opening_credit() -> None:
+    case = _case(decisions={**_case()["decisions"], "handle_probability": 0.9})
+    case["frames"]["repost"] = _frames(3)
+    case["frames"]["slide2"] = _frames(5, {1: [["Sumber:TaTok/vincentius.christ76", 0.9, 0.95]]})
+    ports = replay_ports(case)
+
+    await SourceAttributor(ports).identify(
+        "wf_ref", parse_report(_report()), VIDEO, slides=[("video", Path("slide2.mp4"))]
+    )
+
+    assert ports.decisions.calls[0][1] == [SOURCE]

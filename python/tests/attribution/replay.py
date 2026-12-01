@@ -64,11 +64,13 @@ class ReplayMatcher:
         self._unmatchable = set(case.get("unmatchable", []))
 
     async def prepare(self, frames: Sequence[Frame]) -> str:
-        key = frame_key(frames[0])[0]
+        # Frames of several videos (a carousel's slides) prepare as "repost+slide2".
+        key = "+".join(dict.fromkeys(frame_key(frame)[0] for frame in frames))
         return "" if key in self._unmatchable else key
 
     async def compare(self, repost: str, candidate: str) -> list[int]:
-        return list(self._matches.get(candidate, []))
+        # "<repost>><candidate>" records what one set of repost frames finds in a candidate.
+        return list(self._matches.get(f"{repost}>{candidate}", self._matches.get(candidate, [])))
 
 
 class ReplayScenes:

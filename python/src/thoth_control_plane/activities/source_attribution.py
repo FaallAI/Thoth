@@ -12,12 +12,13 @@ from __future__ import annotations
 
 import asyncio
 import contextvars
+import inspect
 import json
 import logging
 import re
 import shutil
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from hashlib import sha256
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal, Protocol
@@ -29,6 +30,7 @@ from thoth_control_plane.acquisition.models import SourceReport
 from thoth_control_plane.activities.media_scratch import (
     MediaScratch,
     heartbeating,
+    media_locations,
     report_media_locations,
 )
 from thoth_control_plane.activities.source_investigation import (
@@ -53,6 +55,7 @@ from thoth_control_plane.attribution.ports import AcquiredCandidate, Attribution
 from thoth_control_plane.attribution.service import (
     AttributionOutcome,
     AttributionPorts,
+    Slide,
     SourceAttributor,
 )
 from thoth_control_plane.config import Settings, SettingsValidationError
@@ -98,6 +101,17 @@ class Attributor(Protocol):
     async def identify(
         self, workflow_id: str, report: SourceReport, video: Path | None
     ) -> AttributionOutcome: ...
+
+
+def _slides(report: SourceReport, artifact_root: Path, video: Path | None) -> list[Slide]:
+    """Every other carousel item on disk below the root, in post order (spec 2026-12-01)."""
+    root = artifact_root.resolve()
+    slides: list[Slide] = []
+    for media in report.media:
+        path = (artifact_root / media.location).resolve()
+        if path != video and path.is_relative_to(root) and path.is_file():
+            slides.append((media.kind, path))
+    return slides
 
 
 def _video(report: SourceReport, artifact_root: Path) -> Path | None:
@@ -243,15 +257,19 @@ async def _run(
 
     store = media or LocalMediaStore(artifact_root)
     async with heartbeating(_heartbeat), MediaScratch(store, scratch_dir) as scratch:
-        # The repost's first video: what `_video` hands the attributor.
-        await scratch.pull([str(m.location) for m in report.media if m.kind == "video"][:1])
+        # The first video is the main one; an attributor that reads slides gets the rest.
+        reads_slides = "slides" in inspect.signature(attributor.identify).parameters
+        if reads_slides:
+            await scratch.pull(media_locations(report))
+        else:
+            await scratch.pull([str(m.location) for m in report.media if m.kind == "video"][:1])
         token = ACQUISITION_ROOT.set(scratch.root)
         asked: list[dict[str, Any]] = []
         recording = RECORDED.set(asked)
         try:
-            outcome = await attributor.identify(
-                input_.workflow_id, report, _video(report, scratch.root)
-            )
+            video = _video(report, scratch.root)
+            extra = {"slides": _slides(report, scratch.root, video)} if reads_slides else {}
+            outcome = await attributor.identify(input_.workflow_id, report, video, **extra)
         except asyncio.CancelledError:
             raise
         except AttributionError as error:
@@ -327,7 +345,12 @@ class _OnFirstUse:
         self._inner: SourceAttributor | None = None
 
     async def identify(
-        self, workflow_id: str, report: SourceReport, video: Path | None
+        self,
+        workflow_id: str,
+        report: SourceReport,
+        video: Path | None,
+        *,
+        slides: Sequence[Slide] = (),
     ) -> AttributionOutcome:
         if self._inner is None:
             try:
@@ -335,7 +358,7 @@ class _OnFirstUse:
             except SettingsValidationError as error:
                 raise AttributionError(str(error)) from None
             self._inner = SourceAttributor(ports)
-        return await self._inner.identify(workflow_id, report, video)
+        return await self._inner.identify(workflow_id, report, video, slides=slides)
 
 
 def build_source_attribution_activity(
