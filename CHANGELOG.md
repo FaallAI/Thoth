@@ -9,15 +9,15 @@ All notable changes to this project will be documented in this changelog.
 **What changed** (branch `feat/mixed-carousel-ocr-and-credit-attribution`, spec `docs/superpowers/specs/2026-12-01-mixed-carousel-ocr-and-credit-attribution-design.md`):
 - One set of named-credit rules in `attribution/credit.py`, shared with `footage/reposts.py`. It reads platform words as OCR misreads them (`TaTok`, `TakTok`, `TiTok` count as TikTok).
 - Attribution OCR-reads every photo slide and the opening seconds of every other video slide. Those video frames also join the frames matched against candidates, so a match on slide 2+ can replace the main.
-- The reaction shortcut to `original` is skipped when the caption or any frame credits another `@handle`-shaped account, or when a text/image subject shows no creator. A plain channel name ("Sumber: Kompas TV") does not count, so creator reactions to a named news clip are still judged.
+- The reaction shortcut to `original` is skipped when a frame or slide credits another `@handle`-shaped account (`Sumber:TikTok/dubbers17`), or when a text/image subject shows no creator. A plain channel name ("Sumber: Kompas TV") does not count. A credit only in the caption (`cr: @akun`) does not skip the judge when the creator is on screen (operator, 2026-12-01).
 - `ContentSet.slides` (default `[]`): each photo slide's OCR text, plus objects and a summary from the source vision model in batches of 6. It degrades to OCR only. When attribution replaces the main, the repost's photos are kept (operator option A).
 - Studio Materials list a video post's photo slides with `ocr_text`, `objects` and a description, excluded from the timeline. An images main still plays its slides. The narration facts and evidence include the slides. `openapi.json` and the dashboard types are regenerated.
 - Footage: a carousel whose video slides are all rejected now continues into the normal context/query, search and creator path on the same run.
 
 **Verification:**
-- Each task test-first. Final review by a fresh reviewer: two Important findings fixed test-first (the credit guard narrowed to handles; slide analysis in assembly degrades instead of failing the set). Full `make test`: 5602 passed, 258 skipped. `make test-postgres`: 236 passed. `make lint` clean. Dashboard: 2058 pass, `tsc -b` clean, build ok.
+- Each task test-first. Final review by a fresh reviewer: two Important findings fixed test-first (the credit guard narrowed to handles; slide analysis in assembly degrades instead of failing the set). Full `make test`: 5603 passed, 258 skipped (after the operator's caption-credit ruling). `make test-postgres`: 236 passed. `make lint` clean. Dashboard: 2058 pass, `tsc -b` clean, build ok.
 - Deferred minors: credit prefix boxes can join across frames in attribution; `frame_handles` reads an iterable twice; slide videos are sampled to 600 s before matching is known to run; no total cap on slide lines in the script request; slide titles can repeat across the repost and the original; the footage fallthrough repeats some setup and its plan step.
-- Rulings for the operator: a caption credit to another account (`cr: @source`) still skips the reaction shortcut, as the spec says; vision summaries count as script evidence.
+- Operator ruling (2026-12-01, spec amended): only a frame or slide credit skips the reaction judge; a caption credit with the creator on screen is still judged. Open ruling: vision summaries count as script evidence.
 
 **Rollback:** no migration. An older image refuses a stored Content Set that holds `slides` (strict models), so Studio shows no provenance for such runs. Roll back only with no run in flight.
 

@@ -20,7 +20,7 @@
 
 ## Review Focus
 
-1. **False-positive reaction bypass vs real reactions:** An explicit third-party credit (e.g. `Sumber:TikTok/dubbers17` in any slide) or a `text`/`image` reaction with no `"creator"`/`"both"` in `cover.shows` must NOT short-circuit to `"original"`, while existing creator reactions (`shows=["creator"]`, no explicit third-party credit) MUST remain `"original"` — pinned in Task 2.
+1. **False-positive reaction bypass vs real reactions:** An explicit third-party credit (e.g. `Sumber:TikTok/dubbers17` in any slide) or a `text`/`image` reaction with no `"creator"`/`"both"` in `cover.shows` must NOT short-circuit to `"original"`, while existing creator reactions (`shows=["creator"]`, no explicit third-party credit) MUST remain `"original"` — pinned in Task 2. Amended 2026-12-01 (operator): only a frame/slide `@handle` credit skips the shortcut; a caption-only credit with the creator on screen is still judged.
 2. **Existing 3-arg `Attributor` test doubles:** `activities/source_attribution.py` must never raise `TypeError` when invoked with a legacy 3-arg `identify(workflow_id, report, video)` test double — pinned in Task 2.
 3. **Vision outage or malformed slide batch degradation:** If `SlideVisionReader` is `None`, raises an exception, or returns mismatched slide indices, `analyze_carousel_slides` still preserves every slide's local `ocr_text` with empty `objects` and `summary` — pinned in Task 3.
 4. **Replaced video + preserved input slides (Operator Option A) & Studio timeline safety:** When attribution replaces `main` video (`verdict="replaced"`), photo slides from `inputs.report` still enter `ContentSet.slides` deduplicated; attaching a `slide` when `main.kind == "video"` places it onto `track_b_roll` (never `track_main_video`) — pinned in Tasks 4 & 5.
@@ -156,7 +156,7 @@ Expected: FAIL (`TypeError: unexpected keyword argument 'slides'` or reaction re
 - In `SourceAttributor`:
   - Accept optional `slides: Sequence[tuple[Literal["video", "image"], Path]] = ()`.
   - Read OCR lines from all extra image slides (`self._read(Frame(second=0.0, jpeg=raw))`, normalizing non-JPEG with Pillow when needed or reading raw bytes when mock/test bytes) and extra video slides (sampling up to `self._tuning.credit_seconds`), calling `progress.step("attribution.read_text")` once whenever any video or slide produces frames/images to read.
-  - Guard `_reaction(...)` shortcut in `_identify()`: only treat a reaction as a potential `"original"` short-circuit when `not credit.has_third_party_credit(report.post.text, all_lines, owner)` AND (`cover.subject_media not in ("text", "image")` or any `label in ("creator", "both")` for `label` in `cover.shows`).
+  - Guard `_reaction(...)` shortcut in `_identify()`: only treat a reaction as a potential `"original"` short-circuit when `not credit.has_third_party_credit("", all_lines, owner)` (frame and slide lines only; amended 2026-12-01, the caption does not count) AND (`cover.subject_media not in ("text", "image")` or any `label in ("creator", "both")` for `label` in `cover.shows`).
   - Include extra video slide frames when preparing `repost` features for `_evaluate()` so a credited original matching slide 2+ succeeds with `verdict = "replaced"`.
   - Pass explicit credit platform/handle hints alongside `options` and `all_lines` into `_credit()`.
 - In `activities/source_attribution.py`:

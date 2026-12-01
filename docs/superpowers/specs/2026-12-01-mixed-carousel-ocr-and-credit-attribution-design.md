@@ -40,9 +40,13 @@ carousel of 3 videos and 6 photos from news aggregator `@trendingbuzz.id`) expos
      `tt:`, `via`, `dok.`) across captions and OCR lines, normalizing common OCR typos of platform
      names (`TaTok`/`TakTok`/`TiTok` -> `tiktok`, etc.) through one shared rule set used by both
      `attribution/credit.py` and `footage/reposts.py`.
-   - Never short-circuit `_reaction()` to `"original"` when an explicit third-party source credit
-     exists (in caption or any slide's OCR) or when `subject_media in ("text", "image")` has no
-     creator visible in `cover.shows` (`"creator"` / `"both"` absent).
+   - Never short-circuit `_reaction()` to `"original"` when an explicit third-party `@handle`
+     credit is burned into a frame or slide (`Sumber:TikTok/dubbers17`), or when
+     `subject_media in ("text", "image")` has no creator visible in `cover.shows` (`"creator"` /
+     `"both"` absent). A plain channel name (`Sumber: Kompas TV`) is not such a credit.
+   - Amended by the operator on 2026-12-01: a credit only in the caption (`cr: @akun`) does not
+     skip the reaction judge when the creator is on screen, because creators credit the clip they
+     react to. The caption credit still feeds the credit decision when the judge calls it a repost.
    - Compare finalists against the repost's extra carousel video frames as well as `video[0]` so a
      match on slide 2+ can still replace the main video (`verdict = "replaced"`).
 2. **Carousel photo OCR + object reading (even when `main` is replaced, Operator Option A):**
