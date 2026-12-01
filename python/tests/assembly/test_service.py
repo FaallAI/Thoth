@@ -610,3 +610,18 @@ def test_an_images_main_reads_each_photo_once(tmp_path: Path) -> None:
 
     assert content.main.kind == "images"
     assert [(s.index, s.objects) for s in content.slides] == [(1, []), (2, [])]
+
+
+def test_a_failing_slide_analysis_leaves_the_content_set_without_slides(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # AGENTS.md: a new feature degrades; an unexpected error must not fail the Content Set.
+    from thoth_control_plane.assembly import service
+
+    async def broken(*args: Any, **kwargs: Any) -> Any:
+        raise OSError("disk")
+
+    monkeypatch.setattr(service, "analyze_carousel_slides", broken)
+    content = build(tmp_path, _mixed())
+
+    assert content.main.kind == "video" and content.slides == []

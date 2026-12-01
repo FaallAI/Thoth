@@ -81,3 +81,8 @@ def test_has_third_party_credit_ignores_owner_and_placeholders() -> None:
     assert not credit.has_third_party_credit("", ["Sumber: Istimewa"], "trendingbuzz.id")
     assert credit.has_third_party_credit("cr: @orig_creator", [], "reposter")
     assert not credit.has_third_party_credit("lucu banget @teman", [], "reposter")
+
+
+def test_a_plain_channel_name_is_not_a_third_party_account() -> None:
+    assert not credit.has_third_party_credit("", ["Sumber: Kompas TV"], "creator")
+    assert not credit.has_third_party_credit("Sumber YT : DPR RI", [], "creator")

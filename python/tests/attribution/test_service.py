@@ -794,3 +794,27 @@ async def test_a_carousel_video_slide_is_read_for_its_opening_credit() -> None:
     )
 
     assert ports.decisions.calls[0][1] == [SOURCE]
+
+
+@pytest.mark.asyncio
+async def test_a_creator_reaction_over_a_named_news_source_stays_original() -> None:
+    # Review I1: a channel name on the reacted-to clip is not an account the post reposts.
+    case = _reaction_case()
+    case["frames"]["repost"][1]["boxes"] = [["Sumber: Kompas TV", 0.9, 0.95]]
+
+    outcome, ports = await _identify(case, _reaction_report())
+
+    assert outcome.attribution.verdict == "original"
+    assert ports.transcriber.calls == 1
+
+
+@pytest.mark.asyncio
+async def test_a_caption_credit_to_another_account_skips_the_reaction_shortcut() -> None:
+    # Spec 2026-12-01: an explicit third-party credit in the caption never reads as original.
+    report = _reaction_report()
+    report["post"]["text"] = f"cr: @{SOURCE}"
+
+    outcome, ports = await _identify(_reaction_case(), report)
+
+    assert ports.transcriber.calls == 0 and ports.decisions.calls
+    assert outcome.attribution.verdict == "replaced"

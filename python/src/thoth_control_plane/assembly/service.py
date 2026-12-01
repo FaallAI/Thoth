@@ -341,12 +341,16 @@ class ContentAssembler:
         candidates = _slide_candidates(reports)
         if not candidates:
             return []
-        return await analyze_carousel_slides(
-            candidates,
-            root=inputs.artifact_root,
-            text=self._ports.text,
-            vision=self._ports.slide_reader,
-        )
+        try:
+            return await analyze_carousel_slides(
+                candidates,
+                root=inputs.artifact_root,
+                text=self._ports.text,
+                vision=self._ports.slide_reader,
+            )
+        except Exception:
+            logger.warning("carousel slides unreadable; the content set continues without them")
+            return []
 
     async def _footage(self, workflow_id: str) -> tuple[list[Footage], FootageStatus]:
         reader = self._ports.footage

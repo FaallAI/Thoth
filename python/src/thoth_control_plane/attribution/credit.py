@@ -204,12 +204,16 @@ def frame_explicit_credits(lines: Iterable[str]) -> list[tuple[str, Platform | N
 
 
 def has_third_party_credit(caption: str, lines: Iterable[str], owner: str) -> bool:
-    """Whether the caption or a frame names a source other than the posting account."""
+    """Whether the caption or a frame credits an account other than the posting one. Only a
+    handle counts: a channel name ("Sumber: Kompas TV") is often the clip a creator reacts to."""
     owner_key = normalize(owner)
+    handles = [display for _, display, _ in caption_credits(caption)]
+    handles += [handle for handle, _ in frame_explicit_credits(lines)]
     return any(
-        normalize(account) not in FRAME_PLACEHOLDERS
-        and _distance(normalize(account), owner_key) > 2
-        for account, _, _ in [*caption_credits(caption), *frame_credits(lines)]
+        PLAIN_HANDLE.fullmatch(handle.lstrip("@").rstrip("."))
+        and normalize(handle) not in FRAME_PLACEHOLDERS
+        and _distance(normalize(handle), owner_key) > 2
+        for handle in handles
     )
 
 
