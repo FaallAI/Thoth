@@ -50,3 +50,19 @@ class SourceAttribution(StrictModel):
         if (self.verdict == "replaced") != (self.source is not None):
             raise ValueError("a source is present exactly when the verdict is replaced")
         return self
+
+
+#: Unresolved for one of these reasons, the post is a repost whose original was not found;
+#: `frames_failed` says nothing about the post (operator, 2026-12-02).
+REPOST_REASONS = frozenset(
+    {"no_credit", "discovery_unsupported", "discovery_failed", "no_plausible_candidate", "no_match"}
+)
+
+
+def unresolved_repost(attribution: SourceAttribution | None) -> bool:
+    """A repost whose original was not found: its main may be replaced by footage."""
+    return (
+        attribution is not None
+        and attribution.verdict == "unresolved"
+        and attribution.reason in REPOST_REASONS
+    )

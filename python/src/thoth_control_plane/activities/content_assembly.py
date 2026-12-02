@@ -193,7 +193,10 @@ def build_production_assembler(settings: Settings) -> Assembler:
     from thoth_control_plane.assembly.adapters.slides import AgnoSlideReader
     from thoth_control_plane.assembly.service import AssemblyPorts, ContentAssembler
     from thoth_control_plane.attribution.adapters.frames import FfmpegFrameSource, FfprobeDuration
+    from thoth_control_plane.attribution.adapters.jev import JevDecisionModel
     from thoth_control_plane.attribution.adapters.ocr import RapidOcrReader
+    from thoth_control_plane.attribution.adapters.visual import OrbMatcher
+    from thoth_control_plane.footage.adapters.embedder import OnnxEmbedder
     from thoth_control_plane.infrastructure.footage_store import FootageStore
 
     openrouter = settings.openrouter_api_key
@@ -219,8 +222,12 @@ def build_production_assembler(settings: Settings) -> Assembler:
             footage=FootageStore.connect(settings.THOTH_EDITOR_DATABASE_URL.get_secret_value())
             if settings.THOTH_FOOTAGE_ENABLED and settings.THOTH_EDITOR_DATABASE_URL is not None
             else None,
+            matcher=OrbMatcher(),
+            embedder=OnnxEmbedder(settings.THOTH_EMBEDDING_MODEL_DIR),
+            topic=JevDecisionModel(openrouter) if openrouter else None,
         ),
         max_frames=settings.THOTH_SUBTITLE_OCR_MAX_FRAMES,
+        story_min=settings.THOTH_FOOTAGE_STORY_MIN,
     )
 
 

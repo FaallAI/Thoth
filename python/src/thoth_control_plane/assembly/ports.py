@@ -25,6 +25,7 @@ __all__ = [
     "SlideDescription",
     "SlideVisionReader",
     "TextReader",
+    "TopicJudge",
 ]
 
 
@@ -97,3 +98,9 @@ class SlideDescription(BaseModel):
 
 class SlideVisionReader(Protocol):
     async def describe(self, frames: Sequence[Frame]) -> Sequence[SlideDescription]: ...
+
+
+class TopicJudge(Protocol):
+    """Whether a photo repost and a footage clip cover the same topic (operator, 2026-12-02)."""
+
+    async def same_topic(self, state: dict[str, object]) -> float: ...

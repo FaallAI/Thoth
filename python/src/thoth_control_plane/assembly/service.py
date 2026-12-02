@@ -53,15 +53,26 @@ from thoth_control_plane.assembly.ports import (
     RegionTracker,
     SlideVisionReader,
     TextReader,
+    TopicJudge,
 )
 from thoth_control_plane.assembly.slides import Candidate, analyze_carousel_slides
-from thoth_control_plane.attribution.models import SourceAttribution
+from thoth_control_plane.attribution.matching import summarize_matches
+from thoth_control_plane.attribution.models import SourceAttribution, unresolved_repost
+from thoth_control_plane.attribution.ports import Embedder, Frame, VisualMatcher
+from thoth_control_plane.attribution.service import DEFAULT_TUNING
 from thoth_control_plane.domain.narration import TranscriptSegment
+from thoth_control_plane.footage.adapters.embedder import cosine
 
 logger = logging.getLogger(__name__)
 HEADLINE_PREFIX = "headline: "
 TITLE_CHARS = 120
 FiguresStatus = Literal["ok", "none", "unavailable"]
+# A repost's main given to footage of its own scene (operator, 2026-12-02): the clips checked,
+# and the frames sampled from each video at attribution's width, where its inlier threshold
+# was calibrated.
+STAND_IN_CHECKS = 3
+MATCH_FRAMES = 12
+MATCH_WIDTH = 360
 
 
 class FootageReader(Protocol):
@@ -82,6 +93,11 @@ class AssemblyPorts:
     decoder: FrameDecoder | None = None
     bands: BandReader | None = None
     slide_reader: SlideVisionReader | None = None
+    # A repost's main given to footage (operator, 2026-12-02): the recording match for a video
+    # main, the text prefilter and the topic judge for a photo main. None: the main stays.
+    matcher: VisualMatcher | None = None
+    embedder: Embedder | None = None
+    topic: TopicJudge | None = None
 
 
 @dataclass(frozen=True)
@@ -139,6 +155,27 @@ def _main_fields(report: SourceReport, source: Literal["input", "original"]) -> 
         # A text-only post's card already is the main (spec 5c-2, G1).
         fields["post_card"] = post_card_ref(report.post_card)
     return fields
+
+
+def _footage_fields(item: Footage, match: str, story: dict[str, Any]) -> dict[str, Any]:
+    """The main a footage clip makes: its video and its account's credit, with no cards. The
+    post's title and words stay, so the script tells the story the operator picked."""
+    return {
+        "source": "footage",
+        "url": item.url,
+        "platform": item.platform,
+        "title": story["title"],
+        "description": story["description"],
+        "owner_handle": item.owner_handle,
+        "published_at": item.published_at,
+        "engagement": dict(item.engagement),
+        "profile_card": None,
+        "profile_page": None,
+        "kind": "video",
+        "video": item.video,
+        "post_card": None,
+        "match": match,
+    }
 
 
 def _slide_candidates(
@@ -247,10 +284,12 @@ class ContentAssembler:
         *,
         max_frames: int = 12,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        story_min: float = 0.36,
     ) -> None:
         self._ports = ports
         self._max_frames = max_frames
         self._clock = clock
+        self._story_min = story_min
 
     async def build(self, inputs: AssemblyInputs) -> ContentSet:
         verdict = inputs.attribution.verdict if inputs.attribution is not None else "none"
@@ -263,23 +302,32 @@ class ContentAssembler:
             main_report, source = inputs.report, "input"
             sources = [("input", inputs.report)]
 
-        fields = _main_fields(main_report, source)  # type: ignore[arg-type]
-        footage, footage_status = await self._footage(inputs.workflow_id)
+        # The post's own words tell the story, whichever video becomes the main.
+        story = _main_fields(main_report, source)  # type: ignore[arg-type]
+        footage, footage_status, scenes = await self._footage(inputs.workflow_id)
         photos, page = await self._creator(inputs.workflow_id)
-        if fields["profile_page"] is None:
+        slides = await self._slides(main_report, source, verdict, inputs)
+        stand_in = await self._stand_in(inputs, footage, scenes, slides)
+        fields = dict(story)
+        if stand_in is not None:
+            chosen, match = stand_in
+            footage = [item for item in footage if item is not chosen]
+            footage_status = footage_status if footage else "none"
+            fields = _footage_fields(chosen, match, story)
+        elif fields["profile_page"] is None:
             # TikTok's page card comes from the footage run's creator listing (spec 5c-2).
             fields["profile_page"] = page
         figures_task = asyncio.create_task(
             self._figures(
-                fields["title"],
-                fields["description"],
+                story["title"],
+                story["description"],
                 _headline(inputs.attribution),
                 [item.description for item in footage],
             )
         )
         try:
-            ocr: MainOcr | None = None
-            if fields["kind"] == "video":
+            ocr: MainOcr | None = stand_in[0].ocr if stand_in is not None else None
+            if fields["kind"] == "video" and stand_in is None:
                 video: MediaRef = fields["video"]
                 await progress.step("assembly.read_subtitles")
                 ocr = await analyze_main_ocr(
@@ -303,9 +351,8 @@ class ContentAssembler:
                 await figures_task
             raise
         figures, status = await figures_task
-        slides = await self._slides(main_report, source, verdict, inputs)
         comments = await self._comments(
-            fields["description"],
+            story["description"],
             _headline(inputs.attribution),
             merge_comments(sources, MAX_CANDIDATES),  # type: ignore[arg-type]
         )
@@ -352,25 +399,139 @@ class ContentAssembler:
             logger.warning("carousel slides unreadable; the content set continues without them")
             return []
 
-    async def _footage(self, workflow_id: str) -> tuple[list[Footage], FootageStatus]:
+    async def _footage(self, workflow_id: str) -> tuple[list[Footage], FootageStatus, set[str]]:
+        """The admitted clips, their status, and the URLs of those showing the main's own scene
+        (`same_event`, footage spec 10.3)."""
         reader = self._ports.footage
         if reader is None:
-            return [], "disabled"
+            return [], "disabled", set()
         try:
             run = await asyncio.to_thread(reader.run, workflow_id)
             views = await asyncio.to_thread(reader.admitted, workflow_id) if run else []
         except Exception:
             logger.warning("footage state unavailable; the content set continues without it")
-            return [], "unavailable"
+            return [], "unavailable", set()
         if run is None or run.status != "done":
-            return [], "unavailable"
-        items = [item for item in (_footage_item(view) for view in views) if item is not None]
+            return [], "unavailable", set()
+        items: list[Footage] = []
+        scenes: set[str] = set()
+        for view in views:
+            item = _footage_item(view)
+            if item is None:
+                continue
+            items.append(item)
+            if getattr(view, "relation", "unknown") == "same_event":
+                scenes.add(str(item.url))
         if len(items) > MAX_FOOTAGE:
             logger.warning("footage over the cap: %d stored, keeping %d", len(items), MAX_FOOTAGE)
             items = items[:MAX_FOOTAGE]
         if run.footage_status == "ok":
-            return items, "ok" if items else "none"
-        return [], run.footage_status or "unavailable"
+            return items, "ok" if items else "none", scenes
+        return [], run.footage_status or "unavailable", set()
+
+    async def _stand_in(
+        self,
+        inputs: AssemblyInputs,
+        footage: Sequence[Footage],
+        scenes: set[str],
+        slides: Sequence[SlideReading],
+    ) -> tuple[Footage, str] | None:
+        """The clip a repost whose original was not found gives its main to, and what proved
+        it (operator, 2026-12-02); None keeps the repost. Only a clip of the main's own scene
+        that shows its object and fits the story is checked. The footage run keeps such a clip
+        only from a clean original (the creator, a traced credit, or a person's own account).
+        A video main needs the clip's recording in its frames; a photo main needs the same
+        topic. A failing check keeps the repost."""
+        if not unresolved_repost(inputs.attribution):
+            return None
+        report = inputs.report
+        videos = [media for media in report.media if media.kind == "video"]
+        images = [media for media in report.media if media.kind == "image"]
+        if not videos and not images:
+            return None
+        eligible = sorted(
+            (
+                item
+                for item in footage
+                if str(item.url) in scenes
+                and item.shows_object == "yes"
+                and item.story_score >= self._story_min
+            ),
+            key=lambda item: (item.source != "trace", -item.story_score),
+        )
+        for item in eligible[:STAND_IN_CHECKS]:
+            try:
+                match = (
+                    await self._same_recording(inputs.artifact_root, videos[0], item)
+                    if videos
+                    else await self._same_topic(report, slides, item)
+                )
+            except Exception as error:
+                logger.warning(
+                    "footage stand-in check unavailable; the main stays error=%s",
+                    type(error).__name__,
+                )
+                return None
+            if match is not None:
+                logger.info("repost main given to footage source=%s", item.source)
+                return item, match
+        return None
+
+    async def _same_recording(
+        self, root: Path, video: MaterializedMedia, item: Footage
+    ) -> str | None:
+        """Attribution's measure: the clip's recording held by enough frames of the repost."""
+        matcher = self._ports.matcher
+        clip = (root / item.video.location).resolve()
+        if matcher is None or not clip.is_relative_to(root.resolve()) or not clip.is_file():
+            return None
+        repost = await matcher.prepare(
+            await self._sample(_video_path(root, _media_ref(video)), video.duration_seconds)
+        )
+        candidate = await matcher.prepare(await self._sample(clip, item.video.duration_seconds))
+        if not repost or not candidate:
+            return None
+        summary = summarize_matches(
+            await matcher.compare(repost, candidate), min_inliers=DEFAULT_TUNING.min_inliers
+        )
+        if summary is None or summary[0] < DEFAULT_TUNING.min_matched_frames:
+            return None
+        return f"same recording: {summary[0]} repost frames hold it, up to {summary[1]} inliers"
+
+    async def _sample(self, video: Path, duration: float | None) -> list[Frame]:
+        seconds = duration or await self._ports.probe.duration(video)
+        return [
+            await self._ports.frames.frame_at(
+                video, seconds * (n + 0.5) / MATCH_FRAMES, width=MATCH_WIDTH
+            )
+            for n in range(MATCH_FRAMES)
+        ]
+
+    async def _same_topic(
+        self, report: SourceReport, slides: Sequence[SlideReading], item: Footage
+    ) -> str | None:
+        """Attribution's topic check: the post's caption and photo text against the clip's
+        caption and speech; the text prefilter spares the paid judge plainly unrelated clips."""
+        if self._ports.topic is None:
+            return None
+        tuning = DEFAULT_TUNING
+        lines = [slide.ocr_text for slide in slides if slide.ocr_text]
+        topic = "\n".join([report.post.text, *lines])[: tuning.topic_chars]
+        said = " ".join(segment.text for segment in item.said)
+        text = f"{item.caption}\n{said}".strip()[: tuning.topic_chars]
+        if not topic.strip() or not text:
+            return None
+        similarity: float | None = None
+        if self._ports.embedder is not None:
+            vectors = await self._ports.embedder.embed([topic, text])
+            similarity = max(0.0, min(1.0, cosine(vectors[0], vectors[1])))
+            if similarity < tuning.topic_floor:
+                return None
+        score = await self._ports.topic.same_topic({"repost_text": topic, "candidate_text": text})
+        if score < tuning.topic_threshold:
+            return None
+        detail = "" if similarity is None else f", text similarity {similarity:.2f}"
+        return f"same topic {score:.2f}{detail}"
 
     async def _creator(self, workflow_id: str) -> tuple[list[Photo], MediaRef | None]:
         """The creator photos and the page card a finished footage run kept (spec 5c-2)."""

@@ -105,7 +105,9 @@ class MainOcr(StrictModel):
 
 
 class Main(StrictModel):
-    source: Literal["input", "original"]
+    # "footage": a repost whose original was not found, given to footage of its own scene
+    # (operator, 2026-12-02); `match` says what proved it.
+    source: Literal["input", "original", "footage"]
     url: HttpUrl
     platform: Platform
     title: Annotated[str, Field(max_length=120)] = ""
@@ -122,6 +124,7 @@ class Main(StrictModel):
     post_card: PostCardRef | None = None
     profile_page: MediaRef | None = None
     ocr: MainOcr | None = None
+    match: Annotated[str, Field(max_length=300)] | None = None
 
     @model_validator(mode="after")
     def media_matches_kind(self) -> Main:

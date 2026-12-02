@@ -3575,3 +3575,103 @@ async def test_carousel_with_all_subtitle_videos_falls_through_to_normal_search(
         "mobil terendam kemang",
     ]
     assert {c.source for c in store.admitted("wf_a")} == {"search"}
+
+
+# A repost's main may be replaced by footage of its own recording (operator, 2026-12-02).
+
+
+def _repost_inputs(tmp_path: Path, main: SourceReport, reason: str = "no_match") -> FootageInputs:
+    from dataclasses import replace
+
+    from thoth_control_plane.attribution.models import AttributedPost, SourceAttribution
+
+    verdict = SourceAttribution(
+        workflow_id="wf_a",
+        input=AttributedPost(
+            platform=main.source.platform,
+            canonical_url=main.source.canonical_url,
+            owner_handle=main.post.owner_handle,
+        ),
+        verdict="unresolved",
+        reason=reason,
+    )
+    return replace(_inputs(tmp_path, main), attribution=verdict)
+
+
+def _copy_builder(store: FootageStore, clip: DiscoveredVideo) -> Any:
+    ports = _copies(MAINREC="rec9", **{str(clip.canonical_url): "rec9"})
+    return _builder(
+        store,
+        search=Search(_hits(clip, query="Mutant USS Denny Sumargo")),
+        judge=_same_event_judge(),
+        card=Cards(_card()),
+        context_enabled=True,
+        **ports,
+    )
+
+
+async def test_a_repost_run_keeps_a_clean_original_copy_of_its_main(
+    store: FootageStore, tmp_path: Path
+) -> None:
+    own = _video(1, caption=SHOWN, owner="dennysumargo")
+    await _copy_builder(store, own).build(_repost_inputs(tmp_path, _video_main(tmp_path)))
+    assert _relations(store) == {_url(1, "dennysumargo"): "same_event"}
+
+
+async def test_a_copy_of_the_main_from_another_account_stays_a_duplicate(
+    store: FootageStore, tmp_path: Path
+) -> None:  # another repost of the same recording never stands in for the main
+    recap = _video(2, caption=SHOWN)
+    await _copy_builder(store, recap).build(_repost_inputs(tmp_path, _video_main(tmp_path)))
+    rows = {c.url: c for c in store.candidates("wf_a")}
+    assert (rows[_url(2)].status, rows[_url(2)].reason) == ("rejected", "duplicate")
+
+
+async def test_outside_a_repost_run_a_copy_of_the_main_stays_a_duplicate(
+    store: FootageStore, tmp_path: Path
+) -> None:
+    own = _video(1, caption=SHOWN, owner="dennysumargo")
+    await _copy_builder(store, own).build(_inputs(tmp_path, _video_main(tmp_path)))
+    rows = {c.url: c for c in store.candidates("wf_a")}
+    assert rows[_url(1, "dennysumargo")].reason == "duplicate"
+
+
+def _photo_main(tmp_path: Path) -> SourceReport:
+    media = tmp_path / "reports" / "wf_a" / "media"
+    media.mkdir(parents=True, exist_ok=True)
+    for n in (1, 2):
+        (media / f"{n}.jpg").write_bytes(f"PHOTO{n}".encode() * 50)
+    return support_report(
+        url="https://www.instagram.com/p/DgZcJZFgVBP/",
+        owner="akun",
+        text="Banjir besar di Kemang pagi ini",
+        media="images",
+    )
+
+
+async def test_a_photo_repost_asks_the_scene_against_its_first_photo(
+    store: FootageStore, tmp_path: Path
+) -> None:
+    judge = Judge()
+    await _builder(
+        store,
+        search=Search(_hits(_video(1, caption=SHOWN), query="Mutant USS Denny Sumargo")),
+        judge=judge,
+        card=Cards(_card()),
+        context_enabled=True,
+    ).build(_repost_inputs(tmp_path, _photo_main(tmp_path)))
+    assert judge.references and all(frame is not None for frame in judge.references)
+
+
+async def test_a_photo_post_that_is_no_repost_asks_no_scene(
+    store: FootageStore, tmp_path: Path
+) -> None:
+    judge = Judge()
+    await _builder(
+        store,
+        search=Search(_hits(_video(1, caption=SHOWN), query="Mutant USS Denny Sumargo")),
+        judge=judge,
+        card=Cards(_card()),
+        context_enabled=True,
+    ).build(_inputs(tmp_path, _photo_main(tmp_path)))
+    assert judge.references == [None]

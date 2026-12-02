@@ -625,3 +625,176 @@ def test_a_failing_slide_analysis_leaves_the_content_set_without_slides(
     content = build(tmp_path, _mixed())
 
     assert content.main.kind == "video" and content.slides == []
+
+
+# A repost's main replaced by footage of its own scene (operator, 2026-12-02).
+
+
+class Matcher:
+    """Each repost frame's best inlier count against the clip, fixed per test."""
+
+    def __init__(self, inliers: list[int]) -> None:
+        self.inliers, self.calls = inliers, 0
+
+    async def prepare(self, frames: Any) -> list[bytes]:
+        return [frame.jpeg for frame in frames]
+
+    async def compare(self, repost: Any, candidate: Any) -> list[int]:
+        self.calls += 1
+        return self.inliers
+
+
+class TopicJudge:
+    def __init__(self, answer: float | Exception) -> None:
+        self.answer, self.states = answer, []
+
+    async def same_topic(self, state: dict[str, object]) -> float:
+        self.states.append(state)
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return self.answer
+
+
+class FloodEmbedder:
+    async def embed(self, texts: Any) -> list[list[float]]:
+        return [[1.0, 0.0] if "anjir" in text else [0.0, 1.0] for text in texts]
+
+
+def _repost_verdict(reason: str = "no_match", verdict: str = "unresolved") -> SourceAttribution:
+    data = json.loads(attribution(verdict).model_dump_json())
+    data["reason"] = reason
+    return SourceAttribution.model_validate_json(json.dumps(data))
+
+
+def _scene_view(**changes: Any) -> CandidateView:
+    view = replace(
+        _clip_view(_clean_ocr()),
+        url="https://www.tiktok.com/@kemangfeed/video/7400000000000000009",
+        owner_handle="kemangfeed",
+        source="creator",
+        relation="same_event",
+        caption="Banjir Kemang dari dekat",
+        said=[{"start_seconds": 0.0, "end_seconds": 4.0, "text": "air banjir masuk rumah warga"}],
+    )
+    return replace(view, **changes)
+
+
+def _swap_build(
+    tmp_path: Path,
+    view: CandidateView,
+    *,
+    main: SourceReport | None = None,
+    verdict: SourceAttribution | None = None,
+    matcher: Matcher | None = None,
+    topic: TopicJudge | None = None,
+    text: Any = None,
+):
+    main = main or report()
+    touch(tmp_path, main)
+    clip = tmp_path / view.media_location
+    clip.parent.mkdir(parents=True, exist_ok=True)
+    clip.write_bytes(b"clip")
+    assembler = ContentAssembler(
+        AssemblyPorts(
+            frames=Frames(),
+            probe=Probe(),
+            text=text or Clean(),
+            footage=FootageReader(_run(), [view]),
+            matcher=matcher,
+            embedder=FloodEmbedder(),
+            topic=topic,
+        ),
+        clock=lambda: NOW,
+    )
+    inputs = AssemblyInputs("wf_a", main, verdict or _repost_verdict(), None, tmp_path)
+    return asyncio.run(assembler.build(inputs))
+
+
+def test_a_video_repost_takes_a_clean_original_of_its_recording_as_main(tmp_path: Path) -> None:
+    content = _swap_build(tmp_path, _scene_view(), matcher=Matcher([0, 87, 52, 3]))
+
+    main = content.main
+    assert (main.source, main.kind, main.owner_handle) == ("footage", "video", "kemangfeed")
+    assert str(main.url) == "https://www.tiktok.com/@kemangfeed/video/7400000000000000009"
+    assert main.video is not None and str(main.video.location) == "reports/wf_a/footage/abc.mp4"
+    assert main.ocr is not None and main.ocr.outcome == "clean"
+    assert main.match == "same recording: 2 repost frames hold it, up to 87 inliers"
+    # Only the picture and its credit move: the post's words still tell the story.
+    assert (main.title, main.description) == (
+        "Banjir di Jakarta hari ini",
+        "Banjir di Jakarta hari ini",
+    )
+    assert content.attribution_verdict == "unresolved"
+    assert content.footage == []  # the clip is the main now, not b-roll as well
+
+
+def test_a_clip_held_by_one_repost_frame_is_not_the_main(tmp_path: Path) -> None:
+    content = _swap_build(tmp_path, _scene_view(), matcher=Matcher([87, 12, 3]))
+
+    assert content.main.source == "input"
+    assert len(content.footage) == 1
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [{"relation": "related"}, {"shows_object": "partly"}, {"story_score": 0.2}],
+)
+def test_only_a_shown_same_event_story_clip_may_stand_in(
+    tmp_path: Path, changes: dict[str, Any]
+) -> None:
+    matcher = Matcher([87, 87, 87])
+    content = _swap_build(tmp_path, _scene_view(**changes), matcher=matcher)
+
+    assert content.main.source == "input" and matcher.calls == 0
+
+
+@pytest.mark.parametrize(
+    ("verdict", "reason"),
+    [("original", None), ("unresolved", "frames_failed"), ("unresolved", None)],
+)
+def test_a_post_that_is_no_known_repost_keeps_its_main(
+    tmp_path: Path, verdict: str, reason: str | None
+) -> None:
+    matcher = Matcher([87, 87, 87])
+    content = _swap_build(
+        tmp_path, _scene_view(), verdict=_repost_verdict(reason, verdict), matcher=matcher
+    )
+
+    assert content.main.source == "input" and matcher.calls == 0
+
+
+def test_without_a_matcher_a_video_repost_keeps_its_main(tmp_path: Path) -> None:
+    assert _swap_build(tmp_path, _scene_view()).main.source == "input"
+
+
+def test_a_photo_repost_takes_footage_on_the_same_topic(tmp_path: Path) -> None:
+    topic = TopicJudge(0.82)
+    main = report(media="images", text="Banjir besar di Kemang")
+    content = _swap_build(tmp_path, _scene_view(), main=main, topic=topic, text=SlideText())
+
+    assert (content.main.source, content.main.kind) == ("footage", "video")
+    assert content.main.match == "same topic 0.82, text similarity 1.00"
+    state = topic.states[0]
+    assert "Banjir besar di Kemang" in state["repost_text"]
+    assert "Sumber:TikTok/dubbers17" in state["repost_text"]  # the photos' own text
+    assert "air banjir masuk rumah warga" in state["candidate_text"]
+    assert content.slides and {s.source for s in content.slides} == {"input"}  # photos stay
+
+
+@pytest.mark.parametrize("answer", [0.4, RuntimeError("jev down")])
+def test_a_photo_repost_keeps_its_photos_without_a_sure_topic(
+    tmp_path: Path, answer: float | Exception
+) -> None:
+    main = report(media="images", text="Banjir besar di Kemang")
+    content = _swap_build(tmp_path, _scene_view(), main=main, topic=TopicJudge(answer))
+
+    assert content.main.kind == "images" and len(content.footage) == 1
+
+
+def test_a_plainly_unrelated_clip_never_reaches_the_topic_judge(tmp_path: Path) -> None:
+    topic = TopicJudge(0.9)
+    main = report(media="images", text="Banjir besar di Kemang")
+    view = _scene_view(caption="resep kue", said=[])
+    content = _swap_build(tmp_path, view, main=main, topic=topic)
+
+    assert content.main.kind == "images" and topic.states == []

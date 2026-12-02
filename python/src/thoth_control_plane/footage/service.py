@@ -40,7 +40,7 @@ from thoth_control_plane.assembly.ports import (
 )
 from thoth_control_plane.attribution.adapters.frames import DurationError, FrameError, ToolMissing
 from thoth_control_plane.attribution.credit import normalize
-from thoth_control_plane.attribution.models import SourceAttribution
+from thoth_control_plane.attribution.models import SourceAttribution, unresolved_repost
 from thoth_control_plane.attribution.ports import AttributionError, Frame
 from thoth_control_plane.footage.adapters.downloader import ClipError
 from thoth_control_plane.footage.adapters.embedder import cosine
@@ -235,6 +235,9 @@ class _Build:
     ocr_credits: list[tuple[CandidateView, CreditRef]] = field(default_factory=list)
     ocr_traced_count: int = 0
     sectioned: set[str] = field(default_factory=set)
+    # The main is a repost whose original was not found (operator, 2026-12-02): a clean original
+    # of its recording is kept as the main's replacement instead of rejected as its copy.
+    repost_main: bool = False
 
 
 @dataclass(frozen=True)
@@ -1414,6 +1417,7 @@ class FootageBuilder:
         """Screen the pending candidates and finish the run; with `finalize` off, a run that
         admitted nothing is left open (None) for the search path."""
         state.phase = "checks"
+        state.repost_main = unresolved_repost(inputs.attribution)
         workflow, root = inputs.workflow_id, inputs.artifact_root
         state.main_published = main.post.published_at
         admitted_hashes = await self._verify_admitted(workflow, root, state)
@@ -1422,7 +1426,7 @@ class FootageBuilder:
         # A commentary main shows the commentator, not the event: its frame would make Vision
         # read every event clip as commentary (wf_0c1e0f15).
         if state.card is not None and state.card.main_kind != "commentary":
-            state.reference = await self._reference(main, root)
+            state.reference = await self._reference(main, root, photo=state.repost_main)
         candidates = await asyncio.to_thread(self._store.candidates, workflow)
         clips = [c for c in candidates if c.media_kind == "video"]  # photos are checked apart
         pending = [c for c in clips if c.status == "pending"]
@@ -1666,14 +1670,24 @@ class FootageBuilder:
             )
         steps[candidate.url] = "hash"
         hashes = [dhash(frame.jpeg) for frame in frames]
-        if is_duplicate(hashes, [main_hashes, *admitted_hashes]):
+        copies_main = is_duplicate(hashes, [main_hashes])
+        if is_duplicate(hashes, admitted_hashes) or (copies_main and not state.repost_main):
             return await self._reject(
                 workflow, root, candidate, location, owned, "duplicate", state, **seen
             )
         steps[candidate.url] = "copy"
         # The heavy reads (frames, ORB, OCR, the main) run before the lock (final review, 3).
         evidence = await self._evidence(candidate, path, state)
-        if evidence is not None and evidence.copies_main:
+        copies_main = copies_main or (evidence is not None and evidence.copies_main)
+        # A repost's main gives way only to a clean original of its scene (operator,
+        # 2026-12-02): another repost of the recording stays a duplicate.
+        stands_in = (
+            state.repost_main
+            and relation == "same_event"
+            and evidence is not None
+            and clean_original(evidence.facts)
+        )
+        if copies_main and not stands_in:
             return await self._reject(
                 workflow, root, candidate, location, owned, "duplicate", state, **seen
             )
@@ -2171,9 +2185,19 @@ class FootageBuilder:
             hashes,
         )
 
-    async def _reference(self, main: SourceReport, root: Path) -> Frame | None:
-        """The main's middle frame, or None when it cannot be read."""
+    async def _reference(self, main: SourceReport, root: Path, *, photo: bool) -> Frame | None:
+        """The main's middle frame, or None when it cannot be read. With `photo`, a main of
+        photos gives its first photo: a photo repost's footage must show its scene (2026-12-02)."""
         videos = [media for media in main.media if media.kind == "video"]
+        images = [media for media in main.media if media.kind == "image"]
+        if not videos and photo and images:
+            image = root / images[0].location
+            if not image.is_file():
+                return None
+            try:
+                return await self._ports.frames.frame_at(image, 0.0, width=VISION_WIDTH)
+            except FrameError:
+                return None
         path = root / videos[0].location if videos else None
         if path is None or not path.is_file():
             return None

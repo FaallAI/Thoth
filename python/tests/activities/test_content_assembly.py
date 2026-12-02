@@ -376,8 +376,14 @@ def test_production_reads_captions_in_one_pass_and_edges_in_the_band() -> None:
             THOTH_FOOTAGE_ENABLED=False,
             THOTH_EDITOR_DATABASE_URL=None,
             THOTH_SUBTITLE_OCR_MAX_FRAMES=12,
+            THOTH_EMBEDDING_MODEL_DIR=Path("models/embedding"),
+            THOTH_FOOTAGE_STORY_MIN=0.36,
         )
     )
 
     assert isinstance(assembler._ports.decoder, PyAvFrameDecoder)
     assert assembler._ports.bands is assembler._ports.text
+    # A repost's main given to footage (2026-12-02): the recording match runs locally; the topic
+    # judge needs the OpenRouter key.
+    assert type(assembler._ports.matcher).__name__ == "OrbMatcher"
+    assert assembler._ports.topic is None and assembler._story_min == 0.36
