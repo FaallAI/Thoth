@@ -238,6 +238,8 @@ class _Build:
     # The main is a repost whose original was not found (operator, 2026-12-02): a clean original
     # of its recording is kept as the main's replacement instead of rejected as its copy.
     repost_main: bool = False
+    # The post's own account in such a run: the reposter, so its uploads are never originals.
+    reposter: str = ""
 
 
 @dataclass(frozen=True)
@@ -1418,6 +1420,7 @@ class FootageBuilder:
         admitted nothing is left open (None) for the search path."""
         state.phase = "checks"
         state.repost_main = unresolved_repost(inputs.attribution)
+        state.reposter = normalize(main.post.owner_handle) if state.repost_main else ""
         workflow, root = inputs.workflow_id, inputs.artifact_root
         state.main_published = main.post.published_at
         admitted_hashes = await self._verify_admitted(workflow, root, state)
@@ -1844,7 +1847,10 @@ class FootageBuilder:
 
     @staticmethod
     def _original(candidate: CandidateView, state: _Build) -> bool:
-        """A creator's, a traced or an own account's clip (spec 9.4)."""
+        """A creator's, a traced or an own account's clip (spec 9.4). In a repost run the post's
+        own account is the reposter: its uploads are no originals (operator, 2026-12-02)."""
+        if state.reposter and normalize(candidate.owner_handle) == state.reposter:
+            return False
         return candidate.source in ORIGINAL_SOURCES or (
             state.card is not None and is_own_account(candidate.owner_handle, state.card)
         )

@@ -798,3 +798,11 @@ def test_a_plainly_unrelated_clip_never_reaches_the_topic_judge(tmp_path: Path) 
     content = _swap_build(tmp_path, view, main=main, topic=topic)
 
     assert content.main.kind == "images" and topic.states == []
+
+
+def test_the_reposters_own_clip_never_stands_in(tmp_path: Path) -> None:
+    # The post's own account is the reposter: its clip is no source, whatever footage said.
+    matcher = Matcher([87, 87, 87])
+    content = _swap_build(tmp_path, _scene_view(owner_handle="Creator"), matcher=matcher)
+
+    assert content.main.source == "input" and matcher.calls == 0

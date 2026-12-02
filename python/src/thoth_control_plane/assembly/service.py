@@ -56,6 +56,7 @@ from thoth_control_plane.assembly.ports import (
     TopicJudge,
 )
 from thoth_control_plane.assembly.slides import Candidate, analyze_carousel_slides
+from thoth_control_plane.attribution.credit import normalize
 from thoth_control_plane.attribution.matching import summarize_matches
 from thoth_control_plane.attribution.models import SourceAttribution, unresolved_repost
 from thoth_control_plane.attribution.ports import Embedder, Frame, VisualMatcher
@@ -440,8 +441,9 @@ class ContentAssembler:
         it (operator, 2026-12-02); None keeps the repost. Only a clip of the main's own scene
         that shows its object and fits the story is checked. The footage run keeps such a clip
         only from a clean original (the creator, a traced credit, or a person's own account).
-        A video main needs the clip's recording in its frames; a photo main needs the same
-        topic. A failing check keeps the repost."""
+        The post's own account is the reposter, so its clips never stand in. A video main needs
+        the clip's recording in its frames; a photo main needs the same topic. A failing check
+        keeps the repost."""
         if not unresolved_repost(inputs.attribution):
             return None
         report = inputs.report
@@ -454,6 +456,7 @@ class ContentAssembler:
                 item
                 for item in footage
                 if str(item.url) in scenes
+                and normalize(item.owner_handle) != normalize(report.post.owner_handle)
                 and item.shows_object == "yes"
                 and item.story_score >= self._story_min
             ),

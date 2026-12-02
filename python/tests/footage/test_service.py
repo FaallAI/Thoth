@@ -3675,3 +3675,39 @@ async def test_a_photo_post_that_is_no_repost_asks_no_scene(
         context_enabled=True,
     ).build(_inputs(tmp_path, _photo_main(tmp_path)))
     assert judge.references == [None]
+
+
+class SceneJudge(Judge):
+    """Every clip shows the main's scene and its object."""
+
+    async def judge(
+        self,
+        frames: Sequence[Frame],
+        visual: str,
+        *,
+        person: bool = False,
+        reference: Frame | None = None,
+    ) -> FootageAnswer:
+        await super().judge(frames, visual, person=person, reference=reference)
+        return FootageAnswer(kind="footage", shows_object="yes", same_event="yes")
+
+
+async def test_the_reposters_own_upload_never_stands_in_for_its_main(
+    store: FootageStore, tmp_path: Path
+) -> None:  # in a repost run the post's own account is the reposter, not the source
+    own = _own(1, f"{SHOWN} kemang")
+    ports = _copies(MAINREC="rec9", **{str(own.canonical_url): "rec9"})
+    await _builder(
+        store,
+        judge=SceneJudge(),
+        card=Cards(_card()),
+        context_enabled=True,
+        **_creator(CreatorListing(videos=[own], photos=[])),
+        **ports,
+    ).build(_repost_inputs(tmp_path, _video_main(tmp_path)))
+    rows = {c.url: c for c in store.candidates("wf_a")}
+    assert rows[str(own.canonical_url)].source == "creator"
+    assert (rows[str(own.canonical_url)].status, rows[str(own.canonical_url)].reason) == (
+        "rejected",
+        "duplicate",
+    )
