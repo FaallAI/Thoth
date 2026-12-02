@@ -57,6 +57,30 @@ carousel of 3 videos and 6 photos from news aggregator `@trendingbuzz.id`) expos
      embedder skips only the prefilter.
    - Compare finalists against the repost's extra carousel video frames as well as `video[0]` so a
      match on slide 2+ can still replace the main video (`verdict = "replaced"`).
+   - Amended by the operator on 2026-12-02: a repost whose original was not found (verdict
+     `unresolved` for `no_credit`, `no_plausible_candidate`, `no_match` or `discovery_*`; never
+     `frames_failed`, never `original`) gives its main to an admitted footage clip of its own
+     scene, under these gates, all required:
+     - Provenance: only a clean original may stand in, so another repost of the same recording
+       never becomes the main. The footage run already keeps one `same_event` clip, and only from
+       the creator, a traced credit or a story person's own account with at most 15% on-screen
+       text (footage spec 9.4 and 10.6). In such a run, a clean original that copies the main's
+       recording is kept instead of rejected as a duplicate; a copy from any other account stays
+       a duplicate.
+     - The clip shows the object (`shows_object = yes`) and fits the story
+       (`story_score >= THOTH_FOOTAGE_STORY_MIN`, 0.36).
+     - A video repost: attribution's recording match over 12 frames of each video at 360 px, at
+       least 40 inliers on at least 2 repost frames.
+     - A photo repost (operator option A): the footage run asks the scene question against the
+       first photo, and attribution's topic check passes: text similarity of at least 0.2, then
+       Jev `same_topic` of at least 0.6, over the post's caption and slide OCR against the clip's
+       caption and speech.
+     Up to 3 clips are checked, a traced one first, then by story score. The chosen clip leaves the
+     footage list, the main records `source = "footage"` and `match` (what proved it), and the
+     attribution verdict stays `unresolved`. Only the video and its credit move: the main keeps the
+     post's title and caption, which drive the script, figures and comments, and the repost's
+     photos stay in `ContentSet.slides`. Without a matcher or topic judge, or when a
+     check fails, the repost stays the main.
 2. **Carousel photo OCR + object reading (even when `main` is replaced, Operator Option A):**
    - Preserve photo slides in an additive, backward-compatible `ContentSet.slides` list
      (`list[SlideReading]`, default `[]`), keeping `Main` validation untouched.
