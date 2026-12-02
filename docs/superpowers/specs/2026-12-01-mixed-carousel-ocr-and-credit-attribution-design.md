@@ -67,6 +67,9 @@ carousel of 3 videos and 6 photos from news aggregator `@trendingbuzz.id`) expos
        text (footage spec 9.4 and 10.6). In such a run, a clean original that copies the main's
        recording is kept instead of rejected as a duplicate; a copy from any other account stays
        a duplicate.
+     - Never the reposter: in such a run the post's own account is the one that reposted, so its
+       uploads (the `creator` listing included) count as no original in footage, and assembly
+       never lets a clip from that account stand in.
      - The clip shows the object (`shows_object = yes`) and fits the story
        (`story_score >= THOTH_FOOTAGE_STORY_MIN`, 0.36).
      - A video repost: attribution's recording match over 12 frames of each video at 360 px, at
