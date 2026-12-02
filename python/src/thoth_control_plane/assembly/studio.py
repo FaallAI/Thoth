@@ -15,7 +15,13 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import parse_qs, urlsplit, urlunsplit
 
-from thoth_control_plane.assembly.models import ContentSet, Footage, MainOcr, MediaRef
+from thoth_control_plane.assembly.models import (
+    ContentSet,
+    Footage,
+    MainOcr,
+    MediaRef,
+    SlideReading,
+)
 from thoth_control_plane.domain.studio_imports import (
     SourceBlurRegion,
     SourceRole,
@@ -180,9 +186,21 @@ def _footage(built: _Builder, role: SourceRole, clips: list[Footage]) -> None:
         )
 
 
+def _read(reading: SlideReading | None) -> dict[str, Any]:
+    """A photo slide's text, objects and summary for Materials and narration (spec 2026-12-01)."""
+    if reading is None:
+        return {}
+    return {
+        "ocr_text": reading.ocr_text or None,
+        "objects": list(reading.objects),
+        "description": reading.summary or None,
+    }
+
+
 def project_content_set(content_set: ContentSet) -> WorkflowProjection:
     built = _Builder()
     main = content_set.main
+    readings = {reading.media.location: reading for reading in content_set.slides}
     if main.kind == "video":
         media = main.video
     elif main.kind == "images":
@@ -205,6 +223,7 @@ def project_content_set(content_set: ContentSet) -> WorkflowProjection:
             "published_at": main.published_at,
             "engagement": main.engagement or None,
             "verdict": content_set.attribution_verdict,
+            **(_read(readings.get(main.images[0].location)) if main.kind == "images" else {}),
         },
     )
     # Posts and profiles show who and where (spec 2026-10-27, 6.3).
@@ -224,7 +243,22 @@ def project_content_set(content_set: ContentSet) -> WorkflowProjection:
             url=None,
             media=image,
             trim=None,
+            why=_read(readings.get(image.location)),
         )
+    if main.kind == "video":
+        # A video post's photo slides: listed in Materials, never over the video (option A).
+        for order, reading in enumerate(content_set.slides):
+            built.add(
+                "slide",
+                order,
+                title=f"Slide {reading.index}",
+                text=None,
+                platform=None,
+                url=None,
+                media=reading.media,
+                trim=None,
+                why=_read(reading),
+            )
     if main.post_card is not None and main.kind != "card":
         built.add(
             "post_card",

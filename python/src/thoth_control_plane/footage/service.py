@@ -40,7 +40,7 @@ from thoth_control_plane.assembly.ports import (
 )
 from thoth_control_plane.attribution.adapters.frames import DurationError, FrameError, ToolMissing
 from thoth_control_plane.attribution.credit import normalize
-from thoth_control_plane.attribution.models import SourceAttribution
+from thoth_control_plane.attribution.models import SourceAttribution, unresolved_repost
 from thoth_control_plane.attribution.ports import AttributionError, Frame
 from thoth_control_plane.footage.adapters.downloader import ClipError
 from thoth_control_plane.footage.adapters.embedder import cosine
@@ -235,6 +235,11 @@ class _Build:
     ocr_credits: list[tuple[CandidateView, CreditRef]] = field(default_factory=list)
     ocr_traced_count: int = 0
     sectioned: set[str] = field(default_factory=set)
+    # The main is a repost whose original was not found (operator, 2026-12-02): a clean original
+    # of its recording is kept as the main's replacement instead of rejected as its copy.
+    repost_main: bool = False
+    # The post's own account in such a run: the reposter, so its uploads are never originals.
+    reposter: str = ""
 
 
 @dataclass(frozen=True)
@@ -557,17 +562,25 @@ class FootageBuilder:
                     for url in slides
                 ],
             )
-            return await self._check_all(inputs, main, started, state, [CAROUSEL], slides)
+            done = await self._check_all(
+                inputs, main, started, state, [CAROUSEL], slides, finalize=False
+            )
+            if done is not None:
+                return done
+            # Every video slide was rejected: search as for any other post (spec 2026-12-01).
+            run = await asyncio.to_thread(self._store.run, workflow)
 
         card = ContextCard.model_validate(run.context) if run and run.context else None
+        # A carousel that admitted nothing left its run without queries or a card.
+        planning = run is None or (bool(slides) and not run.objects and run.context is None)
         begun = None
-        if run is None and self._context_enabled and self._ports.card is not None:
+        if planning and self._context_enabled and self._ports.card is not None:
             begun = await self._start_context(workflow, main, inputs)
             if state.over:  # a card model that ignored its cancellation came back late
                 raise asyncio.CancelledError
             if begun is not None:
                 card, run = begun
-        if run is None:
+        if planning and begun is None:
             found = await self._objects(main, inputs.attribution)
             if state.over:  # a query model that ignored its cancellation came back late
                 raise asyncio.CancelledError
@@ -576,7 +589,8 @@ class FootageBuilder:
                 await asyncio.to_thread(self._store.finish_run, workflow, "unavailable")
                 return FootageResult(status="unavailable")
             await progress.step("footage.plan_queries", params={"count": len(found)})
-            run = await asyncio.to_thread(self._store.start_run, workflow, found)
+            run = await self._begin(workflow, found)
+        assert run is not None
         objects = run.objects
         if not objects:
             await asyncio.to_thread(self._store.finish_run, workflow, "none")
@@ -620,7 +634,9 @@ class FootageBuilder:
         queries = [obj.query for obj in objects]
         if creators:
             queries.append(creator_query(main.post.owner_handle))
-        return await self._check_all(inputs, main, started, state, queries, {}, people, identity)
+        result = await self._check_all(inputs, main, started, state, queries, {}, people, identity)
+        assert result is not None  # a finalizing check always finishes the run
+        return result
 
     async def _creator(
         self,
@@ -738,6 +754,15 @@ class FootageBuilder:
         )
         return live_videos + admitted_photos
 
+    async def _begin(self, workflow: str, objects: list[FootageObject]) -> RunView:
+        """The run with its queries; a carousel's run already exists without any."""
+        run = await asyncio.to_thread(self._store.start_run, workflow, objects)
+        if objects and not run.objects:
+            await asyncio.to_thread(self._store.add_objects, workflow, objects)
+            run = await asyncio.to_thread(self._store.run, workflow)
+            assert run is not None
+        return run
+
     async def _start_context(
         self, workflow: str, main: SourceReport, inputs: FootageInputs
     ) -> tuple[ContextCard, RunView] | None:
@@ -753,7 +778,7 @@ class FootageBuilder:
             logger.warning("footage context card has no queries; object queries")
             return None
         await progress.step("footage.plan_queries", params={"count": len(objects)})
-        run = await asyncio.to_thread(self._store.start_run, workflow, objects)
+        run = await self._begin(workflow, objects)
         await asyncio.to_thread(self._store.set_context, workflow, card.model_dump())
         logger.info("footage context card people=%d queries=%d", len(card.people), len(objects))
         return card, run
@@ -1388,8 +1413,14 @@ class FootageBuilder:
         carousel: dict[str, PurePosixPath],
         people: frozenset[str] = frozenset(),
         identity: MainIdentity | None = None,
-    ) -> FootageResult:
+        *,
+        finalize: bool = True,
+    ) -> FootageResult | None:
+        """Screen the pending candidates and finish the run; with `finalize` off, a run that
+        admitted nothing is left open (None) for the search path."""
         state.phase = "checks"
+        state.repost_main = unresolved_repost(inputs.attribution)
+        state.reposter = normalize(main.post.owner_handle) if state.repost_main else ""
         workflow, root = inputs.workflow_id, inputs.artifact_root
         state.main_published = main.post.published_at
         admitted_hashes = await self._verify_admitted(workflow, root, state)
@@ -1398,7 +1429,7 @@ class FootageBuilder:
         # A commentary main shows the commentator, not the event: its frame would make Vision
         # read every event clip as commentary (wf_0c1e0f15).
         if state.card is not None and state.card.main_kind != "commentary":
-            state.reference = await self._reference(main, root)
+            state.reference = await self._reference(main, root, photo=state.repost_main)
         candidates = await asyncio.to_thread(self._store.candidates, workflow)
         clips = [c for c in candidates if c.media_kind == "video"]  # photos are checked apart
         pending = [c for c in clips if c.status == "pending"]
@@ -1460,6 +1491,8 @@ class FootageBuilder:
                 )
         photos = await asyncio.to_thread(self._store.admitted, workflow, "image")
         status: FootageStatus = "ok" if total or photos else "none"
+        if status == "none" and not finalize:
+            return None
         if inputs.publish is not None:
             await self._publish(workflow, inputs.publish)
         await asyncio.to_thread(self._store.finish_run, workflow, status)
@@ -1640,14 +1673,24 @@ class FootageBuilder:
             )
         steps[candidate.url] = "hash"
         hashes = [dhash(frame.jpeg) for frame in frames]
-        if is_duplicate(hashes, [main_hashes, *admitted_hashes]):
+        copies_main = is_duplicate(hashes, [main_hashes])
+        if is_duplicate(hashes, admitted_hashes) or (copies_main and not state.repost_main):
             return await self._reject(
                 workflow, root, candidate, location, owned, "duplicate", state, **seen
             )
         steps[candidate.url] = "copy"
         # The heavy reads (frames, ORB, OCR, the main) run before the lock (final review, 3).
         evidence = await self._evidence(candidate, path, state)
-        if evidence is not None and evidence.copies_main:
+        copies_main = copies_main or (evidence is not None and evidence.copies_main)
+        # A repost's main gives way only to a clean original of its scene (operator,
+        # 2026-12-02): another repost of the recording stays a duplicate.
+        stands_in = (
+            state.repost_main
+            and relation == "same_event"
+            and evidence is not None
+            and clean_original(evidence.facts)
+        )
+        if copies_main and not stands_in:
             return await self._reject(
                 workflow, root, candidate, location, owned, "duplicate", state, **seen
             )
@@ -1804,7 +1847,10 @@ class FootageBuilder:
 
     @staticmethod
     def _original(candidate: CandidateView, state: _Build) -> bool:
-        """A creator's, a traced or an own account's clip (spec 9.4)."""
+        """A creator's, a traced or an own account's clip (spec 9.4). In a repost run the post's
+        own account is the reposter: its uploads are no originals (operator, 2026-12-02)."""
+        if state.reposter and normalize(candidate.owner_handle) == state.reposter:
+            return False
         return candidate.source in ORIGINAL_SOURCES or (
             state.card is not None and is_own_account(candidate.owner_handle, state.card)
         )
@@ -2145,9 +2191,19 @@ class FootageBuilder:
             hashes,
         )
 
-    async def _reference(self, main: SourceReport, root: Path) -> Frame | None:
-        """The main's middle frame, or None when it cannot be read."""
+    async def _reference(self, main: SourceReport, root: Path, *, photo: bool) -> Frame | None:
+        """The main's middle frame, or None when it cannot be read. With `photo`, a main of
+        photos gives its first photo: a photo repost's footage must show its scene (2026-12-02)."""
         videos = [media for media in main.media if media.kind == "video"]
+        images = [media for media in main.media if media.kind == "image"]
+        if not videos and photo and images:
+            image = root / images[0].location
+            if not image.is_file():
+                return None
+            try:
+                return await self._ports.frames.frame_at(image, 0.0, width=VISION_WIDTH)
+            except FrameError:
+                return None
         path = root / videos[0].location if videos else None
         if path is None or not path.is_file():
             return None

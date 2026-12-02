@@ -205,3 +205,8 @@ def test_a_subtitle_line_is_no_frame_credit(frames: list[list[str]]) -> None:  #
 
 def test_a_frame_via_credit_still_reads_a_handle() -> None:
     assert frame_credited_source([["via @kompastv"]]) == CreditRef("kompastv", "kompastv", None)
+
+
+def test_frame_credited_source_normalizes_ocr_platform_typos() -> None:
+    ref = frame_credited_source([["TRENDINGBUZZ", "Sumber:TaTok/dubbers17"]])
+    assert ref == CreditRef(account="dubbers17", display="dubbers17", platform="tiktok")

@@ -640,3 +640,72 @@ def test_production_attribution_acquires_only_below_the_scratch_root(tmp_path: P
     from thoth_control_plane.activities.source_attribution import _OnFirstUse
 
     assert _OnFirstUse(_settings(tmp_path))._root is None
+
+
+def _carousel(workflow_id: str = WORKFLOW) -> SourceReport:
+    data = json.loads(_report(workflow_id).model_dump_json())
+    first = data["media"][0]
+    data["media"] = [
+        first,
+        {
+            **first,
+            "media_id": "media_2",
+            "kind": "image",
+            "index": 2,
+            "location": f"reports/{workflow_id}/media/slide-2.jpg",
+            "media_type": "image/jpeg",
+            "bytes": 2000,
+        },
+        {
+            **first,
+            "media_id": "media_3",
+            "index": 3,
+            "location": f"reports/{workflow_id}/media/slide-3.mp4",
+        },
+    ]
+    return SourceReport.model_validate_json(json.dumps(data))
+
+
+def _persist_all(root: Path, store, report: SourceReport) -> None:
+    _persist(root, store, report)
+    for media in report.media[1:]:
+        (root / media.location).write_bytes(b"\x01" * 2000)
+
+
+@pytest.mark.asyncio
+async def test_every_other_carousel_slide_reaches_an_attributor_that_reads_slides(
+    tmp_path: Path, report_store
+) -> None:
+    report = _carousel()
+    _persist_all(tmp_path, report_store, report)
+    seen: list[Any] = []
+
+    class Slides(FakeAttributor):
+        async def identify(self, workflow_id, report, video, *, slides=()):
+            seen.extend((kind, path.name, path.read_bytes()[:1]) for kind, path in slides)
+            return await super().identify(workflow_id, report, video)
+
+    result = await _run(
+        SourceAttributionActivityInput(workflow_id=WORKFLOW),
+        tmp_path,
+        Slides(_replaced(_report(f"{WORKFLOW}-c1"))),
+        report_store,
+    )
+
+    assert result.verdict == "replaced"
+    assert seen == [("image", "slide-2.jpg", b"\x01"), ("video", "slide-3.mp4", b"\x01")]
+
+
+@pytest.mark.asyncio
+async def test_a_three_argument_attributor_still_runs_on_a_carousel(
+    tmp_path: Path, report_store
+) -> None:
+    report = _carousel()
+    _persist_all(tmp_path, report_store, report)
+    attributor = FakeAttributor(_replaced(_report(f"{WORKFLOW}-c1")))
+
+    result = await _run(
+        SourceAttributionActivityInput(workflow_id=WORKFLOW), tmp_path, attributor, report_store
+    )
+
+    assert result.verdict == "replaced" and len(attributor.calls) == 1

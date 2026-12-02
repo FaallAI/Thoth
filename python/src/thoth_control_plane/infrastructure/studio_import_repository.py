@@ -295,7 +295,12 @@ class PostgresStudioImportRepository:
             raise StudioImportDecisionRejected("item_not_attachable")
         if entry.role in OVERLAY_ROLES:
             return _overlay(latest, entry, asset, scene, current)
-        slides = sum(1 for item in current.items if item.role == "slide")
+        # Only an images main plays its slides in turn; a video main's slides wait in Materials.
+        slides = (
+            sum(1 for item in current.items if item.role == "slide")
+            if entry.media_kind == "image"
+            else 0
+        )
         operations: list[EditDocumentOperation] = []
         source_from = 0
         duration = scene.duration_in_frames
@@ -461,7 +466,12 @@ def _overlay(
         if post is not None
         else 0.0
     )
-    if entry.role == "slide":
+    if entry.role == "slide" and main.media_kind == "video":
+        # Over a playing video a slide is b-roll, inside the main scene (spec 2026-12-01).
+        position = None
+        length = min(SLIDE_SECONDS, seconds)
+        at = min((entry.order or 0) * SLIDE_SECONDS, seconds - length)
+    elif entry.role == "slide":
         track, position = "track_main_video", None
         at, length = (entry.order + 1) * SLIDE_SECONDS, SLIDE_SECONDS
     elif entry.role == "post_card":

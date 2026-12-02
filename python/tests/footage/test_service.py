@@ -3538,3 +3538,176 @@ async def test_the_mid_run_cut_reads_only_the_frame_traced_originals(  # final m
     await _trace_ocr(builder, state)
     assert captions.calls == [CEREMONY_URL]
     assert {c.url: c for c in store.candidates("wf_a")}[MEDIUM].status == "pending"
+
+
+async def test_carousel_with_all_subtitle_videos_falls_through_to_normal_search(
+    store: FootageStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # DgZcJZFgVBP, 2026-12-01: every video slide carried subtitles and the run ended "none".
+    from thoth_control_plane.assembly.models import MainOcr
+    from thoth_control_plane.footage import service
+
+    async def ocr(video: Any, *args: Any, **kwargs: Any) -> Any:
+        subtitled = Path(video).name.startswith("slide-")
+        blur = [{"x": 0.1, "y": 0.8, "w": 0.8, "h": 0.1}] if subtitled else []
+        return MainOcr(
+            analyzed_at=NOW,
+            requested_frames=4,
+            valid_frames=4,
+            outcome="subtitle" if subtitled else "clean",
+            trim_start=0.0,
+            mute_audio=subtitled,
+            subtitle_blur=blur,
+        )
+
+    monkeypatch.setattr(service, "analyze_main_ocr", ocr)
+    _slides(tmp_path, 3)
+    search = Search(_hits(_video(1)))
+
+    result = await _builder(store, search=search).build(_inputs(tmp_path, _report(slides=3)))
+
+    assert result.status == "ok" and result.admitted == 1
+    assert result.rejected == {"subtitle": 2}
+    assert search.calls
+    run = store.run("wf_a")
+    assert run is not None and [o.query for o in run.objects] == [
+        "banjir kemang",
+        "mobil terendam kemang",
+    ]
+    assert {c.source for c in store.admitted("wf_a")} == {"search"}
+
+
+# A repost's main may be replaced by footage of its own recording (operator, 2026-12-02).
+
+
+def _repost_inputs(tmp_path: Path, main: SourceReport, reason: str = "no_match") -> FootageInputs:
+    from dataclasses import replace
+
+    from thoth_control_plane.attribution.models import AttributedPost, SourceAttribution
+
+    verdict = SourceAttribution(
+        workflow_id="wf_a",
+        input=AttributedPost(
+            platform=main.source.platform,
+            canonical_url=main.source.canonical_url,
+            owner_handle=main.post.owner_handle,
+        ),
+        verdict="unresolved",
+        reason=reason,
+    )
+    return replace(_inputs(tmp_path, main), attribution=verdict)
+
+
+def _copy_builder(store: FootageStore, clip: DiscoveredVideo) -> Any:
+    ports = _copies(MAINREC="rec9", **{str(clip.canonical_url): "rec9"})
+    return _builder(
+        store,
+        search=Search(_hits(clip, query="Mutant USS Denny Sumargo")),
+        judge=_same_event_judge(),
+        card=Cards(_card()),
+        context_enabled=True,
+        **ports,
+    )
+
+
+async def test_a_repost_run_keeps_a_clean_original_copy_of_its_main(
+    store: FootageStore, tmp_path: Path
+) -> None:
+    own = _video(1, caption=SHOWN, owner="dennysumargo")
+    await _copy_builder(store, own).build(_repost_inputs(tmp_path, _video_main(tmp_path)))
+    assert _relations(store) == {_url(1, "dennysumargo"): "same_event"}
+
+
+async def test_a_copy_of_the_main_from_another_account_stays_a_duplicate(
+    store: FootageStore, tmp_path: Path
+) -> None:  # another repost of the same recording never stands in for the main
+    recap = _video(2, caption=SHOWN)
+    await _copy_builder(store, recap).build(_repost_inputs(tmp_path, _video_main(tmp_path)))
+    rows = {c.url: c for c in store.candidates("wf_a")}
+    assert (rows[_url(2)].status, rows[_url(2)].reason) == ("rejected", "duplicate")
+
+
+async def test_outside_a_repost_run_a_copy_of_the_main_stays_a_duplicate(
+    store: FootageStore, tmp_path: Path
+) -> None:
+    own = _video(1, caption=SHOWN, owner="dennysumargo")
+    await _copy_builder(store, own).build(_inputs(tmp_path, _video_main(tmp_path)))
+    rows = {c.url: c for c in store.candidates("wf_a")}
+    assert rows[_url(1, "dennysumargo")].reason == "duplicate"
+
+
+def _photo_main(tmp_path: Path) -> SourceReport:
+    media = tmp_path / "reports" / "wf_a" / "media"
+    media.mkdir(parents=True, exist_ok=True)
+    for n in (1, 2):
+        (media / f"{n}.jpg").write_bytes(f"PHOTO{n}".encode() * 50)
+    return support_report(
+        url="https://www.instagram.com/p/DgZcJZFgVBP/",
+        owner="akun",
+        text="Banjir besar di Kemang pagi ini",
+        media="images",
+    )
+
+
+async def test_a_photo_repost_asks_the_scene_against_its_first_photo(
+    store: FootageStore, tmp_path: Path
+) -> None:
+    judge = Judge()
+    await _builder(
+        store,
+        search=Search(_hits(_video(1, caption=SHOWN), query="Mutant USS Denny Sumargo")),
+        judge=judge,
+        card=Cards(_card()),
+        context_enabled=True,
+    ).build(_repost_inputs(tmp_path, _photo_main(tmp_path)))
+    assert judge.references and all(frame is not None for frame in judge.references)
+
+
+async def test_a_photo_post_that_is_no_repost_asks_no_scene(
+    store: FootageStore, tmp_path: Path
+) -> None:
+    judge = Judge()
+    await _builder(
+        store,
+        search=Search(_hits(_video(1, caption=SHOWN), query="Mutant USS Denny Sumargo")),
+        judge=judge,
+        card=Cards(_card()),
+        context_enabled=True,
+    ).build(_inputs(tmp_path, _photo_main(tmp_path)))
+    assert judge.references == [None]
+
+
+class SceneJudge(Judge):
+    """Every clip shows the main's scene and its object."""
+
+    async def judge(
+        self,
+        frames: Sequence[Frame],
+        visual: str,
+        *,
+        person: bool = False,
+        reference: Frame | None = None,
+    ) -> FootageAnswer:
+        await super().judge(frames, visual, person=person, reference=reference)
+        return FootageAnswer(kind="footage", shows_object="yes", same_event="yes")
+
+
+async def test_the_reposters_own_upload_never_stands_in_for_its_main(
+    store: FootageStore, tmp_path: Path
+) -> None:  # in a repost run the post's own account is the reposter, not the source
+    own = _own(1, f"{SHOWN} kemang")
+    ports = _copies(MAINREC="rec9", **{str(own.canonical_url): "rec9"})
+    await _builder(
+        store,
+        judge=SceneJudge(),
+        card=Cards(_card()),
+        context_enabled=True,
+        **_creator(CreatorListing(videos=[own], photos=[])),
+        **ports,
+    ).build(_repost_inputs(tmp_path, _video_main(tmp_path)))
+    rows = {c.url: c for c in store.candidates("wf_a")}
+    assert rows[str(own.canonical_url)].source == "creator"
+    assert (rows[str(own.canonical_url)].status, rows[str(own.canonical_url)].reason) == (
+        "rejected",
+        "duplicate",
+    )

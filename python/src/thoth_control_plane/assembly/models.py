@@ -27,6 +27,7 @@ MAX_COMMENTS = 12
 MAX_FIGURES = 5
 MAX_FOOTAGE = 8  # spec 2026-11-15, 10.6
 MAX_PHOTOS = 3
+MAX_SLIDES = 20  # a carousel holds at most 20 items
 FootageStatus = Literal["ok", "none", "disabled", "unavailable"]
 OCR_ANALYZER_VERSION = "subtitle-classifier-v1"
 EDGE = 1e-9  # envelope clamping can land a hair past 1.0
@@ -104,7 +105,9 @@ class MainOcr(StrictModel):
 
 
 class Main(StrictModel):
-    source: Literal["input", "original"]
+    # "footage": a repost whose original was not found, given to footage of its own scene
+    # (operator, 2026-12-02); `match` says what proved it.
+    source: Literal["input", "original", "footage"]
     url: HttpUrl
     platform: Platform
     title: Annotated[str, Field(max_length=120)] = ""
@@ -121,6 +124,7 @@ class Main(StrictModel):
     post_card: PostCardRef | None = None
     profile_page: MediaRef | None = None
     ocr: MainOcr | None = None
+    match: Annotated[str, Field(max_length=300)] | None = None
 
     @model_validator(mode="after")
     def media_matches_kind(self) -> Main:
@@ -203,6 +207,26 @@ class Photo(StrictModel):
         return self
 
 
+class SlideReading(StrictModel):
+    """A carousel photo slide and what it says and shows (spec 2026-12-01): local OCR text and
+    the vision model's objects and summary, empty when vision was unavailable."""
+
+    index: Annotated[int, Field(ge=1, le=100)]
+    media: MediaRef
+    source: Literal["input", "original"] = "input"
+    ocr_text: Annotated[str, Field(max_length=2_000)] = ""
+    objects: Annotated[list[Annotated[str, Field(max_length=60)]], Field(max_length=20)] = Field(
+        default_factory=list
+    )
+    summary: Annotated[str, Field(max_length=500)] = ""
+
+    @model_validator(mode="after")
+    def an_image(self) -> SlideReading:
+        if not self.media.media_type.startswith("image/"):
+            raise ValueError("a slide reading is of an image")
+        return self
+
+
 class ContentSet(StrictModel):
     schema_version: Literal[1] = 1
     workflow_id: OpaqueId
@@ -214,6 +238,8 @@ class ContentSet(StrictModel):
     footage: list[Footage] = Field(default_factory=list, max_length=MAX_FOOTAGE)
     footage_status: FootageStatus = "disabled"
     photos: list[Photo] = Field(default_factory=list, max_length=MAX_PHOTOS)
+    # Carousel photo slides, kept even when the main is a video (spec 2026-12-01).
+    slides: list[SlideReading] = Field(default_factory=list, max_length=MAX_SLIDES)
     # Assembled with the style A materials (spec 5c-2): only then does Studio list a missing
     # post card or profile page as "Not captured"; an older set never had them to miss.
     style_a: bool = False

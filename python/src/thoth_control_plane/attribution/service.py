@@ -44,6 +44,7 @@ from thoth_control_plane.attribution.ports import (
     DecisionModel,
     Diarizer,
     Discoverer,
+    Embedder,
     Frame,
     FrameSource,
     MotionProbe,
@@ -63,9 +64,12 @@ from thoth_control_plane.attribution.reaction import (
     subject_moves,
 )
 from thoth_control_plane.attribution.scenes import Shot, label, shots, vision_frames
+from thoth_control_plane.footage.adapters.embedder import cosine
 
 logger = logging.getLogger(__name__)
 T = TypeVar("T")
+# A carousel item beside the main video: what it is and where its file is (spec 2026-12-01).
+Slide = tuple[Literal["video", "image"], Path]
 
 
 @dataclass(frozen=True)
@@ -102,6 +106,11 @@ class Tuning:
     min_engagement_age_hours: float = 6.0
     # Spec 5.8: frame change above this inside a subject shot means it is not a still image.
     still_threshold: float = 0.02
+    # With no repost frames to match, a candidate must cover the same topic (operator,
+    # 2026-12-01): below the floor the texts are plainly unrelated and the paid judge is skipped.
+    topic_floor: float = 0.2
+    topic_threshold: float = 0.6
+    topic_chars: int = 4000
 
 
 DEFAULT_TUNING = Tuning()
@@ -120,6 +129,7 @@ class AttributionPorts:
     transcriber: Transcriber
     diarizer: Diarizer
     motion: MotionProbe
+    embedder: Embedder | None = None
 
 
 @dataclass(frozen=True)
@@ -145,6 +155,9 @@ class _Finalist:
     matched_frames: int = 0
     inliers: int | None = None
     rejected: str | None = None
+    # The topic check of an unmeasured finalist: the judge's probability and the text similarity.
+    topic: float | None = None
+    similarity: float | None = None
 
 
 class SourceAttributor:
@@ -165,27 +178,44 @@ class SourceAttributor:
         return self._ports
 
     async def identify(
-        self, workflow_id: str, report: SourceReport, video: Path | None
+        self,
+        workflow_id: str,
+        report: SourceReport,
+        video: Path | None,
+        *,
+        slides: Sequence[Slide] = (),
     ) -> AttributionOutcome:
-        outcome = await self._identify(workflow_id, report, video)
+        outcome = await self._identify(workflow_id, report, video, slides)
         # The verdict write leaves the event loop (`step` runs it on a worker thread):
         # on the loop thread the insert would block heartbeats and every other activity.
         await progress.step("attribution.verdict", params={"verdict": outcome.attribution.verdict})
         return outcome
 
     async def _identify(
-        self, workflow_id: str, report: SourceReport, video: Path | None
+        self, workflow_id: str, report: SourceReport, video: Path | None, slides: Sequence[Slide]
     ) -> AttributionOutcome:
         frames = await self._frames(video)
         if video is not None and not frames:
             # The video exists but sampling failed: no evidence, so no verdict on the source.
             return self._finish(workflow_id, report, "unresolved", [], reason="frames_failed")
+        # Every other carousel item is read too: a credit is often printed on later slides
+        # only, and the original can match a later video slide (spec 2026-12-01).
+        slide_frames: list[Frame] = []
+        to_read = [frame for frame in frames if frame.second < self._tuning.credit_seconds]
+        for kind, path in slides:
+            if kind == "image":
+                image = await self._guard(asyncio.to_thread(path.read_bytes), "slide")
+                if image:
+                    to_read.append(Frame(0.0, image))
+                continue
+            sampled = await self._frames(path, self._tuning.candidate_seconds)
+            slide_frames += sampled
+            to_read += [frame for frame in sampled if frame.second < self._tuning.credit_seconds]
         lines: list[str] = []
-        if frames:
+        if to_read:
             await progress.step("attribution.read_text")
-        for frame in frames:
-            if frame.second < self._tuning.credit_seconds:
-                lines += [box.text for box in await self._read(frame)]
+        for frame in to_read:
+            lines += [box.text for box in await self._read(frame)]
         cover, labelled = await self._cover(frames, video)
         owner = report.post.owner_handle
         caption_handles = credit.text_handles(report.post.text)
@@ -193,10 +223,14 @@ class SourceAttributor:
         read_by_vision = credit.vision_handles(cover.handles) if cover is not None else []
         options = credit.credit_options(caption_handles, [*found_in_frames, *read_by_vision], owner)
         evidence = _text_evidence(caption_handles, found_in_frames, read_by_vision, owner, cover)
+        # Only a credit burned into a frame or slide marks another creator's clip; creators
+        # credit the clip they react to in the caption (operator, 2026-12-01).
+        credited = credit.has_third_party_credit("", lines, owner)
         if (
             cover is not None
             and video is not None
             and cover.reaction_shape != "none"
+            and not _repost_shaped(cover, credited)
             and await self._reaction(report, video, frames, cover, labelled, lines, evidence)
         ):
             return self._finish(workflow_id, report, "original", evidence, confidence="high")
@@ -213,7 +247,9 @@ class SourceAttributor:
                 confidence="high" if decided.by_model else "low",
             )
 
-        platform: Platform = decided.platform or report.source.platform
+        platform: Platform = (
+            decided.platform or _credited_platform(decided.handle, lines) or report.source.platform
+        )
         counts: Counter[str] = Counter()
         if not self._ports.discoverer.supports(platform):
             return self._finish(
@@ -266,7 +302,10 @@ class SourceAttributor:
         ]
         winner: _Finalist | None = None
         try:
-            winner = await self._evaluate(finalists, await self._prepare(frames))
+            topic = "\n".join([report.post.text, *lines])[: self._tuning.topic_chars]
+            winner = await self._evaluate(
+                finalists, await self._prepare([*frames, *slide_frames]), topic
+            )
         finally:
             # Also on cancellation: an acquired finalist is a directory of media on disk.
             for finalist in finalists:
@@ -289,7 +328,7 @@ class SourceAttributor:
                     f"{winner.matched_frames} repost frames hold it, up to {winner.inliers} inliers"
                 )
                 if winner.inliers is not None
-                else "match_unmeasured",
+                else _topic_detail(winner),
             )
         )
         source = AttributedPost(
@@ -470,14 +509,17 @@ class SourceAttributor:
         )
         return call.original
 
-    async def _evaluate(self, finalists: list[_Finalist], repost: object) -> _Finalist | None:
+    async def _evaluate(
+        self, finalists: list[_Finalist], repost: object, topic: str
+    ) -> _Finalist | None:
         step = max(1, self._tuning.finalist_concurrency)
         for start in range(0, len(finalists), step):
             batch = finalists[start : start + step]
             # Every finalist settles before an error leaves, so the `finally` in `_identify`
             # sees (and discards) each one it acquired.
             results = await asyncio.gather(
-                *(self._check(finalist, repost) for finalist in batch), return_exceptions=True
+                *(self._check(finalist, repost, topic) for finalist in batch),
+                return_exceptions=True,
             )
             for result in results:
                 if isinstance(result, BaseException):
@@ -487,7 +529,10 @@ class SourceAttributor:
             await progress.step(
                 "attribution.compare_frames", n=start + len(batch), total=len(finalists)
             )
-            if any(f.rejected is None and f.inliers is not None for f in batch):
+            # A measured match, or an unmeasured one on the same topic, ends the search.
+            if any(
+                f.rejected is None and (f.inliers is not None or f.topic is not None) for f in batch
+            ):
                 break
         accepted = [f for f in finalists if f.checked and f.rejected is None]
         measured = [f for f in accepted if f.inliers is not None]
@@ -495,7 +540,7 @@ class SourceAttributor:
             return max(measured, key=lambda f: f.inliers or 0)
         return accepted[0] if accepted else None
 
-    async def _check(self, finalist: _Finalist, repost: object) -> None:
+    async def _check(self, finalist: _Finalist, repost: object, topic: str) -> None:
         finalist.checked = True
         acquired = await self._guard(
             self._ports.acquirer.acquire(finalist.candidate_id, str(finalist.video.canonical_url)),
@@ -537,6 +582,35 @@ class SourceAttributor:
             readings.append(await self._read(frame))
         if looks_like_burned_in_speech(readings):
             finalist.rejected = "reaction"
+            return
+        if not await self._on_topic(finalist, acquired, topic):
+            finalist.rejected = "off_topic"
+
+    async def _on_topic(self, finalist: _Finalist, acquired: AcquiredCandidate, topic: str) -> bool:
+        """No repost frames to match (operator, 2026-12-01): the candidate replaces the post only
+        when its caption and speech cover the same topic as the post's caption and photo text."""
+        said = ""
+        if acquired.video is not None:
+            transcript = await self._guard_tool(
+                self._ports.transcriber.transcribe(
+                    acquired.video, seconds=self._tuning.transcript_seconds
+                )
+            )
+            said = " ".join(segment.text for segment in transcript.segments)
+        text = f"{acquired.report.post.text}\n{said}".strip()[: self._tuning.topic_chars]
+        if not text or not topic.strip():
+            return False
+        if self._ports.embedder is not None:
+            vectors = await self._guard(self._ports.embedder.embed([topic, text]), "embedding")
+            if vectors:
+                finalist.similarity = max(0.0, min(1.0, cosine(vectors[0], vectors[1])))
+                if finalist.similarity < self._tuning.topic_floor:
+                    return False
+        await progress.step("attribution.ask_vision")
+        finalist.topic = await self._ports.decisions.same_topic(
+            {"repost_text": topic, "candidate_text": text}
+        )
+        return finalist.topic >= self._tuning.topic_threshold
 
     async def _frames(self, video: Path | None, seconds: float | None = None) -> list[Frame]:
         if video is None:
@@ -624,6 +698,35 @@ class SourceAttributor:
         return AttributionOutcome(
             self._attribution(workflow_id, report, verdict, evidence, **fields)  # type: ignore[arg-type]
         )
+
+
+def _repost_shaped(cover: CoverReading, credited: bool) -> bool:
+    """A reaction that cannot be an original: it names a third-party source, or it lays a text
+    or image post out with no creator on screen (a news card, spec 2026-12-01)."""
+    creatorless = cover.subject_media in ("text", "image") and not any(
+        shown in ("creator", "both") for shown in cover.shows
+    )
+    return credited or creatorless
+
+
+def _credited_platform(handle: str, lines: list[str]) -> Platform | None:
+    """The platform a frame credit names beside the chosen handle ("Sumber:TikTok/x")."""
+    key = credit.normalize(handle)
+    return next(
+        (
+            platform
+            for found, platform in credit.frame_explicit_credits(lines)
+            if credit.normalize(found) == key
+        ),
+        None,
+    )
+
+
+def _topic_detail(winner: _Finalist) -> str:
+    if winner.topic is None:
+        return "match_unmeasured"
+    similarity = "" if winner.similarity is None else f", text similarity {winner.similarity:.2f}"
+    return f"no frames to match; same topic {winner.topic:.2f}{similarity}"
 
 
 def _outcome(finalist: _Finalist) -> str:

@@ -304,3 +304,25 @@ def test_a_photo_must_be_an_image() -> None:
 
 def test_footage_may_come_from_the_creator() -> None:
     assert "creator" in Footage.model_fields["source"].annotation.__args__
+
+
+def test_content_set_defaults_slides_empty_for_legacy_payloads() -> None:
+    assert parse(content_set()).slides == []
+
+
+def test_a_content_set_keeps_its_slide_readings() -> None:
+    data = content_set()
+    image = {**VIDEO, "location": "reports/wf_a/media/slide-2.jpg", "media_type": "image/jpeg"}
+    del image["duration_seconds"]
+    data["slides"] = [
+        {"index": 2, "media": image, "ocr_text": "Sumber:TikTok/dubbers17", "objects": ["phone"]}
+    ]
+    slide = parse(data).slides[0]
+    assert (slide.index, slide.source, slide.summary) == (2, "input", "")
+
+
+def test_slide_reading_rejects_video_media_ref() -> None:
+    from thoth_control_plane.assembly.models import SlideReading
+
+    with pytest.raises(ValidationError, match="image"):
+        SlideReading.model_validate_json(json.dumps({"index": 1, "media": VIDEO}))

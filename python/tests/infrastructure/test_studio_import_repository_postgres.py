@@ -574,3 +574,47 @@ async def test_a_vertical_main_video_stays_as_before(
 
     clip = clip_of(saved(), "clip_main_000")
     assert clip["fit"] == "cover" and "background" not in clip
+
+
+@needs_postgres
+async def test_a_slide_attached_over_a_video_main_goes_on_the_b_roll(
+    imports: PostgresStudioImportRepository,
+) -> None:
+    from tests.domain.test_studio_imports import item
+
+    projection = StudioSourceProjection.model_validate(
+        {
+            "items": [
+                item("main", 0),
+                item("slide", 0, media_kind="image", source_url=None, platform=None),
+            ],
+            "unsupported": [],
+        }
+    )
+    # Left unresolved as a draft from before video mains excluded their slides would hold it.
+    listed = [
+        entry.model_copy(update={"disposition": "unresolved"}) for entry in inventory(projection)
+    ]
+    await imports.create_draft(
+        project_id=PROJECT,
+        source_key=source_key(projection),
+        idempotency_key="open-1",
+        document=build_studio_draft(PROJECT, DOCUMENT, projection),
+        inventory=listed,
+    )
+    seed_asset(duration=300)
+    seed_asset("asset_slide", kind="image", duration=None, size=(1080, 1350))
+    await resolve(imports, "main_000", attach())
+
+    await resolve(imports, "slide_000", attach("asset_slide"), base_revision=2)
+
+    document = saved(3)
+    clip = clip_of(document, "clip_slide_000")
+    scene = scene_of(document, "scene_001")
+    assert clip["track_id"] == "track_b_roll"
+    assert clip["from_frame"] >= scene["start_frame"]
+    assert (
+        clip["from_frame"] + clip["duration_in_frames"]
+        <= scene["start_frame"] + scene["duration_in_frames"]
+    )
+    assert clip_of(document, "clip_main_000").get("fit") != "contain"
