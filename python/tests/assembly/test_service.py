@@ -902,3 +902,49 @@ def test_a_missing_later_carousel_video_keeps_the_repost_main(tmp_path: Path) ->
     )
 
     assert content.main.source == "input"
+
+
+class OverlayText:
+    async def read(self, frame: Frame) -> list[TextBox]:
+        return [TextBox("TRENDINGBUZZ", 0.6, 0.95)]
+
+
+class MaskedAssemblyMatcher:
+    def __init__(self, matrix_rows: list[list[int]]) -> None:
+        self.matrix_rows = matrix_rows
+
+    async def prepare(self, frames: Any) -> list[bytes]:
+        return [frame.jpeg for frame in frames]
+
+    async def compare(self, repost: Any, candidate: Any) -> list[int]:
+        return [12, 14, 9]
+
+    async def prepare_masked(self, frames: Any, boxes: Any = None, *, step: int = 1) -> list[bytes]:
+        return [frame.jpeg for frame in frames]
+
+    async def matrix(self, a: Any, b: Any) -> list[list[int]]:
+        return self.matrix_rows
+
+
+def test_assembly_stand_in_falls_back_to_masked_is_copy_and_rejects_static_wall(
+    tmp_path: Path,
+) -> None:
+    aligned = [[90, 4, 5, 4], [5, 85, 4, 5], [4, 5, 92, 4]]
+    wall = [[41, 37, 38, 36], [38, 40, 36, 39], [37, 38, 41, 35]]
+
+    ok = _swap_build(
+        tmp_path,
+        _scene_view(),
+        matcher=MaskedAssemblyMatcher(aligned),  # type: ignore[arg-type]
+        text=OverlayText(),
+    )
+    assert ok.main.source == "footage"
+    assert ok.main.match == "same recording: 3 repost frames hold it, up to 92 inliers"
+
+    rejected = _swap_build(
+        tmp_path,
+        _scene_view(),
+        matcher=MaskedAssemblyMatcher(wall),  # type: ignore[arg-type]
+        text=OverlayText(),
+    )
+    assert rejected.main.source == "input"

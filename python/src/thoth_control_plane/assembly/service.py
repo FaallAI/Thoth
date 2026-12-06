@@ -63,6 +63,7 @@ from thoth_control_plane.attribution.ports import Embedder, Frame, VisualMatcher
 from thoth_control_plane.attribution.service import DEFAULT_TUNING
 from thoth_control_plane.domain.narration import TranscriptSegment
 from thoth_control_plane.footage.adapters.embedder import cosine
+from thoth_control_plane.footage.recording import MIN_INLIERS, is_copy
 
 logger = logging.getLogger(__name__)
 HEADLINE_PREFIX = "headline: "
@@ -74,6 +75,10 @@ FiguresStatus = Literal["ok", "none", "unavailable"]
 STAND_IN_CHECKS = 3
 MATCH_FRAMES = 12
 MATCH_WIDTH = 360
+# The text-masked fallback (spec 2026-12-06 overlaid repost, goal 2), at 1 fps: each repost
+# video's first seconds against the clip's first minute.
+MASKED_REPOST_SECONDS = 15
+MASKED_CANDIDATE_SECONDS = 60
 
 
 class FootageReader(Protocol):
@@ -514,12 +519,57 @@ class ContentAssembler:
             )
             if summary is None or summary[0] < DEFAULT_TUNING.min_matched_frames:
                 continue
-            where = "" if position == 0 else f" (slide {video.index})"
-            return (
-                f"same recording{where}: {summary[0]} repost frames hold it,"
-                f" up to {summary[1]} inliers"
-            )
+            return _recording_match(position, video, summary[0], summary[1])
+        return await self._masked_recording(root, videos, clip, item)
+
+    async def _masked_recording(
+        self, root: Path, videos: Sequence[MaterializedMedia], clip: Path, item: Footage
+    ) -> str | None:
+        """A repost's pasted text can hold nearly every ORB corner: with each repost video's
+        text masked, it must still line up in time with the clip (`is_copy`), which a static
+        wall filmed twice never does. Only a video with text is tried again."""
+        matcher: Any = self._ports.matcher
+        if not (hasattr(matcher, "prepare_masked") and hasattr(matcher, "matrix")):
+            return None
+        candidate = await matcher.prepare_masked(
+            await self._sample_1fps(clip, item.video.duration_seconds, MASKED_CANDIDATE_SECONDS),
+            None,
+            step=1,
+        )
+        if not candidate:
+            return None
+        for position, video in enumerate(videos):
+            try:
+                frames = await self._sample_1fps(
+                    _video_path(root, _media_ref(video)),
+                    video.duration_seconds,
+                    MASKED_REPOST_SECONDS,
+                )
+                boxes = [await self._ports.text.read(frame) for frame in frames]
+                if not any(boxes):
+                    continue
+                repost = await matcher.prepare_masked(frames, boxes, step=1)
+                rows = await matcher.matrix(repost, candidate) if repost else []
+            except Exception as error:
+                logger.warning(
+                    "repost video unreadable for the masked stand-in check index=%d error=%s",
+                    video.index,
+                    type(error).__name__,
+                )
+                continue
+            if rows and is_copy(rows):
+                held = sum(1 for row in rows if row and max(row) >= MIN_INLIERS)
+                best = max(max(row) for row in rows if row)
+                return _recording_match(position, video, held, best)
         return None
+
+    async def _sample_1fps(self, video: Path, duration: float | None, limit: int) -> list[Frame]:
+        seconds = duration or await self._ports.probe.duration(video)
+        count = max(1, min(int(seconds), limit))
+        return [
+            await self._ports.frames.frame_at(video, n + 0.5, width=MATCH_WIDTH)
+            for n in range(count)
+        ]
 
     async def _sample(self, video: Path, duration: float | None) -> list[Frame]:
         seconds = duration or await self._ports.probe.duration(video)
@@ -615,3 +665,8 @@ class ContentAssembler:
         figures = normalize_figures(answer)
         await progress.step("assembly.find_figures", params={"count": len(figures)})
         return figures, "ok" if figures else "none"
+
+
+def _recording_match(position: int, video: MaterializedMedia, held: int, best: int) -> str:
+    where = "" if position == 0 else f" (slide {video.index})"
+    return f"same recording{where}: {held} repost frames hold it, up to {best} inliers"

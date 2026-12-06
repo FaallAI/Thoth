@@ -962,3 +962,74 @@ async def test_the_fourth_finalist_matches_by_topic_rank_and_records_platform() 
     assert str(outcome.attribution.source.canonical_url) == _url(5)
     details = {item.detail for item in outcome.attribution.evidence}
     assert "credit platform tiktok" in details
+
+
+class MaskedCopyMatcher:
+    """Unmasked compare misses (overlay took the keypoints); masked 1 fps matrix exposes rows."""
+
+    def __init__(self, matrix_rows: list[list[int]]) -> None:
+        self.matrix_rows = matrix_rows
+        self.masked_calls = 0
+
+    async def prepare(self, frames: Any) -> str:
+        return "unmasked"
+
+    async def compare(self, repost: Any, candidate: Any) -> list[int]:
+        return [12, 15, 9]
+
+    async def prepare_masked(self, frames: Any, boxes: Any = None, *, step: int = 1) -> list[str]:
+        if boxes is not None:
+            self.masked_calls += 1
+        return [f"f{i}" for i in range(len(frames))]
+
+    async def matrix(self, a: Any, b: Any) -> list[list[int]]:
+        return self.matrix_rows
+
+
+@pytest.mark.asyncio
+async def test_masked_repost_matching_accepts_aligned_peaks_and_rejects_a_static_wall() -> None:
+    boxes = {i: [["TRENDINGBUZZ", 0.6, 0.95]] for i in range(5)}
+    case = _case()
+    case["frames"]["repost"] = _frames(5, boxes)
+    aligned = [
+        [95, 5, 4, 6, 3],
+        [4, 88, 6, 5, 4],
+        [5, 6, 92, 4, 5],
+        [6, 4, 5, 79, 6],
+    ]
+    static_wall = [
+        [41, 36, 38, 35, 39],
+        [37, 40, 35, 38, 36],
+        [39, 35, 41, 37, 38],
+        [36, 38, 37, 40, 35],
+    ]
+
+    ports_ok = replay_ports(case)
+    object.__setattr__(ports_ok, "matcher", MaskedCopyMatcher(aligned))
+    ok = await SourceAttributor(ports_ok, Tuning(finalist_concurrency=1)).identify(
+        "wf_ref", parse_report(_report()), VIDEO
+    )
+    assert ok.attribution.verdict == "replaced"
+
+    ports_wall = replay_ports(case)
+    object.__setattr__(ports_wall, "matcher", MaskedCopyMatcher(static_wall))
+    wall = await SourceAttributor(ports_wall, Tuning(finalist_concurrency=1)).identify(
+        "wf_ref", parse_report(_report()), VIDEO
+    )
+    assert (wall.attribution.verdict, wall.attribution.reason) == ("unresolved", "no_match")
+
+
+@pytest.mark.asyncio
+async def test_repost_frames_without_text_boxes_skip_masked_preparation() -> None:
+    case = _case()
+    case["frames"]["repost"] = _frames(4)  # zero OCR boxes on every frame
+    ports = replay_ports(case)
+    matcher = MaskedCopyMatcher([[95, 5, 4], [4, 90, 5], [5, 4, 88]])
+    object.__setattr__(ports, "matcher", matcher)
+    report = _report(text=f"cr: @{SOURCE}")
+
+    outcome = await SourceAttributor(ports, Tuning(finalist_concurrency=1)).identify(
+        "wf_ref", parse_report(report), VIDEO
+    )
+    assert outcome.attribution.verdict == "unresolved"
+    assert matcher.masked_calls == 0

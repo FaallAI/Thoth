@@ -13,10 +13,10 @@ import asyncio
 import logging
 from collections import Counter
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal, TypeVar
+from typing import Any, Literal, TypeVar
 
 from thoth_control_plane import progress
 from thoth_control_plane.acquisition.models import DiscoveredVideo, SourceReport
@@ -65,9 +65,14 @@ from thoth_control_plane.attribution.reaction import (
 )
 from thoth_control_plane.attribution.scenes import Shot, label, shots, vision_frames
 from thoth_control_plane.footage.adapters.embedder import cosine
+from thoth_control_plane.footage.recording import MIN_INLIERS, is_copy
 
 logger = logging.getLogger(__name__)
 T = TypeVar("T")
+# The text-masked fallback (spec 2026-12-06 overlaid repost, goal 2): each repost video's
+# first seconds against the candidate's first minute, both at 1 fps.
+MASKED_REPOST_SECONDS = 15.0
+MASKED_CANDIDATE_SECONDS = 60.0
 # A carousel item beside the main video: what it is and where its file is (spec 2026-12-01).
 Slide = tuple[Literal["video", "image"], Path]
 
@@ -161,6 +166,21 @@ class _Finalist:
     similarity: float | None = None
 
 
+@dataclass
+class _MaskedRepost:
+    """Each repost video's frames, the OCR already read on them, and their text-masked
+    features, built once on the first finalist that needs them."""
+
+    videos: list[list[Frame]]
+    read: dict[int, list[TextBox]]  # id(frame): its boxes
+    features: list[Any] | None = None
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+
+def _supports_masked(matcher: object) -> bool:
+    return hasattr(matcher, "prepare_masked") and hasattr(matcher, "matrix")
+
+
 class SourceAttributor:
     def __init__(
         self,
@@ -202,6 +222,7 @@ class SourceAttributor:
         # Every other carousel item is read too: a credit is often printed on later slides
         # only, and the original can match a later video slide (spec 2026-12-01).
         slide_frames: list[Frame] = []
+        videos = [frames]
         to_read = [frame for frame in frames if frame.second < self._tuning.credit_seconds]
         for kind, path in slides:
             if kind == "image":
@@ -211,12 +232,16 @@ class SourceAttributor:
                 continue
             sampled = await self._frames(path, self._tuning.candidate_seconds)
             slide_frames += sampled
+            videos.append(sampled)
             to_read += [frame for frame in sampled if frame.second < self._tuning.credit_seconds]
         lines: list[str] = []
         if to_read:
             await progress.step("attribution.read_text")
+        read: dict[int, list[TextBox]] = {}
         for frame in to_read:
-            lines += [box.text for box in await self._read(frame)]
+            read[id(frame)] = await self._read(frame)
+            lines += [box.text for box in read[id(frame)]]
+        masked = _MaskedRepost([video for video in videos if video], read)
         cover, labelled = await self._cover(frames, video)
         owner = report.post.owner_handle
         caption_handles = credit.text_handles(report.post.text)
@@ -315,7 +340,7 @@ class SourceAttributor:
         try:
             topic = "\n".join([report.post.text, *lines])[: self._tuning.topic_chars]
             winner = await self._evaluate(
-                finalists, await self._prepare([*frames, *slide_frames]), topic
+                finalists, await self._prepare([*frames, *slide_frames]), topic, masked
             )
         finally:
             # Also on cancellation: an acquired finalist is a directory of media on disk.
@@ -521,7 +546,11 @@ class SourceAttributor:
         return call.original
 
     async def _evaluate(
-        self, finalists: list[_Finalist], repost: object, topic: str
+        self,
+        finalists: list[_Finalist],
+        repost: object,
+        topic: str,
+        masked: _MaskedRepost | None = None,
     ) -> _Finalist | None:
         step = max(1, self._tuning.finalist_concurrency)
         for start in range(0, len(finalists), step):
@@ -529,7 +558,7 @@ class SourceAttributor:
             # Every finalist settles before an error leaves, so the `finally` in `_identify`
             # sees (and discards) each one it acquired.
             results = await asyncio.gather(
-                *(self._check(finalist, repost, topic) for finalist in batch),
+                *(self._check(finalist, repost, topic, masked) for finalist in batch),
                 return_exceptions=True,
             )
             for result in results:
@@ -551,7 +580,13 @@ class SourceAttributor:
             return max(measured, key=lambda f: f.inliers or 0)
         return accepted[0] if accepted else None
 
-    async def _check(self, finalist: _Finalist, repost: object, topic: str) -> None:
+    async def _check(
+        self,
+        finalist: _Finalist,
+        repost: object,
+        topic: str,
+        masked: _MaskedRepost | None = None,
+    ) -> None:
         finalist.checked = True
         acquired = await self._guard(
             self._ports.acquirer.acquire(finalist.candidate_id, str(finalist.video.canonical_url)),
@@ -577,7 +612,9 @@ class SourceAttributor:
                 finalist.rejected = "no_video"
                 return
             finalist.matched_frames, finalist.inliers = summary
-            if finalist.matched_frames < self._tuning.min_matched_frames:
+            if finalist.matched_frames < self._tuning.min_matched_frames and not (
+                await self._masked_match(finalist, frames, masked)
+            ):
                 finalist.rejected = "no_match"
             # Matched footage is the source whatever its genre: vision calls talking-head
             # originals "commentary", so the genre checks below run only when unmeasured.
@@ -596,6 +633,53 @@ class SourceAttributor:
             return
         if not await self._on_topic(finalist, acquired, topic):
             finalist.rejected = "off_topic"
+
+    async def _masked_match(
+        self, finalist: _Finalist, frames: list[Frame], masked: _MaskedRepost | None
+    ) -> bool:
+        """A repost's pasted text can hold nearly every ORB corner (spec 2026-12-06 overlaid
+        repost, goal 2): with its text masked, a repost video must still line up in time with
+        the candidate (`is_copy`), which a static wall filmed twice never does."""
+        matcher: Any = self._ports.matcher  # an OrbMatcher: prepare_masked and matrix
+        if masked is None or not _supports_masked(matcher):
+            return False
+        videos = await self._masked_videos(masked)
+        window = [frame for frame in frames if frame.second < MASKED_CANDIDATE_SECONDS]
+        if not videos or not window:
+            return False
+        candidate = await self._guard(matcher.prepare_masked(window, None, step=1), "match")
+        if not candidate:
+            return False
+        for video in videos:
+            rows = await self._guard(matcher.matrix(video, candidate), "match")
+            if rows and is_copy(rows):
+                finalist.matched_frames = sum(1 for row in rows if row and max(row) >= MIN_INLIERS)
+                finalist.inliers = max(max(row) for row in rows if row)
+                return True
+        return False
+
+    async def _masked_videos(self, masked: _MaskedRepost) -> list[Any]:
+        """Each repost video's first seconds with their text masked; a video without text has
+        nothing to unmask and is left out."""
+        matcher: Any = self._ports.matcher
+        async with masked.lock:
+            if masked.features is None:
+                masked.features = []
+                for video in masked.videos:
+                    window = [f for f in video if f.second < MASKED_REPOST_SECONDS]
+                    boxes = [
+                        masked.read[id(f)] if id(f) in masked.read else await self._read(f)
+                        for f in window
+                    ]
+                    if not any(boxes):
+                        continue
+                    prepared = await self._guard(
+                        matcher.prepare_masked(window, boxes, step=1),
+                        "match",
+                    )
+                    if prepared:
+                        masked.features.append(prepared)
+            return masked.features
 
     async def _on_topic(self, finalist: _Finalist, acquired: AcquiredCandidate, topic: str) -> bool:
         """No repost frames to match (operator, 2026-12-01): the candidate replaces the post only
