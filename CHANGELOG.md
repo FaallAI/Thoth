@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-12-06 - Overlaid repost matching and viral finalist
+
+**Why:** live run `wf_3e39eeda558fe2f1a2c64697` on `https://www.instagram.com/p/DgZcJZFgVBP/` (stage1 on 662cf633) resolved the credit `@dubbers17` on `tiktok` and listed the account, but the main stayed `@trendingbuzz.id`'s repost. Milestone uploads sharing `followers`/`akun` with the repost caption filled finalists 2-4 ahead of the 96.4M-play original; the repost's pasted comment and news card held 97% of the ORB corners on slide 1; and the attributed trace judged `@dubbers17`'s person clips against the event's words (4 of 5 `object_absent`) after `_off_story` dropped 19 of 24 uploads.
+
+**What changed** (branch `feat/mixed-carousel-ocr-and-credit-attribution`, PR #156; spec `docs/superpowers/specs/2026-12-06-overlaid-repost-and-viral-finalist-design.md`):
+- Attribution ignores social-metric words (`followers`, `akun`, `juta`, ...) when ranking by topic. An upload that strictly outplays every one ahead of it joins right after the closest upload and the two best on topic, inside the 4 finalists; uniform plays keep the old order.
+- `OrbMatcher.prepare_masked` leaves each OCR box, padded 3% and clamped to the frame, out of ORB. Attribution, footage and assembly try it only after the unmasked match misses, on repost videos whose first 15 s carry text, and accept only a 1 fps `is_copy` alignment against the candidate's first 60 s (a static wall filmed twice scores peaks under 3 and is rejected). Matchers without masking keep the old path.
+- The attributed trace judges with `a person on camera` when the card names people, screens the account's uploads before the post first, most played first, and lists up to 2 of them off the story as probes: a probe stands in for the main or is rejected `story`, never B-roll, so it never takes a slot of its query.
+
+**Verification:** `make lint` exit 0; `make test` 5649 passed, 258 skipped, exit 0; `make test-postgres` 236 passed, exit 0.
+
+**Rollback:** no migration and no schema change; rolling back to 662cf633 restores the previous behavior. Roll back only with no run in flight.
+
+**Next steps:**
+- Codex reviews the diff and this evidence.
+- Push to PR #156 and wait for green CI (operator gate).
+- Deploy the branch CI image to stage1 (operator gate).
+- Live rerun of `https://www.instagram.com/p/DgZcJZFgVBP/` and a Studio check: the purple-outfit original as `Main` (operator gate).
+- Merge PR #156 only on an explicit "merge PR #156".
+- Then the planner extension (reaction shots and footage on the beat, style B), on its own spec and branch.
+
 ## 2026-12-06 - Repost original recovery
 
 **Why:** live run `wf_37cd71b883baf10be668af88` on `https://www.instagram.com/p/DgZcJZFgVBP/` read the credit `Sumber:TikTok/dubbers17` across slides and kept 6 photo slides, but the main stayed `@trendingbuzz.id`'s framed repost. Attribution tried only the 3 newest of 14 plausible `@dubbers17` uploads. Footage rejected her own video as off the story because the card's `people[0].accounts` were ignored, and never listed the credited account. A clean original that talks to camera, or copies a later carousel video, could not stand in. Assembly never had the footage clip files in its scratch, so the stand-in check could not run on stage1.
@@ -15,6 +36,8 @@ All notable changes to this project will be documented in this changelog.
 **Verification:** `make lint` exit 0; `make test` 5642 passed, 258 skipped, exit 0; `make test-postgres` 236 passed, exit 0.
 
 **Rollback:** no migration and no schema change; rolling back restores the previous behavior. Roll back only with no run in flight.
+
+**Deploy record:** pushed 662cf633 to PR #156 (CI green); stage1 runs thoth `sha256:fbbee990d3af`, renderer `sha256:87a4a3d288ea`, web `sha256:cf04ecf77b07` (matched the CI publish log), schema 0038; rollback `rollback-to-b04280cb.sh` with no run in flight.
 
 **Next steps:**
 - Codex reviews the diff and this evidence.

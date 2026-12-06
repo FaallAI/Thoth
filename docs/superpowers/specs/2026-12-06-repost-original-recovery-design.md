@@ -154,3 +154,13 @@ Offline test-first (`RED -> GREEN`) across `tests/attribution`, `tests/footage`,
 and `tests/activities`, followed by full `make lint`, `make test`, and `make test-postgres`. Push, PR
 update, stage1 deploy, and live rerun of `https://www.instagram.com/p/DgZcJZFgVBP/` remain separate
 operator-authorized gates.
+
+## Amendment (2026-12-06, after live run `wf_3e39eeda558fe2f1a2c64697`)
+
+The credit, its platform and the attributed trace ran end to end, but the main stayed the repost:
+social-metric caption words crowded the account's most played upload out of the finalists, the
+repost's pasted text held nearly every ORB corner, and the attributed trace judged person clips
+against the event's words. See
+`docs/superpowers/specs/2026-12-06-overlaid-repost-and-viral-finalist-design.md`: a viral finalist
+slot, a text-masked `is_copy` fallback in attribution, footage and assembly, and attributed trace
+probes that only stand in for the main.
