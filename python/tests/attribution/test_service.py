@@ -40,7 +40,10 @@ def _report(
     data = copy.deepcopy(FIXTURE)
     data["source"]["canonical_url"] = url
     data["post"].update(
-        owner_handle=owner, text=text, published_at=published, post_id=url.rsplit("/", 1)[1]
+        owner_handle=owner,
+        text=text,
+        published_at=published,
+        post_id=url.rstrip("/").rsplit("/", 1)[1],
     )
     data["comments"] = []
     if video:
@@ -926,3 +929,36 @@ async def test_a_matched_video_repost_never_asks_about_the_topic() -> None:
 
     assert outcome.attribution.verdict == "replaced"
     assert ports.decisions.topics == [] and ports.transcriber.candidate_calls == []
+
+
+@pytest.mark.asyncio
+async def test_the_fourth_finalist_matches_by_topic_rank_and_records_platform() -> None:
+    videos = [
+        {**_video(1, "2026-08-23T22:00:00Z"), "caption": "ootd senin"},
+        {**_video(2, "2026-08-23T12:00:00Z"), "caption": "banjir besar jatim sore"},
+        {**_video(3, "2026-08-22T12:00:00Z"), "caption": "banjir besar jatim pagi"},
+        {**_video(4, "2026-08-21T12:00:00Z"), "caption": "ootd kamis"},
+        {**_video(5, "2026-08-15T12:00:00Z"), "caption": "banjir jatim"},
+    ]
+    case = _case(
+        discovery={"videos": videos},
+        acquired={
+            _url(1): {"report": _report(owner=SOURCE, url=_url(1)), "frames": "other"},
+            _url(2): {"report": _report(owner=SOURCE, url=_url(2)), "frames": "other"},
+            _url(3): {"report": _report(owner=SOURCE, url=_url(3)), "frames": "other"},
+            _url(5): {"report": _report(owner=SOURCE, url=_url(5)), "frames": "original"},
+        },
+    )
+    report = _report(
+        url="https://www.instagram.com/p/DgZcJZFgVBP/",
+        text="Banjir besar di Jatim",
+    )
+    report["source"]["platform"] = "instagram"
+
+    outcome, ports = await _identify(case, report, finalist_concurrency=2)
+
+    assert ports.acquirer.acquired == ["wf_ref-c1", "wf_ref-c2", "wf_ref-c3", "wf_ref-c4"]
+    assert outcome.attribution.verdict == "replaced"
+    assert str(outcome.attribution.source.canonical_url) == _url(5)
+    details = {item.detail for item in outcome.attribution.evidence}
+    assert "credit platform tiktok" in details

@@ -93,7 +93,8 @@ class Tuning:
     # same; uncredited reposts scored as low as 0.40.
     repost_threshold: float = 0.35
     handle_threshold: float = 0.5
-    max_finalists: int = 3
+    # Four finalists at concurrency 2 still take two batches (spec 2026-12-06).
+    max_finalists: int = 4
     finalist_concurrency: int = 2
     # Reactions (spec 2026-10-13): only the first minutes are transcribed; the thresholds are
     # calibrated on the reaction goldens.
@@ -250,6 +251,11 @@ class SourceAttributor:
         platform: Platform = (
             decided.platform or _credited_platform(decided.handle, lines) or report.source.platform
         )
+        if decided.by_model:
+            evidence.append(
+                AttributionEvidence(kind="decision", detail=f"credit platform {platform}")
+            )
+        target_handle = decided.handle
         counts: Counter[str] = Counter()
         if not self._ports.discoverer.supports(platform):
             return self._finish(
@@ -276,14 +282,19 @@ class SourceAttributor:
                         )
                     )
                     videos = found
+                    target_handle = variant
                     break
         counts["discovered"] = len(videos)
         await progress.step("attribution.search_candidates", params={"count": len(videos)})
+        headline = [cover.headline] if cover is not None and cover.headline else []
+        rank_topic = "\n".join([report.post.text, *headline, *lines])[: self._tuning.topic_chars]
         kept, dropped = shortlist(
             videos,
             repost_owner=owner,
             curated=self._curated,
             repost_time=parse_time(report.post.published_at),
+            topic=rank_topic,
+            credited_handle=target_handle,
         )
         counts.update(dropped)
         if not kept:
