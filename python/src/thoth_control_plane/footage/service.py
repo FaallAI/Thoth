@@ -18,7 +18,7 @@ import unicodedata
 from collections import Counter
 from collections.abc import Awaitable, Callable, Coroutine, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal, TypeVar
 
@@ -39,6 +39,11 @@ from thoth_control_plane.assembly.ports import (
     TextReader,
 )
 from thoth_control_plane.attribution.adapters.frames import DurationError, FrameError, ToolMissing
+from thoth_control_plane.attribution.candidates import (
+    MAX_SOURCE_AGE,
+    parse_time,
+    plausible,
+)
 from thoth_control_plane.attribution.credit import normalize
 from thoth_control_plane.attribution.models import SourceAttribution, unresolved_repost
 from thoth_control_plane.attribution.ports import AttributionError, Frame
@@ -185,6 +190,12 @@ MAX_TRACE_QUERY = 80
 MAX_TRACE_LISTINGS = 3  # creator listings are browser work; a run traces few accounts
 COPY_SHARES = (0.2, 0.5, 0.8)  # the frames a copy is first tried on, and read for text
 ORIGINAL_SOURCES = ("creator", "trace")
+# Spec 2026-12-06 overlaid repost, goal 3: the credited account's most played uploads before
+# the repost, listed although off the story, only to be tried as the main's original.
+MAX_STAND_IN_PROBES = 2
+# Goal 2: a repost video's first seconds with its text masked, against a clip's first minute.
+MASKED_MAIN_SECONDS = 15
+MASKED_CANDIDATE_SECONDS = 60
 
 T = TypeVar("T")
 
@@ -246,6 +257,10 @@ class _Build:
     # stands in too. None until loaded.
     slide_recordings: list[list[Any]] | None = None
     slide_hashes: list[list[int]] = field(default_factory=list)
+    # The same videos' text-masked features, for a repost whose pasted text holds the corners
+    # (spec 2026-12-06 overlaid repost, goal 2); only videos with text have them.
+    main_masked: list[Any] | None = None
+    slide_masked: list[list[Any]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -402,6 +417,14 @@ def quota_key(candidate: CandidateView) -> str:
     if candidate.source == "section":
         return SECTIONS
     return candidate.query
+
+
+def _before(candidate: CandidateView, repost_time: datetime | None) -> bool:
+    """Published within the source window before the post (attribution's `plausible`)."""
+    published = _when(candidate.published_at)
+    if repost_time is None or published is None:
+        return True
+    return timedelta(0) < repost_time - published <= MAX_SOURCE_AGE
 
 
 def _interleave_parents(items: Sequence[CandidateView]) -> list[CandidateView]:
@@ -843,6 +866,16 @@ class FootageBuilder:
         card: ContextCard,
         reposter: str = "",
     ) -> bool:
+        return self._off_story_at(text, published_at, main.post.published_at, card, reposter)
+
+    def _off_story_at(
+        self,
+        text: str,
+        published_at: str | None,
+        main_published: str | None,
+        card: ContextCard,
+        reposter: str = "",
+    ) -> bool:
         # Spec 10.5/10.12: naming the subject opens two years; event words alone keep 30 days.
         # A commentary's discussed figure with a context word opens two years too (2026-11-26).
         # On a commentary card the commentator's name alone opens nothing (wf_0c1e0f15).
@@ -854,10 +887,8 @@ class FootageBuilder:
             else names_subject(said, card, exclude_account=reposter)
         )
         if on_person:
-            return not in_window(
-                published_at, main.post.published_at, self._clock(), before=PERSON_WINDOW
-            )
-        return not in_window(published_at, main.post.published_at, self._clock()) or (
+            return not in_window(published_at, main_published, self._clock(), before=PERSON_WINDOW)
+        return not in_window(published_at, main_published, self._clock()) or (
             context_reason(text, card, exclude_account=reposter) is not None
         )
 
@@ -1021,7 +1052,9 @@ class FootageBuilder:
         known: set[str],
     ) -> None:
         """The account an unresolved repost credits, listed whatever the run holds already: its
-        uploads are the original's best chance (spec 2026-12-06, 2)."""
+        uploads are the original's best chance (spec 2026-12-06, 2). Its uploads before the
+        repost go first, most played first, and the two most played of them off the story are
+        kept as probes that only stand in for the main (overlaid repost spec, goal 3)."""
         ref = credited_in_attribution(attribution)
         if ref is None:
             return
@@ -1033,8 +1066,13 @@ class FootageBuilder:
             listings[key] = await self._trace_listing(platform, ref.account)
         if state is not None:
             state.traced_keys.add(key)
-        visual = (strip_names(card.event, card) or DEFAULT_VISUAL)[:300]
+        # The credited account films a person: the event's words would call its clips off the
+        # object (wf_3e39eeda558fe2f1a2c64697: 4 of 5 rejected object_absent).
+        visual = (
+            PERSON_VISUAL if card.people else (strip_names(card.event, card) or DEFAULT_VISUAL)
+        )[:300]
         reposter = state.reposter if state is not None else ""
+        repost_time = parse_time(main.post.published_at)
 
         def rows_of(videos: Sequence[DiscoveredVideo]) -> list[NewCandidate]:
             return self._trace_rows(
@@ -1050,7 +1088,16 @@ class FootageBuilder:
                 reposter=reposter,
             )
 
-        rows = rows_of(listings[key])
+        listed = listings[key]
+        before = sorted(
+            (video for video in listed if plausible(video, repost_time)),
+            key=lambda video: -video.engagement.get("play", 0),
+        )
+        later = [video for video in listed if not plausible(video, repost_time)]
+        probes = self._stand_in_probes(
+            platform, before, known, identity, main, card, visual=visual, reposter=reposter
+        )
+        rows = [*probes, *rows_of([*before, *later])]
         if platform == "youtube" and not any(row.status == "pending" for row in rows):
             rows += rows_of(await self._trace_search(trace_query(ref.display, card)))
         if not rows:
@@ -1060,6 +1107,50 @@ class FootageBuilder:
             if row.status == "pending":
                 await asyncio.to_thread(self._store.score, workflow, row.url, OWN_SCORE)
         logger.info("footage trace attributed platform=%s rows=%d", platform, len(rows))
+
+    def _stand_in_probes(
+        self,
+        platform: str,
+        videos: Sequence[DiscoveredVideo],
+        known: set[str],
+        identity: MainIdentity,
+        main: SourceReport,
+        card: ContextCard,
+        *,
+        visual: str,
+        reposter: str,
+    ) -> list[NewCandidate]:
+        """Up to two uploads `_trace_rows` would drop as off the story; `_check` rejects each
+        as off the story unless it stands in for the main."""
+        probes: list[NewCandidate] = []
+        for video in videos:
+            if len(probes) >= MAX_STAND_IN_PROBES:
+                break
+            url = str(video.canonical_url)
+            if url in known or text_gate(
+                url, video, identity, self._aggregators, long_ok=platform == "youtube"
+            ):
+                continue
+            text = f"{video.caption} {video.owner_handle}"
+            if not self._off_story(text, video.published_at, main, card, reposter):
+                continue
+            known.add(url)
+            probes.append(
+                NewCandidate(
+                    url=url,
+                    platform=platform,
+                    source="trace",
+                    query=OCR_TRACED,
+                    visual=visual,
+                    owner_handle=video.owner_handle,
+                    caption=video.caption[:2000],
+                    published_at=video.published_at,
+                    engagement=dict(video.engagement),
+                    source_duration=video.duration_seconds,
+                    status="pending",
+                )
+            )
+        return probes
 
     def _trace_rows(
         self,
@@ -1576,6 +1667,16 @@ class FootageBuilder:
             )
             for query in [*queries, SECTIONS, OCR_TRACED]
         }
+        # The store keeps rows by time and URL: the credited account's uploads before the post
+        # go first, most played first (overlaid repost spec, goal 3).
+        repost_time = parse_time(state.main_published)
+        queues[OCR_TRACED].sort(
+            key=lambda c: (
+                -(c.story_score or 0.0),
+                not _before(c, repost_time),
+                -c.engagement.get("play", 0),
+            )
+        )
         for query in (SECTIONS, OCR_TRACED):
             queues[query] = _interleave_parents(queues[query])
         queued = {c.url for c in pending}
@@ -1851,6 +1952,12 @@ class FootageBuilder:
             return await self._reject(
                 workflow, root, candidate, location, owned, "commentary", state, **seen
             )
+        elif self._stand_in_probe(candidate, state):
+            # Listed only to stand in (overlaid repost spec, goal 3): never B-roll, so it never
+            # takes a slot of its query, also on a retry.
+            return await self._reject(
+                workflow, root, candidate, location, owned, "story", state, **seen
+            )
         if copies_main and not stands_in:
             return await self._reject(
                 workflow, root, candidate, location, owned, "duplicate", state, **seen
@@ -1944,14 +2051,51 @@ class FootageBuilder:
             return [], []
         return frames, list(await self._ports.matcher.prepare(frames) or [])
 
+    def _stand_in_probe(self, candidate: CandidateView, state: _Build) -> bool:
+        """An attributed trace clip off the story: `_trace_attributed` listed it as a probe."""
+        return (
+            state.repost_main
+            and candidate.source == "trace"
+            and candidate.query == OCR_TRACED
+            and state.card is not None
+            and self._off_story_at(
+                f"{candidate.caption} {candidate.owner_handle}",
+                candidate.published_at,
+                state.main_published,
+                state.card,
+                state.reposter,
+            )
+        )
+
     async def _main_recording(self, main: SourceReport, root: Path, state: _Build) -> list[Any]:
         if state.main_recording is None:
             state.main_recording = []
             videos = [media for media in main.media if media.kind == "video"]
             path = root / videos[0].location if videos else None
             if self._copy_check and path is not None and path.is_file():
-                state.main_recording = (await self._recording(path))[1]
+                frames, state.main_recording = await self._recording(path)
+                state.main_masked = await self._masked_recording(frames, state)
         return state.main_recording
+
+    async def _masked_recording(self, frames: list[Frame], state: _Build) -> list[Any]:
+        """A repost video's first seconds with their text masked; empty off a repost run, for
+        a matcher without masking, or when no frame has text."""
+        matcher: Any = self._ports.matcher
+        if not state.repost_main or not hasattr(matcher, "prepare_masked") or not frames:
+            return []
+        window = frames[:MASKED_MAIN_SECONDS]
+        boxes = [await self._ports.text.read(frame) for frame in window]
+        if not any(boxes):
+            return []
+        return list(await matcher.prepare_masked(window, boxes, step=1) or [])
+
+    async def _masked_copy_of(self, masked: list[Any], features: list[Any]) -> bool:
+        """The masked repost video and the clip line up in time (`is_copy`), which a static
+        wall filmed twice never does."""
+        matcher: Any = self._ports.matcher
+        if not masked or not features or not hasattr(matcher, "matrix"):
+            return False
+        return is_copy(await matcher.matrix(masked, features[:MASKED_CANDIDATE_SECONDS]))
 
     async def _slide_recordings(self, main: SourceReport, root: Path, state: _Build) -> None:
         """The later videos' 1 fps features and frame hashes; a missing file adds nothing."""
@@ -1962,7 +2106,10 @@ class FootageBuilder:
             if not path.is_file():
                 continue
             if self._copy_check:
-                state.slide_recordings.append((await self._recording(path))[1])
+                frames, features = await self._recording(path)
+                state.slide_recordings.append(features)
+                if masked := await self._masked_recording(frames, state):
+                    state.slide_masked.append(masked)
             try:
                 duration = media.duration_seconds or await self._ports.probe.duration(path)
             except DurationError:
@@ -2044,11 +2191,17 @@ class FootageBuilder:
         if not self._copy_check:
             return None
         frames, features = await self._recording(path)
-        copies_main = await self._copy_of(features, state.main_recording or [])
+        copies_main = await self._copy_of(features, state.main_recording or []) or (
+            state.repost_main and await self._masked_copy_of(state.main_masked or [], features)
+        )
         copies_slide = False
         if state.repost_main and candidate.source != "carousel" and not copies_main:
             for recording in state.slide_recordings or []:
                 if await self._copy_of(features, recording):
+                    copies_slide = True
+                    break
+            for masked in state.slide_masked if not copies_slide else []:
+                if await self._masked_copy_of(masked, features):
                     copies_slide = True
                     break
         return _Evidence(

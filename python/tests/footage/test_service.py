@@ -3887,3 +3887,115 @@ async def test_a_clip_matching_a_later_repost_slide_stays_b_roll_unless_a_clean_
         str(own.canonical_url): "same_event",
         str(third_party.canonical_url): "related",
     }
+
+
+class MaskedFootageMatcher(Matcher):
+    """Unmasked prepare keeps `:clutter` so unmasked copy fails; masked strips it."""
+
+    async def prepare(self, frames: Sequence[Frame]) -> list[bytes]:
+        return [
+            frame.jpeg if frame.jpeg.endswith(b"clutter") else frame.jpeg.rsplit(b":", 1)[0]
+            for frame in frames
+        ]
+
+    async def prepare_masked(
+        self, frames: Sequence[Frame], boxes: Any = None, *, step: int = 1
+    ) -> list[bytes]:
+        if boxes is not None and any(boxes):
+            return [frame.jpeg.rsplit(b":", 1)[0] for frame in frames[::step]]
+        return await self.prepare(frames[::step])
+
+
+async def test_an_off_story_attributed_probe_stands_in_or_rejects_as_story_without_taking_quota(
+    store: FootageStore, tmp_path: Path
+) -> None:
+    from dataclasses import replace
+
+    from thoth_control_plane.attribution.models import AttributionEvidence
+    from thoth_control_plane.footage.context import CardPerson, ContextCard
+
+    card = ContextCard(
+        main_kind="commentary",
+        event="Dudut curhat akun kena report massal hingga stres",
+        spoken=["report", "curhat"],
+        queries=["Dudut kena report"],
+        people=[CardPerson(name="Dudut", aliases=["Desi Daliyanti"], accounts=["@dubbers17"])],
+    )
+    post_repost_new = DiscoveredVideo(
+        post_id="7716082442699918612",
+        owner_handle="dubbers17",
+        canonical_url="https://www.tiktok.com/@dubbers17/video/7716082442699918612",
+        published_at="2026-10-12T07:00:00Z",  # after support_report()'s 2026-10-10
+        duration_seconds=12.0,
+        engagement={"play": 3_600_000},
+        caption="curhat soal report hari ini",
+    )
+    off_story_volcano = DiscoveredVideo(
+        post_id="7712999999999999999",
+        owner_handle="dubbers17",
+        canonical_url="https://www.tiktok.com/@dubbers17/video/7712999999999999999",
+        published_at="2026-10-08T08:00:00Z",
+        duration_seconds=13.0,
+        engagement={"play": 50_000_000},
+        caption="resep seblak pedas #kuliner",
+    )
+    viral_purple_original = DiscoveredVideo(
+        post_id="7712000000000000001",
+        owner_handle="dubbers17",
+        canonical_url="https://www.tiktok.com/@dubbers17/video/7712000000000000001",
+        published_at="2026-10-05T08:00:00Z",
+        duration_seconds=12.0,
+        engagement={"play": 96_400_000},
+        caption="which one is your fav #outfitideas #styling",
+    )
+    on_story_pre = DiscoveredVideo(
+        post_id="7711000000000000002",
+        owner_handle="dubbers17",
+        canonical_url="https://www.tiktok.com/@dubbers17/video/7711000000000000002",
+        published_at="2026-10-03T08:00:00Z",
+        duration_seconds=14.0,
+        engagement={"play": 46_100_000},
+        caption="akun aku ke report terus",
+    )
+    inputs = _repost_inputs(tmp_path, _video_main(tmp_path))
+    assert inputs.attribution is not None
+    verdict = inputs.attribution.model_copy(
+        update={
+            "evidence": [
+                AttributionEvidence(kind="decision", detail="credit @dubbers17", confidence=0.93),
+                AttributionEvidence(kind="decision", detail="credit platform tiktok"),
+            ]
+        }
+    )
+    inputs = replace(inputs, attribution=verdict)
+    judge = Judge()
+    ports = _copies(
+        frozenset({"MAINREC"}),
+        MAINREC="purple",
+        **{
+            str(viral_purple_original.canonical_url): "purple",
+            str(off_story_volcano.canonical_url): "volcano",
+            str(on_story_pre.canonical_url): "dress2",
+            str(post_repost_new.canonical_url): "car",
+        },
+    )
+    ports["matcher"] = MaskedFootageMatcher()
+    await _builder(
+        store,
+        judge=judge,
+        card=Cards(card),
+        context_enabled=True,
+        creator=AnyCreator(
+            [post_repost_new, off_story_volcano, viral_purple_original, on_story_pre]
+        ),
+        photos=Photos(),
+        **ports,
+    ).build(inputs)
+
+    rows = {c.url: c for c in store.candidates("wf_a")}
+    assert rows[str(viral_purple_original.canonical_url)].relation == "same_event"
+    assert rows[str(viral_purple_original.canonical_url)].status == "admitted"
+    assert rows[str(off_story_volcano.canonical_url)].status == "rejected"
+    assert rows[str(off_story_volcano.canonical_url)].reason == "story"
+    assert rows[str(on_story_pre.canonical_url)].status == "admitted"
+    assert all(v == "a person on camera" for v in judge.calls)
