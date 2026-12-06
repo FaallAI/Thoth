@@ -158,10 +158,14 @@ class Frames:
 
 
 def _jpeg_for(video: Path) -> bytes:
+    return _jpeg_of(video.read_bytes() if video.exists() else None)
+
+
+def _jpeg_of(content: bytes | None) -> bytes:
     import cv2
     import numpy as np
 
-    seed = zlib.crc32(video.read_bytes()) if video.exists() else 0
+    seed = zlib.crc32(content) if content is not None else 0
     image = np.random.default_rng(seed).integers(0, 255, (90, 160, 3), dtype=np.uint8)
     return cv2.imencode(".jpg", image)[1].tobytes()
 
@@ -3766,3 +3770,120 @@ async def test_an_unresolved_repost_traces_its_credit_and_keeps_subject_account_
     accounts = run.context["people"][0]["accounts"]
     assert "@dubbers17" in accounts and not any("akun" in a for a in accounts)
     assert all("dudut" not in v.lower() for v in judge.calls)  # names stripped from vision
+
+
+class _CommentaryJudge(Judge):
+    """Calls the chosen clips commentary and everything else footage. A clip's frames come from
+    its downloaded bytes (the url, fifty times), so the judge knows them by their picture."""
+
+    def __init__(self, commentary_urls: set[str]) -> None:
+        super().__init__()
+        self.marks = {_jpeg_of(url.encode() * 50) for url in commentary_urls}
+
+    async def judge(self, frames: Sequence[Frame], visual: str, **kw: Any) -> FootageAnswer:
+        await super().judge(frames, visual, **kw)
+        if any(frame.jpeg in self.marks for frame in frames):
+            return FootageAnswer(kind="commentary", shows_object="yes", description="talking head")
+        return FootageAnswer(kind="footage", shows_object="yes", description="event b-roll")
+
+
+async def test_a_commentary_repost_keeps_a_talking_head_clean_original_copy_unseen_by_vision(
+    store: FootageStore, tmp_path: Path
+) -> None:
+    own = _video(1, caption=DENIAL, owner="fadlizon")
+    other_talk = _video(2, caption=f"{DENIAL} versi lain", owner="komentatorlain")
+    b_roll = _video(3, caption=STAGE, owner="liputan")
+    card = _ffi(main_kind="commentary")
+    card.people[2].accounts.append("@fadlizon")
+    judge = _CommentaryJudge({str(own.canonical_url), str(other_talk.canonical_url)})
+    ports = _copies(
+        MAINREC="rec9",
+        **{
+            str(own.canonical_url): "rec9",
+            str(other_talk.canonical_url): "other1",
+            str(b_roll.canonical_url): "other2",
+        },
+    )
+    search = Search(
+        {
+            ("tiktok", "Fadli Zon menyangkal 1998"): [own, other_talk],
+            ("tiktok", "FFI 2026 3 jari"): [b_roll],
+        }
+    )
+    await _builder(
+        store, search=search, judge=judge, card=Cards(card), context_enabled=True, **ports
+    ).build(_repost_inputs(tmp_path, _video_main(tmp_path)))
+
+    assert judge.references and all(ref is None for ref in judge.references)  # wf_0c1e0f15 intact
+    assert _relations(store) == {
+        str(own.canonical_url): "same_event",
+        str(b_roll.canonical_url): "related",  # wf_3bde7dc3 intact
+    }
+    rows = {c.url: c for c in store.candidates("wf_a")}
+    assert rows[str(other_talk.canonical_url)].reason == "commentary"
+
+
+def _carousel_repost_main(tmp_path: Path) -> SourceReport:
+    from pathlib import PurePosixPath
+
+    media_dir = tmp_path / "reports" / "wf_a" / "media"
+    media_dir.mkdir(parents=True, exist_ok=True)
+    (media_dir / "1.mp4").write_bytes(b"MAINREC" * 50)
+    (media_dir / "2.mp4").write_bytes(b"SLIDE2REC" * 50)
+    (media_dir / "3.mp4").write_bytes(b"SLIDE3REC" * 50)
+    base = support_report(
+        url="https://www.instagram.com/p/DgZcJZFgVBP/",
+        owner="trendingbuzz.id",
+        text="Repost kompilasi viral hari ini",
+        media="video",
+    )
+    first = base.media[0].model_copy(
+        update={"index": 1, "location": PurePosixPath("reports/wf_a/media/1.mp4")}
+    )
+    second = base.media[0].model_copy(
+        update={
+            "index": 2,
+            "location": PurePosixPath("reports/wf_a/media/2.mp4"),
+            "checksum": "sha256:" + "2" * 64,
+        }
+    )
+    third = base.media[0].model_copy(
+        update={
+            "index": 3,
+            "location": PurePosixPath("reports/wf_a/media/3.mp4"),
+            "checksum": "sha256:" + "3" * 64,
+        }
+    )
+    return base.model_copy(
+        update={
+            "source": base.source.model_copy(update={"platform": "instagram"}),
+            "media": [first, second, third],
+        }
+    )
+
+
+async def test_a_clip_matching_a_later_repost_slide_stays_b_roll_unless_a_clean_original(
+    store: FootageStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _ocr_credits(monkeypatch, {"SLIDE2REC": [["subtitle"]], "SLIDE3REC": [["subtitle"]]})
+    own = _video(1, caption=SHOWN, owner="dennysumargo")
+    third_party = _video(2, caption=SHOWN, owner="nyata_media")
+    ports = _copies(
+        MAINREC="rec1",
+        SLIDE2REC="rec2",
+        SLIDE3REC="rec3",
+        **{str(own.canonical_url): "rec2", str(third_party.canonical_url): "rec3"},
+    )
+    await _builder(
+        store,
+        search=Search({("tiktok", "Mutant USS Denny Sumargo"): [own, third_party]}),
+        judge=Judge(),
+        card=Cards(_card().model_copy(update={"main_kind": "commentary"})),
+        context_enabled=True,
+        **ports,
+    ).build(_repost_inputs(tmp_path, _carousel_repost_main(tmp_path)))
+
+    assert _relations(store) == {
+        str(own.canonical_url): "same_event",
+        str(third_party.canonical_url): "related",
+    }

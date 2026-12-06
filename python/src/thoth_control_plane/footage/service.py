@@ -242,6 +242,10 @@ class _Build:
     repost_main: bool = False
     # The post's own account in such a run: the reposter, so its uploads are never originals.
     reposter: str = ""
+    # Such a run's later carousel videos (spec 2026-12-06, 3): a clean original of any of them
+    # stands in too. None until loaded.
+    slide_recordings: list[list[Any]] | None = None
+    slide_hashes: list[list[int]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -250,6 +254,8 @@ class _Evidence:
     facts: CopyFacts
     source: str
     copies_main: bool
+    # In a repost run: it copies the main or a later video of the repost.
+    copies_repost: bool = False
 
 
 @dataclass
@@ -1551,6 +1557,8 @@ class FootageBuilder:
         admitted_hashes = await self._verify_admitted(workflow, root, state)
         main_hashes = await self._main_hashes(main, root)
         await self._main_recording(main, root, state)
+        if state.repost_main and not carousel and state.slide_recordings is None:
+            await self._slide_recordings(main, root, state)
         # A commentary main shows the commentator, not the event: its frame would make Vision
         # read every event clip as commentary (wf_0c1e0f15).
         if state.card is not None and state.card.main_kind != "commentary":
@@ -1590,7 +1598,13 @@ class FootageBuilder:
                     main_hashes,
                     admitted_hashes,
                     state,
-                    c.query in people or c.source == "section",
+                    c.query in people
+                    or c.source == "section"
+                    or (
+                        c.query == OCR_TRACED
+                        and state.card is not None
+                        and is_own_account(c.owner_handle, state.card)
+                    ),
                 )
                 for c in batch
             )
@@ -1787,8 +1801,14 @@ class FootageBuilder:
                     workflow, root, candidate, location, owned, "subject_absent", state
                 )
             relation = "discusses"
-        # A section is a person talking (spec 10.5): it is never rejected as commentary.
-        if answer.kind == "commentary" and candidate.source != "section":
+        # A section is a person talking (spec 10.5): it is never rejected as commentary. In a
+        # repost run an original talking to camera may be the main's own recording: it waits
+        # for the copy check (spec 2026-12-06, 3).
+        talking = answer.kind == "commentary" and candidate.source != "section"
+        may_stand_in = (
+            state.repost_main and answer.shows_object != "no" and self._original(candidate, state)
+        )
+        if talking and not may_stand_in:
             return await self._reject(
                 workflow, root, candidate, location, owned, "commentary", state, **seen
             )
@@ -1807,14 +1827,30 @@ class FootageBuilder:
         # The heavy reads (frames, ORB, OCR, the main) run before the lock (final review, 3).
         evidence = await self._evidence(candidate, path, state)
         copies_main = copies_main or (evidence is not None and evidence.copies_main)
-        # A repost's main gives way only to a clean original of its scene (operator,
-        # 2026-12-02): another repost of the recording stays a duplicate.
-        stands_in = (
+        copies_repost = copies_main or (
             state.repost_main
-            and relation == "same_event"
+            and candidate.source != "carousel"
+            and (
+                is_duplicate(hashes, state.slide_hashes)
+                or (evidence is not None and evidence.copies_repost)
+            )
+        )
+        # A repost's main gives way only to a clean original of its scene or of one of its
+        # videos (operator, 2026-12-02; spec 2026-12-06, 3): another repost of the recording
+        # stays a duplicate, and a clip without the subject's face never stands in.
+        stands_in = (
+            shown
+            and state.repost_main
             and evidence is not None
             and clean_original(evidence.facts)
+            and (relation == "same_event" or copies_repost)
         )
+        if stands_in:
+            relation = "same_event"
+        elif talking:
+            return await self._reject(
+                workflow, root, candidate, location, owned, "commentary", state, **seen
+            )
         if copies_main and not stands_in:
             return await self._reject(
                 workflow, root, candidate, location, owned, "duplicate", state, **seen
@@ -1917,6 +1953,24 @@ class FootageBuilder:
                 state.main_recording = (await self._recording(path))[1]
         return state.main_recording
 
+    async def _slide_recordings(self, main: SourceReport, root: Path, state: _Build) -> None:
+        """The later videos' 1 fps features and frame hashes; a missing file adds nothing."""
+        state.slide_recordings = []
+        videos = [media for media in main.media if media.kind == "video"][1 : MAX_FOOTAGE + 1]
+        for media in videos:
+            path = root / media.location
+            if not path.is_file():
+                continue
+            if self._copy_check:
+                state.slide_recordings.append((await self._recording(path))[1])
+            try:
+                duration = media.duration_seconds or await self._ports.probe.duration(path)
+            except DurationError:
+                continue
+            hashes = await self._hashes(path, 0.0, duration)
+            if hashes:
+                state.slide_hashes.append(hashes)
+
     @property
     def _copy_check(self) -> bool:
         return self._ports.matcher is not None and self._ports.recording_frames is not None
@@ -1990,11 +2044,19 @@ class FootageBuilder:
         if not self._copy_check:
             return None
         frames, features = await self._recording(path)
+        copies_main = await self._copy_of(features, state.main_recording or [])
+        copies_slide = False
+        if state.repost_main and candidate.source != "carousel" and not copies_main:
+            for recording in state.slide_recordings or []:
+                if await self._copy_of(features, recording):
+                    copies_slide = True
+                    break
         return _Evidence(
             features=features,
             facts=await self._copy_facts(candidate, frames, state),
             source=candidate.url.partition(SECTION_MARK)[0],
-            copies_main=await self._copy_of(features, state.main_recording or []),
+            copies_main=copies_main,
+            copies_repost=copies_main or copies_slide,
         )
 
     async def _losers(
