@@ -84,6 +84,10 @@ carousel of 3 videos and 6 photos from news aggregator `@trendingbuzz.id`) expos
      post's title and caption, which drive the script, figures and comments, and the repost's
      photos stay in `ContentSet.slides`. Without a matcher or topic judge, or when a
      check fails, the repost stays the main.
+   - Amended again on 2026-12-06 after live run `wf_37cd71b883baf10be668af88`: finalists ranked
+     by topic overlap (4 of them), the credited account traced by footage, clean originals that
+     talk to camera or copy a later carousel video standing in, and assembly pulling the footage
+     clips it checks. See `docs/superpowers/specs/2026-12-06-repost-original-recovery-design.md`.
 2. **Carousel photo OCR + object reading (even when `main` is replaced, Operator Option A):**
    - Preserve photo slides in an additive, backward-compatible `ContentSet.slides` list
      (`list[SlideReading]`, default `[]`), keeping `Main` validation untouched.

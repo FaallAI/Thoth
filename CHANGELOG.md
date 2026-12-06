@@ -2,6 +2,28 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-12-06 - Repost original recovery
+
+**Why:** live run `wf_37cd71b883baf10be668af88` on `https://www.instagram.com/p/DgZcJZFgVBP/` read the credit `Sumber:TikTok/dubbers17` across slides and kept 6 photo slides, but the main stayed `@trendingbuzz.id`'s framed repost. Attribution tried only the 3 newest of 14 plausible `@dubbers17` uploads. Footage rejected her own video as off the story because the card's `people[0].accounts` were ignored, and never listed the credited account. A clean original that talks to camera, or copies a later carousel video, could not stand in. Assembly never had the footage clip files in its scratch, so the stand-in check could not run on stage1.
+
+**What changed** (branch `feat/mixed-carousel-ocr-and-credit-attribution`, PR #156; spec `docs/superpowers/specs/2026-12-06-repost-original-recovery-design.md`):
+- Attribution tries 4 finalists (still 2 batches at concurrency 2). The upload closest before the repost stays first; the rest are ordered by how many distinctive words of the caption, cover headline and OCR lines their caption and hashtags share, then plays, then time. A credit decided by the model records `credit platform <platform>` as decision evidence. No schema change.
+- Footage, on a repost whose original was not found: the card never lists the reposter (also with `?`) as an account and lists the credited account under the subject. A clip saying one of the subject's accounts whole counts as naming the subject (accounts of 3+ characters; the reposter never counts). The credited account is listed (YouTube falls back to a search) as `trace` clips with names stripped from the vision prompt; its own-account clips are judged as person clips.
+- Footage keeps a shown clean original that copies the main or a later video of the repost as `same_event`, also on a commentary card and when it talks to camera. Commentary cards still send no reference frame (`wf_0c1e0f15`), other B-roll stays `related` (`wf_3bde7dc3`), other talking heads are still rejected as commentary, and a non-original copy of a later video stays B-roll.
+- Assembly pulls `reports/<id>/footage/*.mp4` into its scratch only on an unresolved video repost (a listing error logs a warning), and checks the clip against each repost video in order. A match on a later video records `same recording (slide N): ...`; an unreadable video is skipped.
+
+**Verification:** `make lint` exit 0; `make test` 5642 passed, 258 skipped, exit 0; `make test-postgres` 236 passed, exit 0.
+
+**Rollback:** no migration and no schema change; rolling back restores the previous behavior. Roll back only with no run in flight.
+
+**Next steps:**
+- Codex reviews the diff and this evidence.
+- Push to PR #156 and wait for green CI (operator gate).
+- Deploy the branch CI image to stage1 (operator gate).
+- Live rerun of `https://www.instagram.com/p/DgZcJZFgVBP/` and a Studio check (operator gate).
+- Merge PR #156 only on an explicit "merge PR #156".
+- Then the planner extension (reaction shots and footage on the beat, style B), on its own spec and branch.
+
 ## 2026-12-01 - Mixed carousels: cross-slide credits and photo reading
 
 **Why:** run `wf_96d9bee933b81ad156390452` on `https://www.instagram.com/p/DgZcJZFgVBP/` (9 slides from `@trendingbuzz.id`: 3 videos, 6 photos) kept the reposter's video. The credit `Sumber:TikTok/dubbers17` sits on photo slides 2-9, but attribution read OCR only from the first video's opening seconds. It also called slide 1 (a TikTok clip in a news frame, `subject_media=text`, no creator on screen) an original reaction before reading any credit. The photo slides never reached OCR, Studio or the script, and footage ended `none` once both later video slides were rejected for subtitles.
