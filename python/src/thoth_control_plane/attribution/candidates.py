@@ -38,6 +38,18 @@ GENERIC_TOPIC_WORDS = frozenset(
         "credit",
         "via",
         "dok",
+        # Social metrics and account words: a milestone upload shares them with any repost
+        # quoting a follower count (spec 2026-12-06 overlaid repost, goal 1).
+        "followers",
+        "follower",
+        "pengikut",
+        "likes",
+        "views",
+        "juta",
+        "ribu",
+        "akun",
+        "user",
+        "users",
     }
 )
 
@@ -73,7 +85,9 @@ def shortlist(
 
     The one closest before the repost stays first (a captionless breaking repost shows it);
     the rest go by how many of the repost's distinctive words their caption shares, then
-    plays, then time. Without such words the order is time, then plays.
+    plays, then time. Without such words the order is time, then plays. An upload that
+    outplays every one ahead of it joins right after the closest and two best on topic, so a
+    viral original captioned off topic still reaches the finalists.
     """
     owner = normalize(repost_owner)
     counts: Counter[str] = Counter()
@@ -103,7 +117,18 @@ def shortlist(
             _order(video, repost_time)[0],
         ),
     )
-    return [kept[0], *on_topic, *(video for video in rest if overlap(video) == 0)], dict(counts)
+    ahead = [kept[0], *on_topic[:2]]
+    pool = [*on_topic[2:], *(video for video in rest if overlap(video) == 0)]
+    if not pool:
+        return ahead, dict(counts)
+    viral = max(pool, key=lambda video: (_plays(video), -_order(video, repost_time)[0]))
+    if _plays(viral) > max(_plays(video) for video in ahead):
+        return [*ahead, viral, *(video for video in pool if video is not viral)], dict(counts)
+    return [*ahead, *pool], dict(counts)
+
+
+def _plays(video: DiscoveredVideo) -> int:
+    return video.engagement.get("play", 0)
 
 
 def _topic_words(topic: str, *handles: str) -> set[str]:

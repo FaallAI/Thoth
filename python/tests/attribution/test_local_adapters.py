@@ -336,3 +336,47 @@ async def test_an_undecodable_frame_is_a_motion_failure() -> None:
     with pytest.raises(AttributionError) as raised:
         await PillowMotion().changes([Frame(0.0, b"not a jpeg"), Frame(1.0, b"x")])
     assert raised.value.code == "motion_failed"
+
+
+def test_prepare_masked_recovers_panel_features_and_clamps_edge_boxes() -> None:
+    _require_module("cv2")
+    from PIL import Image, ImageDraw, ImageEnhance
+
+    from thoth_control_plane.attribution.adapters.visual import OrbMatcher
+    from thoth_control_plane.attribution.matching import TextBox
+    from thoth_control_plane.footage.recording import is_copy
+
+    def dense_overlay(panel: object) -> object:
+        canvas = Image.new("RGB", (360, 640), "white")
+        resized = panel.resize((360, 310))  # type: ignore[attr-defined]
+        soft = ImageEnhance.Contrast(resized).enhance(0.65)
+        canvas.paste(soft, (0, 0))
+        draw = ImageDraw.Draw(canvas)
+        rng = random.Random(999)
+        for y in range(332, 636, 4):
+            for x in range(4, 356, 4):
+                if rng.random() < 0.7:
+                    draw.rectangle((x, y, x + 2, y + 2), fill="black")
+        return canvas
+
+    originals = [_scene(seed) for seed in (10, 20, 30, 40)]
+    repost = [
+        Frame(float(i), _jpeg(dense_overlay(img), quality=80)) for i, img in enumerate(originals)
+    ]
+    candidate = [Frame(float(i), _jpeg(img)) for i, img in enumerate(originals)]
+    box = [TextBox(text="TRENDINGBUZZ", top=0.50, bottom=1.02, left=-0.01, right=1.01)]
+    full_box = [TextBox(text="FULL", top=0.0, bottom=1.0, left=0.0, right=1.0)]
+    matcher = OrbMatcher(step=2)
+
+    async def run() -> tuple[list[int], bool, list[object]]:
+        cand_1fps = await matcher.prepare_masked(candidate, None, step=1)
+        unmasked = await matcher.compare(await matcher.prepare(repost), cand_1fps)
+        masked = await matcher.prepare_masked(repost, [box] * len(repost), step=1)
+        copied = is_copy(await matcher.matrix(masked, cand_1fps))
+        empty = await matcher.prepare_masked([repost[0]], [full_box], step=1)
+        return unmasked, copied, empty
+
+    unmasked, copied, empty = asyncio.run(run())
+    assert max(unmasked) < 25
+    assert copied is True
+    assert empty == []
