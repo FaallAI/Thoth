@@ -32,7 +32,7 @@ from thoth_control_plane.activities.media_scratch import (
 from thoth_control_plane.assembly.models import ContentSet
 from thoth_control_plane.assembly.ports import AssemblyError
 from thoth_control_plane.assembly.service import AssemblyInputs
-from thoth_control_plane.attribution.models import SourceAttribution
+from thoth_control_plane.attribution.models import SourceAttribution, unresolved_repost
 from thoth_control_plane.config import Settings
 from thoth_control_plane.domain import ArtifactRef
 from thoth_control_plane.domain.models import OpaqueId, SourceProgressEvent, StrictModel
@@ -136,8 +136,22 @@ async def _run(
     original = await _original(reports, input_.original_report)
     store = media or LocalMediaStore(artifact_root)
     async with heartbeating(_heartbeat), MediaScratch(store, scratch_dir) as scratch:
-        # The main is the post or, when attribution replaced it, the original.
-        await scratch.pull([*media_locations(report), *media_locations(original)])
+        # The main is the post or, when attribution replaced it, the original. A video
+        # repost whose original was not found may give its main to an admitted clip, whose
+        # file the check reads (spec 2026-12-06, 4).
+        clips: list[str] = []
+        if unresolved_repost(attribution) and any(m.kind == "video" for m in report.media):
+            try:
+                listed = await asyncio.to_thread(
+                    store.list, f"reports/{input_.workflow_id}/footage/"
+                )
+                clips = [location for location in listed if location.endswith(".mp4")]
+            except Exception as error:
+                logger.warning(
+                    "footage clips unavailable for the stand-in check error=%s",
+                    type(error).__name__,
+                )
+        await scratch.pull([*media_locations(report), *media_locations(original), *clips])
         inputs = AssemblyInputs(
             workflow_id=input_.workflow_id,
             report=report,

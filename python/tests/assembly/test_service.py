@@ -806,3 +806,99 @@ def test_the_reposters_own_clip_never_stands_in(tmp_path: Path) -> None:
     content = _swap_build(tmp_path, _scene_view(owner_handle="Creator"), matcher=matcher)
 
     assert content.main.source == "input" and matcher.calls == 0
+
+
+class SequenceMatcher:
+    """Returns one inlier list per compare() call in order."""
+
+    def __init__(self, responses: list[list[int]]) -> None:
+        self.responses, self.calls = list(responses), 0
+
+    async def prepare(self, frames: Any) -> list[bytes]:
+        return [frame.jpeg for frame in frames]
+
+    async def compare(self, repost: Any, candidate: Any) -> list[int]:
+        answer = self.responses[self.calls]
+        self.calls += 1
+        return answer
+
+
+def _multi_video_mixed(workflow_id: str = "wf_a") -> SourceReport:
+    data = json.loads(report(workflow_id=workflow_id).model_dump_json())
+    video = data["media"][0]
+    data["media"] = [
+        video,
+        video
+        | {
+            "media_id": "media_2",
+            "kind": "image",
+            "index": 2,
+            "location": f"reports/{workflow_id}/media/2.jpg",
+            "media_type": "image/jpeg",
+            "bytes": 5000,
+            "duration_seconds": None,
+            "checksum": "sha256:" + "2" * 64,
+        },
+        video
+        | {
+            "media_id": "media_3",
+            "kind": "video",
+            "index": 3,
+            "location": f"reports/{workflow_id}/media/3.mp4",
+            "checksum": "sha256:" + "3" * 64,
+        },
+        video
+        | {
+            "media_id": "media_4",
+            "kind": "image",
+            "index": 4,
+            "location": f"reports/{workflow_id}/media/4.jpg",
+            "media_type": "image/jpeg",
+            "bytes": 5000,
+            "duration_seconds": None,
+            "checksum": "sha256:" + "4" * 64,
+        },
+    ]
+    return SourceReport.model_validate_json(json.dumps(data))
+
+
+def test_a_carousel_repost_stands_in_when_a_later_video_slide_holds_the_recording(
+    tmp_path: Path,
+) -> None:
+    base = _multi_video_mixed()
+    matcher = SequenceMatcher([[0, 5, 2], [0, 92, 61, 4]])
+    content = _swap_build(tmp_path, _scene_view(), main=base, matcher=matcher)  # type: ignore[arg-type]
+
+    assert (content.main.source, content.main.owner_handle) == ("footage", "kemangfeed")
+    assert (
+        content.main.match == "same recording (slide 3): 2 repost frames hold it, up to 92 inliers"
+    )
+    assert len(content.slides) == 2
+
+
+def test_a_missing_later_carousel_video_keeps_the_repost_main(tmp_path: Path) -> None:
+    base = _multi_video_mixed()
+    matcher = SequenceMatcher([[0, 5, 2]])
+    touch(tmp_path, base)
+    second_video = next(m for m in base.media if m.kind == "video" and m.index == 3)
+    (tmp_path / second_video.location).unlink()
+    view = _scene_view()
+    clip = tmp_path / view.media_location
+    clip.parent.mkdir(parents=True, exist_ok=True)
+    clip.write_bytes(b"clip")
+    assembler = ContentAssembler(
+        AssemblyPorts(
+            frames=Frames(),
+            probe=Probe(),
+            text=Clean(),
+            footage=FootageReader(_run(), [view]),
+            matcher=matcher,
+        ),
+        clock=lambda: NOW,
+    )
+
+    content = asyncio.run(
+        assembler.build(AssemblyInputs("wf_a", base, _repost_verdict(), None, tmp_path))
+    )
+
+    assert content.main.source == "input"

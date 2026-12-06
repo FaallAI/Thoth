@@ -465,7 +465,9 @@ class ContentAssembler:
         for item in eligible[:STAND_IN_CHECKS]:
             try:
                 match = (
-                    await self._same_recording(inputs.artifact_root, videos[0], item)
+                    await self._same_recording(
+                        inputs.artifact_root, videos[: MAX_FOOTAGE + 1], item
+                    )
                     if videos
                     else await self._same_topic(report, slides, item)
                 )
@@ -481,25 +483,43 @@ class ContentAssembler:
         return None
 
     async def _same_recording(
-        self, root: Path, video: MaterializedMedia, item: Footage
+        self, root: Path, videos: Sequence[MaterializedMedia], item: Footage
     ) -> str | None:
-        """Attribution's measure: the clip's recording held by enough frames of the repost."""
+        """Attribution's measure: the clip's recording held by enough frames of one of the
+        repost's videos, the main first (spec 2026-12-06, 4). A video that cannot be read is
+        skipped; the others are still tried."""
         matcher = self._ports.matcher
         clip = (root / item.video.location).resolve()
         if matcher is None or not clip.is_relative_to(root.resolve()) or not clip.is_file():
             return None
-        repost = await matcher.prepare(
-            await self._sample(_video_path(root, _media_ref(video)), video.duration_seconds)
-        )
         candidate = await matcher.prepare(await self._sample(clip, item.video.duration_seconds))
-        if not repost or not candidate:
+        if not candidate:
             return None
-        summary = summarize_matches(
-            await matcher.compare(repost, candidate), min_inliers=DEFAULT_TUNING.min_inliers
-        )
-        if summary is None or summary[0] < DEFAULT_TUNING.min_matched_frames:
-            return None
-        return f"same recording: {summary[0]} repost frames hold it, up to {summary[1]} inliers"
+        for position, video in enumerate(videos):
+            try:
+                repost = await matcher.prepare(
+                    await self._sample(_video_path(root, _media_ref(video)), video.duration_seconds)
+                )
+            except Exception as error:
+                logger.warning(
+                    "repost video unreadable for the stand-in check index=%d error=%s",
+                    video.index,
+                    type(error).__name__,
+                )
+                continue
+            if not repost:
+                continue
+            summary = summarize_matches(
+                await matcher.compare(repost, candidate), min_inliers=DEFAULT_TUNING.min_inliers
+            )
+            if summary is None or summary[0] < DEFAULT_TUNING.min_matched_frames:
+                continue
+            where = "" if position == 0 else f" (slide {video.index})"
+            return (
+                f"same recording{where}: {summary[0]} repost frames hold it,"
+                f" up to {summary[1]} inliers"
+            )
+        return None
 
     async def _sample(self, video: Path, duration: float | None) -> list[Frame]:
         seconds = duration or await self._ports.probe.duration(video)
