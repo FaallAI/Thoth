@@ -3711,3 +3711,58 @@ async def test_the_reposters_own_upload_never_stands_in_for_its_main(
         "rejected",
         "duplicate",
     )
+
+
+async def test_an_unresolved_repost_traces_its_credit_and_keeps_subject_account_hits(
+    store: FootageStore, tmp_path: Path
+) -> None:
+    from dataclasses import replace
+
+    from thoth_control_plane.attribution.models import AttributionEvidence
+    from thoth_control_plane.footage.context import CardPerson, ContextCard
+
+    card = ContextCard(
+        main_kind="commentary",
+        event="Dudut viral karena konten Wearing vs Styling dan akun kena report",
+        spoken=["report", "akun"],
+        queries=["Dudut akun kena report"],
+        people=[CardPerson(name="Dudut", aliases=["Desi Daliyanti"], accounts=["@akun?"])],
+    )
+    search_hit = _video(
+        1,
+        owner="dubbers17",
+        caption="whic one is the best? akun ig aku ke report jadi itu bukan aku",
+    )
+    traced_hit = _video(2, owner="dubbers17", caption="Wearing vs Styling outfit hari ini")
+    inputs = _repost_inputs(tmp_path, _video_main(tmp_path))
+    assert inputs.attribution is not None
+    verdict = inputs.attribution.model_copy(
+        update={
+            "evidence": [
+                AttributionEvidence(kind="decision", detail="credit @dubbers17", confidence=0.9),
+                AttributionEvidence(kind="decision", detail="credit platform tiktok"),
+            ]
+        }
+    )
+    inputs = replace(inputs, attribution=verdict)
+    judge = Judge()
+    await _builder(
+        store,
+        search=Search(_hits(search_hit, query="Dudut akun kena report")),
+        judge=judge,
+        card=Cards(card),
+        context_enabled=True,
+        creator=AnyCreator([traced_hit]),
+        photos=Photos(),
+    ).build(inputs)
+
+    rows = {c.url: c for c in store.candidates("wf_a")}
+    assert rows[str(search_hit.canonical_url)].status == "admitted"
+    assert rows[str(search_hit.canonical_url)].story_score == 1.0
+    assert rows[str(traced_hit.canonical_url)].source == "trace"
+    assert rows[str(traced_hit.canonical_url)].status == "admitted"
+    run = store.run("wf_a")
+    assert run is not None and run.context is not None
+    accounts = run.context["people"][0]["accounts"]
+    assert "@dubbers17" in accounts and not any("akun" in a for a in accounts)
+    assert all("dudut" not in v.lower() for v in judge.calls)  # names stripped from vision

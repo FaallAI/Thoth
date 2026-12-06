@@ -13,6 +13,7 @@ from typing import Any, Literal, Protocol
 from pydantic import ConfigDict, Field, field_validator
 
 from thoth_control_plane.acquisition.models import SourceReport
+from thoth_control_plane.attribution.credit import normalize
 from thoth_control_plane.domain.models import StrictModel
 from thoth_control_plane.domain.planner import content_words
 from thoth_control_plane.footage.gates import mentions, norm
@@ -350,12 +351,12 @@ def names_discussed_with_context(said: str, card: ContextCard) -> bool:
     return _has_context_word(said, card)
 
 
-def names_subject_with_context(said: str, card: ContextCard) -> bool:
+def names_subject_with_context(said: str, card: ContextCard, *, exclude_account: str = "") -> bool:
     """On a commentary card: normalised `said` names the commentator (people[0]) and one context
     word, so an unrelated stand-up or film promo of theirs stays off the story (wf_0c1e0f15)."""
     return (
         card.main_kind == "commentary"
-        and names_subject(said, card)
+        and names_subject(said, card, exclude_account=exclude_account)
         and _has_context_word(said, card)
     )
 
@@ -380,9 +381,30 @@ def _person(card: ContextCard, query: str) -> CardPerson | None:
     return next((p for p in card.people if any(mentions(text, name) for name in _names(p))), None)
 
 
-def names_subject(text: str, card: ContextCard) -> bool:
-    """Whether normalised `text` names people[0] in any of its forms (spec 10.12, revision 1)."""
-    return any(mentions(text, name) for name in subject_names(card))
+def names_subject(text: str, card: ContextCard, *, exclude_account: str = "") -> bool:
+    """Whether normalised `text` names people[0] in any of its forms (spec 10.12, revision 1),
+    or says one of its accounts whole (spec 2026-12-06); `exclude_account` (a reposter the card
+    may echo) never counts."""
+    names = [*subject_names(card), *_subject_account_forms(card, exclude=exclude_account)]
+    return any(mentions(text, name) for name in names)
+
+
+def _subject_account_forms(card: ContextCard, *, exclude: str = "") -> list[str]:
+    """people[0]'s accounts as `norm` words ("vincentius christ76") and as one key
+    ("vincentiuschrist76"); a key under 3 characters would match unrelated text."""
+    if not card.people:
+        return []
+    excluded = normalize(exclude.replace("?", ""))
+    forms: dict[str, None] = {}
+    for raw in card.people[0].accounts:
+        clean = raw.replace("?", "")
+        key = normalize(clean)
+        if len(key) < MIN_NAME or (excluded and key == excluded):
+            continue
+        for form in (norm(clean), key):
+            if len(form) >= MIN_NAME:
+                forms[form] = None
+    return list(forms)
 
 
 def _is_commentator_only(query: str, card: ContextCard) -> bool:
@@ -452,7 +474,9 @@ def in_window(
     return (main is None or when >= main - before) and when <= now
 
 
-def context_reason(text: str, card: ContextCard) -> Literal["story"] | None:
+def context_reason(
+    text: str, card: ContextCard, *, exclude_account: str = ""
+) -> Literal["story"] | None:
     """None when the text names the subject, or two event terms, as whole words. A clip naming
     only another card person is off the story (spec 10.12, revision 1). A commentary card also
     takes two terms of one related event, or a discussed figure with a context word (spec
@@ -461,10 +485,11 @@ def context_reason(text: str, card: ContextCard) -> Literal["story"] | None:
     3.4)."""
     said = norm(text)
     commentary = card.main_kind == "commentary"
-    if not commentary and names_subject(said, card):
+    if not commentary and names_subject(said, card, exclude_account=exclude_account):
         return None
     if commentary and (
-        names_subject_with_context(said, card) or names_discussed_with_context(said, card)
+        names_subject_with_context(said, card, exclude_account=exclude_account)
+        or names_discussed_with_context(said, card)
     ):
         return None
     signals = _topic_signals(card) if commentary else set()

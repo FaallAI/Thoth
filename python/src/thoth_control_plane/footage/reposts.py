@@ -13,6 +13,7 @@ from thoth_control_plane.attribution.credit import (
     normalize,
     text_handles,
 )
+from thoth_control_plane.attribution.models import SourceAttribution
 from thoth_control_plane.footage.context import ContextCard, card_names
 
 YOUTUBE_WORD = re.compile(r"youtube|\byt\b", re.IGNORECASE)
@@ -55,6 +56,34 @@ def frame_credited_source(frames: Sequence[Sequence[str]]) -> CreditRef | None:
                 return ref
             first = first or ref
     return first
+
+
+_RULE = re.compile(r"^@(\S+) on (\S+)$")
+_CREDIT = re.compile(r"^credit @(\S+)$")
+_CORRECTED = re.compile(r"^credit corrected to @(\S+)$")
+_PLATFORM = re.compile(r"^credit platform (\S+)$")
+
+
+def credited_in_attribution(attribution: SourceAttribution | None) -> CreditRef | None:
+    """The account attribution credited and the platform it searched (spec 2026-12-06, 2): a
+    correction beats the handle it corrects; None without one or when it is the reposter."""
+    if attribution is None:
+        return None
+    handle = corrected = platform = None
+    for item in attribution.evidence:
+        if item.kind == "text_rule" and (found := _RULE.match(item.detail)):
+            handle, platform = found.group(1), found.group(2)
+        elif item.kind == "decision":
+            if found := _CORRECTED.match(item.detail):
+                corrected = found.group(1)
+            elif found := _CREDIT.match(item.detail):
+                handle = found.group(1)
+            elif found := _PLATFORM.match(item.detail):
+                platform = found.group(1)
+    account = (corrected or handle or "").lstrip("@").rstrip(".")
+    if not account or normalize(account) == normalize(attribution.input.owner_handle):
+        return None
+    return CreditRef(account, account, platform or attribution.input.platform)
 
 
 def credited_account(text: str) -> str | None:
