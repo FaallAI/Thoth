@@ -65,3 +65,16 @@ def test_dependabot_keeps_the_python_runtime_line_and_bumps_remotion_together() 
     # The first matching group takes a package, so Remotion's group comes first.
     assert bun.index("remotion:") < bun.index("javascript:")
     assert '"remotion"' in bun and '"@remotion/*"' in bun
+
+
+def test_dependabot_holds_scrapling_where_camoufox_can_resolve() -> None:
+    """Dependabot, 2026-12-07: scrapling 0.5.2 needs playwright>=1.64.1 while the pinned
+    camoufox 0.5.9 needs playwright<1.63, so the grouped Python update failed whole."""
+    text = (ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
+    uv = text.split("package-ecosystem: uv", 1)[1].split("package-ecosystem:", 1)[0]
+    pyproject = (ROOT / "python" / "pyproject.toml").read_text(encoding="utf-8")
+
+    assert "dependency-name: scrapling" in uv
+    assert 'versions: [">=0.5.2"]' in uv
+    # Lift the hold together with camoufox, which is pinned until a release allows newer playwright.
+    assert '"camoufox==0.5.9"' in pyproject
