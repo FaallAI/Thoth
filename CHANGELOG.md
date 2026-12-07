@@ -16,7 +16,7 @@ All notable changes to this project will be documented in this changelog.
 **Rollback:** no migration and no schema change; rolling back to 662cf633 restores the previous behavior. Roll back only with no run in flight.
 
 **Next steps:**
-- Codex reviews the diff and this evidence.
+- Reviewer reviews the diff and this evidence.
 - Push to PR #156 and wait for green CI (operator gate).
 - Deploy the branch CI image to stage1 (operator gate).
 - Live rerun of `https://www.instagram.com/p/DgZcJZFgVBP/` and a Studio check: the purple-outfit original as `Main` (operator gate).
@@ -40,7 +40,7 @@ All notable changes to this project will be documented in this changelog.
 **Deploy record:** pushed 662cf633 to PR #156 (CI green); stage1 runs thoth `sha256:fbbee990d3af`, renderer `sha256:87a4a3d288ea`, web `sha256:cf04ecf77b07` (matched the CI publish log), schema 0038; rollback `rollback-to-b04280cb.sh` with no run in flight.
 
 **Next steps:**
-- Codex reviews the diff and this evidence.
+- Reviewer reviews the diff and this evidence.
 - Push to PR #156 and wait for green CI (operator gate).
 - Deploy the branch CI image to stage1 (operator gate).
 - Live rerun of `https://www.instagram.com/p/DgZcJZFgVBP/` and a Studio check (operator gate).
