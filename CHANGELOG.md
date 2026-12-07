@@ -2,6 +2,40 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-12-07 - Late Debian fixes reach the cached image; renderer ws and cross-spawn
+
+**Why:** a manual Image scan of master 7bd66e69 closed the 8 Debian findings of 2026-11-30, and found 7 new ones (operator: "sekarang tolong cek temuan di code scanning", then "ya").
+- **`thoth`, libtiff6 (#104, #105):** Debian has shipped `deb12u5`, but the image kept `deb12u4`. The runtime's `apt-get upgrade` layer sits at the top of the Dockerfile and always comes from the registry build cache. That cache keeps the 5 GB dependency layers stable, so a Debian fix only arrived when the Python base image happened to move.
+- **renderer, `ws` 8.21.0 (#103):** `@remotion/renderer` pins this version exactly.
+- **renderer, `cross-spawn` 7.0.6 (#99 critical, #100, #101):** comes in through `execa`. All three CVEs are Windows-only; the renderer runs on Linux.
+
+**What changed** (branch `fix/image-security-refresh`):
+- **Dockerfile:** after the project install, two `ADD`s fetch Debian's `bookworm` and `bookworm-security` `InRelease` files, followed by a small `apt-get upgrade` layer.
+  - `ADD` checksums the remote content, so the layer reruns exactly when Debian publishes, and the heavy layers stay cached.
+  - A local probe build took libtiff6 from `deb12u4` to `deb12u5`, and a second build was fully cached.
+- **renderer `package.json` overrides:** `ws` `^8.23.1` and `cross-spawn` `^7.1.1`.
+  - The lock resolves `ws` 8.23.1 (lpinca, 2026-11-27) and `cross-spawn` 7.1.2 (satazor, 2026-11-29). Both come from their long-time maintainers, with no install scripts and unchanged dependencies.
+- **Contract test `test_late_debian_fixes_reach_the_cached_runtime_and_renderer_pins_fixed_modules`:**
+  - pins the refresh layer's position and the overrides;
+  - fails when Remotion's exact `ws` pin or execa's `cross-spawn` range changes, which a Dependabot Remotion PR would trigger.
+  - **Override rule (side agent note, operator: "tolong pastikan ini"):** on every Remotion upgrade, read `@remotion/renderer`'s `ws`. If it is 8.23.1 or later, drop the override and this assertion. Otherwise revisit it: a move to ws 9 would stay held on 8.x without warning. `Template release parity` shows any render change.
+
+**Left open:**
+- #102 `http-proxy-middleware` inside `@rspack/core` 2.3.0, which Remotion pins exactly. It sits in rspack's dev server, which the renderer never starts (it only bundles). It waits for Remotion.
+- #11 `golang.org/x/net` in Caddy waits for a Caddy release (operator decision).
+
+**Verification:**
+- The new test failed first.
+- A simulated Remotion `ws` change trips the guard.
+- `make test`: 5651 passed, 258 skipped. `make test T=tests/deployment`: 188 passed. `make lint` exit 0.
+- Renderer: `bun install --frozen-lockfile` reports no changes, `bun test` 220 pass, 5 skip, 0 fail, and `tsc --noEmit` is clean.
+
+**Rollback:** revert the branch's merge.
+
+**Next steps:**
+- Push and open the PR (operator: "ya"), then wait for green CI including `Template release parity`.
+- Merge, then deploy master to stage1, then run Image scan to confirm #99-#101 and #103-#105 close. Merge and deploy are each their own operator gate.
+
 ## 2026-12-07 - uv 0.13.13, setup-uv 10.4.2, and the master deploy record
 
 **Deploy record (master 12b316ce, operator: "ya deploy diizinkan"):** stage1 runs thoth `sha256:19ba2ea3e5d5`, renderer `sha256:ee154c8ebbd6` and web `sha256:1305ea79960d`, all matching the CI publish log. Schema is 0038 (no migration).
