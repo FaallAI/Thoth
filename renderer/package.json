@@ -12,16 +12,16 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@remotion/bundler": "4.0.547",
-    "@remotion/media": "4.0.547",
-    "@remotion/renderer": "4.0.547",
+    "@remotion/bundler": "4.0.548",
+    "@remotion/media": "4.0.548",
+    "@remotion/renderer": "4.0.548",
     "ajv": "8.20.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "remotion": "4.0.547"
+    "remotion": "4.0.548"
   },
   "devDependencies": {
-    "@remotion/player": "4.0.547",
+    "@remotion/player": "4.0.548",
     "@types/bun": "^1.4.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

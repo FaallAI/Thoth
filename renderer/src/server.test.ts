@@ -21,7 +21,7 @@ const CONFIG: RendererConfig = {
   credential: CREDENTIAL,
   controlPlaneUrl: "http://api:8000",
   artifactRoot: "/srv/artifacts",
-  rendererVersion: "remotion-4.0.547",
+  rendererVersion: "remotion-4.0.548",
   deadlineSeconds: 900,
 };
 
