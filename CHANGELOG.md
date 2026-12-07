@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-12-07 - Dependabot Python updates resolve again
+
+**Why:** Dependabot's grouped Python update opened nothing: `@dependabot recreate` on #143 failed with `dependency_file_not_resolvable`. scrapling 0.5.2 and later need `playwright>=1.64.1`, while the pinned `camoufox==0.5.9` (the newest stable; 0.5.10 is still in beta) needs `playwright<1.63`. Dependabot forces each package to its newest version, so the whole group failed. The runner's Python 3.11 was not the cause; the failure is in the Python 3.12+ split.
+
+**What changed** (branch `ci/dependabot-python-resolve`, operator: "betulkan konfigurasi dependabot"): the uv entry ignores `scrapling` `>=0.5.2`, with a note to lift it together with the camoufox pin. `test_appsec_workflows.py` pins the hold and the camoufox pin it depends on.
+
+**Verification:** the new test failed first and now passes (5 passed). `uv lock --upgrade` on a scratch copy resolves with the hold under Python 3.11 and 3.12. A plain `uv lock --upgrade` also resolves, because uv backtracks scrapling to 0.5.1 by itself, so only Dependabot's per-package update needed the hold. `make lint` exit 0.
+
+**Rollback:** remove the ignore entry.
+
+**Next steps:**
+- Push, open the PR, wait for green CI, merge (operator gate).
+- After the merge, Dependabot reruns on the config change: close #143 if it is not replaced, and check that a fresh Python group PR opens.
+- When a stable camoufox allows playwright>=1.64, move camoufox and scrapling together and drop the hold.
+
 ## 2026-12-07 - Dependabot follow-ups and Remotion 4.0.547
 
 **Why:** seven Dependabot pull requests were open (operator: "ya diizinkan pastikan aman dan code juga aman").

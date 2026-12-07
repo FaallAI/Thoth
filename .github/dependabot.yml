@@ -12,6 +12,11 @@ updates:
     ignore:
       # The daily yt-dlp update workflow bumps it, with its own checks.
       - dependency-name: yt-dlp
+      # scrapling 0.5.2+ needs playwright>=1.64.1, camoufox 0.5.9 needs playwright<1.63: the
+      # grouped update could not resolve and opened nothing (2026-12-07). Lift this together
+      # with the camoufox pin once a stable camoufox allows the newer playwright.
+      - dependency-name: scrapling
+        versions: [">=0.5.2"]
   - package-ecosystem: bun
     directories: [/dashboard, /renderer]
     schedule:
