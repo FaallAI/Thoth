@@ -61,7 +61,7 @@ def test_dependabot_keeps_the_python_runtime_line_and_bumps_remotion_together() 
     assert "version-update:semver-minor" in docker and "version-update:semver-major" in docker
     # PR #158 bumped the parity reference image's base; goldens move only by hand.
     assert 'exclude-paths: ["Dockerfile.renderer-f1"]' in docker
-    bun =text.split("package-ecosystem: bun", 1)[1].split("package-ecosystem:", 1)[0]
+    bun = text.split("package-ecosystem: bun", 1)[1].split("package-ecosystem:", 1)[0]
     # The first matching group takes a package, so Remotion's group comes first.
     assert bun.index("remotion:") < bun.index("javascript:")
     assert '"remotion"' in bun and '"@remotion/*"' in bun
