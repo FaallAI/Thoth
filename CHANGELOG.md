@@ -2,6 +2,33 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-12-07 - Dependabot follow-ups and Remotion 4.0.547
+
+**Why:** seven Dependabot pull requests were open (operator: "ya diizinkan pastikan aman dan code juga aman").
+
+**Merged after review** (squash, each locked to the reviewed head):
+- #152 `github/codeql-action` 4.39.5, pinned by commit SHA.
+- #155 e2e tools (`e2e` 0.25, `ai`, `@ai-sdk/anthropic`).
+- #160 dashboard and renderer JavaScript (vite 8.4, react-router, lucide, oxlint, types). The lockfile adds two transitive packages, both checked on the npm registry: `napi-windows-process-start-time` (optional, Windows only, published by the Vite maintainer sapphi-red through GitHub Actions) and `@isaacs/nonrecursive-glob-match` (published by isaacs for minimatch). Neither has an install script, and their integrity hashes match the registry.
+
+**What this branch changes (`chore/dependency-followups`):**
+- **#158 is replaced by a Dependabot exclusion.** It moved only the parity reference image (`Dockerfile.renderer-f1`) to `oven/bun` 1.4.5, leaving `THOTH_F1_BASE_DIGEST` on the old digest. That image renders the goldens, so its base moves only by hand: the docker entry now has `exclude-paths: ["Dockerfile.renderer-f1"]` (pinned by `test_appsec_workflows.py`). The runtime images keep their Dependabot updates.
+- **#159 is applied whole: Remotion 4.0.545 -> 4.0.547** (released 2026-11-24). Its contract test failed because every renderer pin has to move together, as in the 4.0.545 move: the dashboard, renderer and composition packages, both `bun.lock` files, `Dockerfile.renderer`, `Dockerfile.renderer-f1`, compose, `config.py`, the renderer config and the tests. Comments describing 4.0.545's Player keep their version. The lockfiles keep master's format (no `libc` fields) and pass `bun install --frozen-lockfile`.
+
+**Left to Dependabot:**
+- #162 (filelock 4.3.0) failed only on the yt-dlp check fixed in #163; Dependabot was asked to rebase it.
+- #143 (the Python group) was cut from a base before master moved pytest 9.2.0, openai 3, sherpa-onnx 2 and scrapling 0.5. Its four `pytest.approx` failures come from that old base, since master passes on pytest 9.2.0. Dependabot was asked to recreate it on master; what is left are patch and minor bumps.
+
+**Verification:** `make lint` exit 0; `make test` 5649 passed, 258 skipped, exit 0; dashboard 2058 pass and the build is clean; renderer 220 pass, 5 skipped, 0 fail. The golden parity (preview and render) runs in CI's `Template release parity`, which this branch triggers.
+
+**Rollback:** revert the branch's merge; no migration, no runtime change beyond the Remotion version.
+
+**Next steps:**
+- Push, open the PR and wait for green CI, including `Template release parity` (operator gate).
+- Merge it, then close #158 and #159 as applied (operator gate).
+- Review and merge #162 and the recreated #143 once their CI is green (operator gate).
+- Deploy master to stage1 for yt-dlp 2026.12.6 and Remotion 4.0.547 (operator gate).
+
 ## 2026-12-07 - yt-dlp version check after zero-padded releases
 
 **Why:** the `Container image` publish failed on master at 2fcb181d (yt-dlp bump to 2026.12.6, #161) and again at 0c5a9cff (PR #156 merge). The runtime self-check in `Dockerfile` stripped leading zeros only from `yt-dlp --version` (`2026.12.06` -> `2026.12.6`), while the installed package metadata still reads `2026.12.06`, so the comparison failed for a zero-padded day.

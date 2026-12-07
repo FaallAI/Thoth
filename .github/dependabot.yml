@@ -31,6 +31,8 @@ updates:
         patterns: ["*"]
   - package-ecosystem: docker
     directory: /
+    # The parity reference image renders the goldens; its base moves only by hand (PR #158).
+    exclude-paths: ["Dockerfile.renderer-f1"]
     schedule:
       interval: weekly
     groups:
