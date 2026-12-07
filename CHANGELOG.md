@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-12-07 - yt-dlp version check after zero-padded releases
+
+**Why:** the `Container image` publish failed on master at 2fcb181d (yt-dlp bump to 2026.12.6, #161) and again at 0c5a9cff (PR #156 merge). The runtime self-check in `Dockerfile` stripped leading zeros only from `yt-dlp --version` (`2026.12.06` -> `2026.12.6`), while the installed package metadata still reads `2026.12.06`, so the comparison failed for a zero-padded day.
+
+**What changed** (branch `fix/ytdlp-version-check`): the check normalizes both sides the same way. The CLI and the package must still agree; a real mismatch still fails the build.
+
+**Verification:** line 109 run under `sh` against stub binaries: the old line fails `2026.12.06`/`2026.12.06` (as in CI), the new line passes it and `2026.11.20`/`2026.11.20`, and both fail `2026.12.06`/`2026.11.20`. `tests/deployment/test_container_contract.py` pins the new probe; `make lint` exit 0; `make test` 5649 passed, 258 skipped, exit 0. The image build itself is proven by the branch CI.
+
+**Rollback:** revert the one-line Dockerfile change; no runtime or schema effect.
+
+**Next steps:**
+- Push the branch, open a PR and wait for green CI (operator gate).
+- Merge it so master publishes an image again (operator gate).
+- Optionally deploy the master image to stage1 to pick up yt-dlp 2026.12.6 (operator gate).
+
 ## 2026-12-06 - Overlaid repost matching and viral finalist
 
 **Why:** live run `wf_3e39eeda558fe2f1a2c64697` on `https://www.instagram.com/p/DgZcJZFgVBP/` (stage1 on 662cf633) resolved the credit `@dubbers17` on `tiktok` and listed the account, but the main stayed `@trendingbuzz.id`'s repost. Milestone uploads sharing `followers`/`akun` with the repost caption filled finalists 2-4 ahead of the 96.4M-play original; the repost's pasted comment and news card held 97% of the ORB corners on slide 1; and the attributed trace judged `@dubbers17`'s person clips against the event's words (4 of 5 `object_absent`) after `_off_story` dropped 19 of 24 uploads.
@@ -14,6 +29,8 @@ All notable changes to this project will be documented in this changelog.
 **Verification:** `make lint` exit 0; `make test` 5649 passed, 258 skipped, exit 0; `make test-postgres` 236 passed, exit 0.
 
 **Rollback:** no migration and no schema change; rolling back to 662cf633 restores the previous behavior. Roll back only with no run in flight.
+
+**Deploy record:** pushed 662cf633..3847fefb to PR #156 (CI green); stage1 runs thoth `sha256:d9e1b3677881`, renderer `sha256:2ef80b151d7d`, web `sha256:2d6ee3e8bba7` (matched the CI publish log), schema 0038; rollback `rollback-to-662cf633.sh` with no run in flight. The operator confirmed the live result and PR #156 was merged as 0c5a9cff on 2026-12-07.
 
 **Next steps:**
 - Reviewer reviews the diff and this evidence.
