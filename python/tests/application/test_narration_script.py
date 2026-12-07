@@ -589,3 +589,77 @@ def test_unsupported_tokens_ignores_tags_and_preserves_sentence_start() -> None:
     )
     facts = ScriptFacts(title="Densu datang", description="")
     assert unsupported_tokens(script, facts, []) == {"hook": ["Budi"]}
+
+
+def _slide_materials() -> object:
+    from thoth_control_plane.domain.studio_imports import StudioMaterial, StudioMaterials
+
+    return StudioMaterials(
+        document_id="edoc_1",
+        provenance_available=True,
+        items=[
+            StudioMaterial(
+                item_id="main_000",
+                role="main",
+                label="Main",
+                media_kind="video",
+                disposition="attached",
+                owner_handle="trendingbuzz.id",
+                platform="instagram",
+            ),
+            StudioMaterial(
+                item_id="slide_000",
+                role="slide",
+                label="Slide 2",
+                media_kind="image",
+                disposition="excluded",
+                ocr_text="Sumber:TikTok/dubbers17\nDitonton 120.000 kali",
+                objects=["TikTok profile screenshot", "phone"],
+                description="A TikTok profile page",
+            ),
+            StudioMaterial(
+                item_id="slide_001",
+                role="slide",
+                label="Slide 3",
+                media_kind="image",
+                disposition="excluded",
+            ),
+        ],
+    )
+
+
+def test_facts_from_materials_and_evidence_include_slide_ocr_and_objects() -> None:
+    from thoth_control_plane.application.narration_script import SlideFact, facts_from_materials
+
+    facts = facts_from_materials(_slide_materials(), ("Judul", "Deskripsi"))
+
+    assert facts.slides == [
+        SlideFact(
+            label="Photo 1",
+            ocr_text="Sumber:TikTok/dubbers17\nDitonton 120.000 kali",
+            objects=["TikTok profile screenshot", "phone"],
+            summary="A TikTok profile page",
+        )
+    ]
+    script = NarrationScript(
+        beats=[
+            ScriptBeat(
+                beat="hook", text="Video dari @dubbers17 di TikTok sudah ditonton 120.000 kali."
+            )
+        ],
+        sfx_cues=[],
+    )
+    assert unsupported_tokens(script, facts, []) == {}
+
+
+def test_the_script_request_shows_what_the_photos_say_and_show() -> None:
+    from thoth_control_plane.application.narration_script import facts_from_materials
+
+    facts = facts_from_materials(_slide_materials(), ("Judul", "Deskripsi"))
+
+    _, message = build_script_request(
+        prompt="p", beats=BEATS, facts=facts, transcript=[], preset=NarrationPreset(), sfx=[]
+    )
+
+    assert "Sumber:TikTok/dubbers17 Ditonton 120.000 kali" in message
+    assert "TikTok profile screenshot, phone" in message

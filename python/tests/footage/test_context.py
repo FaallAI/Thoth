@@ -440,3 +440,30 @@ def test_the_vlog_guard_leaves_incident_and_signal_free_cards_alone() -> None:
     assert context_reason(WULAN, _aea(main_kind="incident")) is None
     bare = _aea(spoken=[], queries=[], related=[])
     assert context_reason(WULAN, bare) is None
+
+
+def test_a_dotted_subject_account_matches_its_handle_whole() -> None:
+    card = ContextCard(
+        main_kind="commentary",
+        event="Dudut viral karena konten Wearing vs Styling",
+        spoken=["report", "akun"],
+        people=[CardPerson(name="Dudut", accounts=["@vincentius.christ76?", "@dubbers17", "@x.y"])],
+    )
+    assert context_reason("akun ig aku ke report dubbers17", card) is None
+    assert context_reason("akun ig aku ke report vincentius.christ76", card) is None
+    assert context_reason("resep kue enak dubbers17", card) == "story"
+    assert context_reason("akun ig aku ke report vincentius", card) == "story"
+    assert context_reason("akun ig aku ke report x y", card) == "story"
+
+
+def test_the_reposter_account_never_counts_as_the_subject_account() -> None:
+    card = ContextCard(
+        people=[CardPerson(name="Dudut", accounts=["@trendingbuzz.id?", "@dubbers17"])]
+    )
+    assert (
+        context_reason("berita hari ini trendingbuzz.id", card, exclude_account="trendingbuzz.id")
+        == "story"
+    )
+    assert (
+        context_reason("ootd hari ini dubbers17", card, exclude_account="trendingbuzz.id") is None
+    )

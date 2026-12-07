@@ -13,8 +13,45 @@ from datetime import UTC, datetime, timedelta
 
 from thoth_control_plane.acquisition.models import DiscoveredVideo
 from thoth_control_plane.attribution.credit import normalize
+from thoth_control_plane.domain.planner import content_words
 
 MAX_SOURCE_AGE = timedelta(days=14)
+MIN_TOPIC_WORD = 3
+# Words every credited repost carries; they say nothing about which upload it shows.
+GENERIC_TOPIC_WORDS = frozenset(
+    {
+        "tiktok",
+        "instagram",
+        "youtube",
+        "threads",
+        "reels",
+        "reel",
+        "video",
+        "viral",
+        "fyp",
+        "foryou",
+        "foryoupage",
+        "trend",
+        "trending",
+        "sumber",
+        "source",
+        "credit",
+        "via",
+        "dok",
+        # Social metrics and account words: a milestone upload shares them with any repost
+        # quoting a follower count (spec 2026-12-06 overlaid repost, goal 1).
+        "followers",
+        "follower",
+        "pengikut",
+        "likes",
+        "views",
+        "juta",
+        "ribu",
+        "akun",
+        "user",
+        "users",
+    }
+)
 
 
 def parse_time(value: str | None) -> datetime | None:
@@ -41,8 +78,17 @@ def shortlist(
     repost_owner: str,
     curated: frozenset[str],
     repost_time: datetime | None,
+    topic: str = "",
+    credited_handle: str = "",
 ) -> tuple[list[DiscoveredVideo], dict[str, int]]:
-    """The plausible videos, closest before the repost first, then the most played."""
+    """The plausible videos in the order to try them.
+
+    The one closest before the repost stays first (a captionless breaking repost shows it);
+    the rest go by how many of the repost's distinctive words their caption shares, then
+    plays, then time. Without such words the order is time, then plays. An upload that
+    outplays every one ahead of it joins right after the closest and two best on topic, so a
+    viral original captioned off topic still reaches the finalists.
+    """
     owner = normalize(repost_owner)
     counts: Counter[str] = Counter()
     kept: list[DiscoveredVideo] = []
@@ -55,7 +101,43 @@ def shortlist(
         else:
             kept.append(video)
     kept.sort(key=lambda video: _order(video, repost_time))
-    return kept, dict(counts)
+    tokens = _topic_words(topic, repost_owner, credited_handle)
+    if not tokens or len(kept) <= 1:
+        return kept, dict(counts)
+
+    def overlap(video: DiscoveredVideo) -> int:
+        return len(tokens & content_words(f"{video.caption} {' '.join(video.hashtags)}"))
+
+    rest = kept[1:]
+    on_topic = sorted(
+        (video for video in rest if overlap(video) > 0),
+        key=lambda video: (
+            -overlap(video),
+            -video.engagement.get("play", 0),
+            _order(video, repost_time)[0],
+        ),
+    )
+    ahead = [kept[0], *on_topic[:2]]
+    pool = [*on_topic[2:], *(video for video in rest if overlap(video) == 0)]
+    if not pool:
+        return ahead, dict(counts)
+    viral = max(pool, key=lambda video: (_plays(video), -_order(video, repost_time)[0]))
+    if _plays(viral) > max(_plays(video) for video in ahead):
+        return [*ahead, viral, *(video for video in pool if video is not viral)], dict(counts)
+    return [*ahead, *pool], dict(counts)
+
+
+def _plays(video: DiscoveredVideo) -> int:
+    return video.engagement.get("play", 0)
+
+
+def _topic_words(topic: str, *handles: str) -> set[str]:
+    names = {normalize(handle) for handle in handles} | content_words(" ".join(handles))
+    return {
+        word
+        for word in content_words(topic)
+        if len(word) >= MIN_TOPIC_WORD and word not in GENERIC_TOPIC_WORDS and word not in names
+    }
 
 
 def _order(video: DiscoveredVideo, repost_time: datetime | None) -> tuple[float, int]:

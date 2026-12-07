@@ -32,7 +32,7 @@ from thoth_control_plane.activities.media_scratch import (
 from thoth_control_plane.assembly.models import ContentSet
 from thoth_control_plane.assembly.ports import AssemblyError
 from thoth_control_plane.assembly.service import AssemblyInputs
-from thoth_control_plane.attribution.models import SourceAttribution
+from thoth_control_plane.attribution.models import SourceAttribution, unresolved_repost
 from thoth_control_plane.config import Settings
 from thoth_control_plane.domain import ArtifactRef
 from thoth_control_plane.domain.models import OpaqueId, SourceProgressEvent, StrictModel
@@ -136,8 +136,22 @@ async def _run(
     original = await _original(reports, input_.original_report)
     store = media or LocalMediaStore(artifact_root)
     async with heartbeating(_heartbeat), MediaScratch(store, scratch_dir) as scratch:
-        # The main is the post or, when attribution replaced it, the original.
-        await scratch.pull([*media_locations(report), *media_locations(original)])
+        # The main is the post or, when attribution replaced it, the original. A video
+        # repost whose original was not found may give its main to an admitted clip, whose
+        # file the check reads (spec 2026-12-06, 4).
+        clips: list[str] = []
+        if unresolved_repost(attribution) and any(m.kind == "video" for m in report.media):
+            try:
+                listed = await asyncio.to_thread(
+                    store.list, f"reports/{input_.workflow_id}/footage/"
+                )
+                clips = [location for location in listed if location.endswith(".mp4")]
+            except Exception as error:
+                logger.warning(
+                    "footage clips unavailable for the stand-in check error=%s",
+                    type(error).__name__,
+                )
+        await scratch.pull([*media_locations(report), *media_locations(original), *clips])
         inputs = AssemblyInputs(
             workflow_id=input_.workflow_id,
             report=report,
@@ -190,9 +204,13 @@ def build_production_assembler(settings: Settings) -> Assembler:
     from thoth_control_plane.assembly.adapters.decoder import PyAvFrameDecoder
     from thoth_control_plane.assembly.adapters.figures import AgnoFigureModel
     from thoth_control_plane.assembly.adapters.region import FfmpegRegionTracker
+    from thoth_control_plane.assembly.adapters.slides import AgnoSlideReader
     from thoth_control_plane.assembly.service import AssemblyPorts, ContentAssembler
     from thoth_control_plane.attribution.adapters.frames import FfmpegFrameSource, FfprobeDuration
+    from thoth_control_plane.attribution.adapters.jev import JevDecisionModel
     from thoth_control_plane.attribution.adapters.ocr import RapidOcrReader
+    from thoth_control_plane.attribution.adapters.visual import OrbMatcher
+    from thoth_control_plane.footage.adapters.embedder import OnnxEmbedder
     from thoth_control_plane.infrastructure.footage_store import FootageStore
 
     openrouter = settings.openrouter_api_key
@@ -212,11 +230,18 @@ def build_production_assembler(settings: Settings) -> Assembler:
             judge=AgnoCaptionJudge(openrouter, settings.THOTH_SOURCE_VISION_MODEL)
             if openrouter
             else None,
+            slide_reader=AgnoSlideReader(openrouter, settings.THOTH_SOURCE_VISION_MODEL)
+            if openrouter
+            else None,
             footage=FootageStore.connect(settings.THOTH_EDITOR_DATABASE_URL.get_secret_value())
             if settings.THOTH_FOOTAGE_ENABLED and settings.THOTH_EDITOR_DATABASE_URL is not None
             else None,
+            matcher=OrbMatcher(),
+            embedder=OnnxEmbedder(settings.THOTH_EMBEDDING_MODEL_DIR),
+            topic=JevDecisionModel(openrouter) if openrouter else None,
         ),
         max_frames=settings.THOTH_SUBTITLE_OCR_MAX_FRAMES,
+        story_min=settings.THOTH_FOOTAGE_STORY_MIN,
     )
 
 

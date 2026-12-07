@@ -6,6 +6,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Protocol
 
+from pydantic import BaseModel, Field
+
 from thoth_control_plane.assembly.figures import FigureAnswer
 from thoth_control_plane.assembly.subtitles import OcrBox
 from thoth_control_plane.attribution.matching import TextBox
@@ -20,7 +22,10 @@ __all__ = [
     "FrameDecoder",
     "FrameSampler",
     "RegionTracker",
+    "SlideDescription",
+    "SlideVisionReader",
     "TextReader",
+    "TopicJudge",
 ]
 
 
@@ -78,3 +83,24 @@ class RegionTracker(Protocol):
 
 class CaptionJudge(Protocol):
     async def speech_captions(self, frames: Sequence[Frame]) -> bool | None: ...
+
+
+class SlideDescription(BaseModel):
+    """One photo slide as the vision model sees it; `slide` is its 1-based place in the batch.
+    Bounds are applied by the caller, so a long answer is clipped, never rejected."""
+
+    slide: int = Field(default=0, description="The image's 1-based position in this request")
+    objects: list[str] = Field(
+        default_factory=list, description="Concrete things visible on the image, a few words each"
+    )
+    summary: str = Field(default="", description="One factual sentence: what the image shows")
+
+
+class SlideVisionReader(Protocol):
+    async def describe(self, frames: Sequence[Frame]) -> Sequence[SlideDescription]: ...
+
+
+class TopicJudge(Protocol):
+    """Whether a photo repost and a footage clip cover the same topic (operator, 2026-12-02)."""
+
+    async def same_topic(self, state: dict[str, object]) -> float: ...

@@ -38,6 +38,7 @@ logger = logging.getLogger(__name__)
 
 STAGE = "narration_script"
 FOOTAGE_ROLES = frozenset({"footage", "creator_footage"})
+SLIDE_TEXT_LIMIT = 600
 PLATFORM_NAMES = {"youtube": "YouTube", "tiktok": "TikTok", "x": "X", "instagram": "Instagram"}
 FOOTAGE_TALK_LIMIT = 1500  # the section's discussion window (spec 2026-11-15, 9.3)
 #: Always asked for, whatever a project's saved prompt says, so the answer stays parseable.
@@ -99,6 +100,15 @@ class FootageTalk(StrictModel):
     text: str
 
 
+class SlideFact(StrictModel):
+    """What one of the post's photos says and shows (spec 2026-12-01): OCR, may be misread."""
+
+    label: str
+    ocr_text: str = ""
+    objects: list[str] = Field(default_factory=list)
+    summary: str = ""
+
+
 class ScriptFacts(StrictModel):
     """Everything the script may state, taken from the run's Content Set and attribution."""
 
@@ -109,6 +119,7 @@ class ScriptFacts(StrictModel):
     figures: list[str] = Field(default_factory=list)
     comments: list[str] = Field(default_factory=list)
     footage_talk: list[FootageTalk] = Field(default_factory=list)
+    slides: list[SlideFact] = Field(default_factory=list)
 
 
 def _clean(text: str, limit: int) -> str:
@@ -169,6 +180,9 @@ def build_script_request(
     if facts.footage_talk:
         lines.append("What people say in other videos (auto-captions, may be misheard):")
         lines += [f"- from {talk.label}: {talk.text}" for talk in facts.footage_talk]
+    if facts.slides:
+        lines.append("The post's photos (text read by OCR, may be misread):")
+        lines += [_slide_line(slide) for slide in facts.slides]
     if sfx:
         lines.append(f"Sound effects (at most {preset.max_sfx_cues}):")
         for entry in sfx:
@@ -201,6 +215,15 @@ def build_script_request(
     if supports_audio_tags(preset.voice_model):
         system = f"{system}\n\n{_delivery_rules(delivery or DEFAULT_DELIVERY)}"
     return system, "\n".join(line for line in lines if line)
+
+
+def _slide_line(slide: SlideFact) -> str:
+    parts = [
+        f"text: {_clean(slide.ocr_text, SLIDE_TEXT_LIMIT)}" if slide.ocr_text else "",
+        f"shows: {', '.join(slide.objects)}" if slide.objects else "",
+        _clean(slide.summary, SLIDE_TEXT_LIMIT),
+    ]
+    return f"- {slide.label}: " + "; ".join(part for part in parts if part)
 
 
 def _cue(raw: dict[str, Any]) -> SfxCue | None:
@@ -320,10 +343,16 @@ def _evidence(
             *facts.figures,
             *facts.comments,
             *(talk.text for talk in facts.footage_talk),
+            *(
+                f"{slide.ocr_text} {' '.join(slide.objects)} {slide.summary}"
+                for slide in facts.slides
+            ),
             *(segment.text for segment in transcript),
         ]
     )
-    words = {_fold(token) for token in evidence_text.split()} - {""}
+    # "Sumber:TikTok/dubbers17" holds a platform and a handle: its parts count as words too.
+    tokens = [*evidence_text.split(), *re.split(r"[\s/:]+", evidence_text)]
+    words = {_fold(token) for token in tokens} - {""}
     numbers = {re.sub(r"\D", "", token) for token in re.findall(r"\d[\d.,]*", evidence_text)}
     return words, numbers
 
@@ -392,7 +421,28 @@ def facts_from_materials(
         # Older runs stored comments raw, so emote tokens can still arrive here.
         comments=[text for comment in comments if (text := without_emotes(comment))],
         footage_talk=_footage_talk(materials),
+        slides=_slides(materials),
     )
+
+
+def _slides(materials: Any) -> list[SlideFact]:
+    """The post's photos that say or show something, in Materials order (spec 2026-12-01)."""
+    slides: list[SlideFact] = []
+    for item in materials.items:
+        if item.role not in ("main", "slide") or item.media_kind != "image":
+            continue
+        text, objects = getattr(item, "ocr_text", None) or "", getattr(item, "objects", None) or []
+        summary = getattr(item, "description", None) or ""
+        if text or objects or summary:
+            slides.append(
+                SlideFact(
+                    label=f"Photo {len(slides) + 1}",
+                    ocr_text=text,
+                    objects=list(objects),
+                    summary=summary,
+                )
+            )
+    return slides
 
 
 def _footage_talk(materials: Any) -> list[FootageTalk]:

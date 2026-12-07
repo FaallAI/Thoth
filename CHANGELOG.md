@@ -2,6 +2,79 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-12-06 - Overlaid repost matching and viral finalist
+
+**Why:** live run `wf_3e39eeda558fe2f1a2c64697` on `https://www.instagram.com/p/DgZcJZFgVBP/` (stage1 on 662cf633) resolved the credit `@dubbers17` on `tiktok` and listed the account, but the main stayed `@trendingbuzz.id`'s repost. Milestone uploads sharing `followers`/`akun` with the repost caption filled finalists 2-4 ahead of the 96.4M-play original; the repost's pasted comment and news card held 97% of the ORB corners on slide 1; and the attributed trace judged `@dubbers17`'s person clips against the event's words (4 of 5 `object_absent`) after `_off_story` dropped 19 of 24 uploads.
+
+**What changed** (branch `feat/mixed-carousel-ocr-and-credit-attribution`, PR #156; spec `docs/superpowers/specs/2026-12-06-overlaid-repost-and-viral-finalist-design.md`):
+- Attribution ignores social-metric words (`followers`, `akun`, `juta`, ...) when ranking by topic. An upload that strictly outplays every one ahead of it joins right after the closest upload and the two best on topic, inside the 4 finalists; uniform plays keep the old order.
+- `OrbMatcher.prepare_masked` leaves each OCR box, padded 3% and clamped to the frame, out of ORB. Attribution, footage and assembly try it only after the unmasked match misses, on repost videos whose first 15 s carry text, and accept only a 1 fps `is_copy` alignment against the candidate's first 60 s (a static wall filmed twice scores peaks under 3 and is rejected). Matchers without masking keep the old path.
+- The attributed trace judges with `a person on camera` when the card names people, screens the account's uploads before the post first, most played first, and lists up to 2 of them off the story as probes: a probe stands in for the main or is rejected `story`, never B-roll, so it never takes a slot of its query.
+
+**Verification:** `make lint` exit 0; `make test` 5649 passed, 258 skipped, exit 0; `make test-postgres` 236 passed, exit 0.
+
+**Rollback:** no migration and no schema change; rolling back to 662cf633 restores the previous behavior. Roll back only with no run in flight.
+
+**Next steps:**
+- Reviewer reviews the diff and this evidence.
+- Push to PR #156 and wait for green CI (operator gate).
+- Deploy the branch CI image to stage1 (operator gate).
+- Live rerun of `https://www.instagram.com/p/DgZcJZFgVBP/` and a Studio check: the purple-outfit original as `Main` (operator gate).
+- Merge PR #156 only on an explicit "merge PR #156".
+- Then the planner extension (reaction shots and footage on the beat, style B), on its own spec and branch.
+
+## 2026-12-06 - Repost original recovery
+
+**Why:** live run `wf_37cd71b883baf10be668af88` on `https://www.instagram.com/p/DgZcJZFgVBP/` read the credit `Sumber:TikTok/dubbers17` across slides and kept 6 photo slides, but the main stayed `@trendingbuzz.id`'s framed repost. Attribution tried only the 3 newest of 14 plausible `@dubbers17` uploads. Footage rejected her own video as off the story because the card's `people[0].accounts` were ignored, and never listed the credited account. A clean original that talks to camera, or copies a later carousel video, could not stand in. Assembly never had the footage clip files in its scratch, so the stand-in check could not run on stage1.
+
+**What changed** (branch `feat/mixed-carousel-ocr-and-credit-attribution`, PR #156; spec `docs/superpowers/specs/2026-12-06-repost-original-recovery-design.md`):
+- Attribution tries 4 finalists (still 2 batches at concurrency 2). The upload closest before the repost stays first; the rest are ordered by how many distinctive words of the caption, cover headline and OCR lines their caption and hashtags share, then plays, then time. A credit decided by the model records `credit platform <platform>` as decision evidence. No schema change.
+- Footage, on a repost whose original was not found: the card never lists the reposter (also with `?`) as an account and lists the credited account under the subject. A clip saying one of the subject's accounts whole counts as naming the subject (accounts of 3+ characters; the reposter never counts). The credited account is listed (YouTube falls back to a search) as `trace` clips with names stripped from the vision prompt; its own-account clips are judged as person clips.
+- Footage keeps a shown clean original that copies the main or a later video of the repost as `same_event`, also on a commentary card and when it talks to camera. Commentary cards still send no reference frame (`wf_0c1e0f15`), other B-roll stays `related` (`wf_3bde7dc3`), other talking heads are still rejected as commentary, and a non-original copy of a later video stays B-roll.
+- Assembly pulls `reports/<id>/footage/*.mp4` into its scratch only on an unresolved video repost (a listing error logs a warning), and checks the clip against each repost video in order. A match on a later video records `same recording (slide N): ...`; an unreadable video is skipped.
+
+**Verification:** `make lint` exit 0; `make test` 5642 passed, 258 skipped, exit 0; `make test-postgres` 236 passed, exit 0.
+
+**Rollback:** no migration and no schema change; rolling back restores the previous behavior. Roll back only with no run in flight.
+
+**Deploy record:** pushed 662cf633 to PR #156 (CI green); stage1 runs thoth `sha256:fbbee990d3af`, renderer `sha256:87a4a3d288ea`, web `sha256:cf04ecf77b07` (matched the CI publish log), schema 0038; rollback `rollback-to-b04280cb.sh` with no run in flight.
+
+**Next steps:**
+- Reviewer reviews the diff and this evidence.
+- Push to PR #156 and wait for green CI (operator gate).
+- Deploy the branch CI image to stage1 (operator gate).
+- Live rerun of `https://www.instagram.com/p/DgZcJZFgVBP/` and a Studio check (operator gate).
+- Merge PR #156 only on an explicit "merge PR #156".
+- Then the planner extension (reaction shots and footage on the beat, style B), on its own spec and branch.
+
+## 2026-12-01 - Mixed carousels: cross-slide credits and photo reading
+
+**Why:** run `wf_96d9bee933b81ad156390452` on `https://www.instagram.com/p/DgZcJZFgVBP/` (9 slides from `@trendingbuzz.id`: 3 videos, 6 photos) kept the reposter's video. The credit `Sumber:TikTok/dubbers17` sits on photo slides 2-9, but attribution read OCR only from the first video's opening seconds. It also called slide 1 (a TikTok clip in a news frame, `subject_media=text`, no creator on screen) an original reaction before reading any credit. The photo slides never reached OCR, Studio or the script, and footage ended `none` once both later video slides were rejected for subtitles.
+
+**What changed** (branch `feat/mixed-carousel-ocr-and-credit-attribution`, spec `docs/superpowers/specs/2026-12-01-mixed-carousel-ocr-and-credit-attribution-design.md`):
+- One set of named-credit rules in `attribution/credit.py`, shared with `footage/reposts.py`. It reads platform words as OCR misreads them (`TaTok`, `TakTok`, `TiTok` count as TikTok).
+- Attribution OCR-reads every photo slide and the opening seconds of every other video slide. Those video frames also join the frames matched against candidates, so a match on slide 2+ can replace the main.
+- The reaction shortcut to `original` is skipped when a frame or slide credits another `@handle`-shaped account (`Sumber:TikTok/dubbers17`), or when a text/image subject shows no creator. A plain channel name ("Sumber: Kompas TV") does not count. A credit only in the caption (`cr: @akun`) does not skip the judge when the creator is on screen (operator, 2026-12-01).
+- `ContentSet.slides` (default `[]`): each photo slide's OCR text, plus objects and a summary from the source vision model in batches of 6. It degrades to OCR only. When attribution replaces the main, the repost's photos are kept (operator option A).
+- Studio Materials list a video post's photo slides with `ocr_text`, `objects` and a description, excluded from the timeline. An images main still plays its slides. The narration facts and evidence include the slides. `openapi.json` and the dashboard types are regenerated.
+- Footage: a carousel whose video slides are all rejected now continues into the normal context/query, search and creator path on the same run.
+- With no repost frames to match (a photo-only carousel, a post without video), a candidate replaces the post only on the same topic (operator, 2026-12-01). The candidate's caption plus a local Whisper transcript of its first 180 s is compared with the post's caption and slide text. A local embedding below 0.2 rejects it as `off_topic` without a paid call; otherwise Jev's new `same_topic` question must reach 0.6. With none passing, the verdict is `unresolved`. This costs at most 3 transcripts and 3 Jev calls per such run.
+- A repost whose original was not found (verdict `unresolved` for a repost reason; never `frames_failed` or `original`) now gives its main to footage of its own scene (operator, 2026-12-02). Only a clean original may stand in: the clip must be the run's one `same_event` clip, which footage keeps only from the creator, a traced credit or a story person's own account with at most 15% on-screen text, so another repost of the recording never becomes the main. The post's own account is the reposter in such a run: its uploads, the creator listing included, never count as originals there, and assembly never lets that account stand in. In such a run a clean original that copies the main's recording is kept instead of rejected as a duplicate. The clip must show the object and score at least 0.36 on the story. A video repost also needs attribution's match: at least 40 inliers on at least 2 of 12 repost frames. A photo repost needs the scene asked against its first photo and the topic check (similarity >= 0.2, Jev `same_topic` >= 0.6); that costs at most 3 Jev calls. The main records `source: footage` and `match`, the clip leaves the b-roll list, the verdict stays `unresolved`, and the post's caption and photos stay as context.
+
+**Verification:**
+- Each task test-first. Final review by a fresh reviewer: two Important findings fixed test-first (the credit guard narrowed to handles; slide analysis in assembly degrades instead of failing the set). Full `make test`: 5630 passed, 258 skipped (after the caption-credit ruling, the topic check and the footage stand-in). `make test-postgres`: 236 passed. The embedding floor 0.2 was checked against the operator's 47 labeled footage scores from 2026-10-15: the lowest relevant score is 0.272, so the floor drops no relevant candidate (`test_topic_floor.py`). Jev's `same_topic` threshold 0.6 is not calibrated yet; check the reported "same topic" and "text similarity" on the live reruns. `make lint` clean. Dashboard: 2058 pass, `tsc -b` clean, build ok.
+- Deferred minors: credit prefix boxes can join across frames in attribution; `frame_handles` reads an iterable twice; slide videos are sampled to 600 s before matching is known to run; no total cap on slide lines in the script request; slide titles can repeat across the repost and the original; the footage fallthrough repeats some setup and its plan step.
+- Operator ruling (2026-12-01, spec amended): only a frame or slide credit skips the reaction judge; a caption credit with the creator on screen is still judged. Open ruling: vision summaries count as script evidence.
+
+**Rollback:** no migration. An older image refuses a stored Content Set that holds `slides`, or a main with `source: footage` (strict models), so Studio shows no provenance for such runs. Roll back only with no run in flight.
+
+**Next steps (each its own operator gate):**
+1. Codex review of the diff.
+2. Push the branch and open its PR.
+3. Deploy the branch CI image to stage1.
+4. Live rerun of `https://www.instagram.com/p/DgZcJZFgVBP/` on stage1.
+5. Still owed: the e2e audit of `/accounts` and Test all; the five DataImpulse proxies answering 407; the remote-browser login feature; Style Template Slice 2.
+
 ## 2026-12-01 - Image security updates and Dependabot rules
 
 **Why:** Trivy reported 8 HIGH findings in the `thoth` image (zlib1g, libzstd1, PAM, CUPS). All of them have Debian bookworm fixes, but the runtime stage never upgraded its base packages; the renderer and web images already do. Three Dependabot PRs also failed: #153 moved the runtime to Python 3.15, #154 moved `@remotion/player` away from the renderer's Remotion, and #143 bumped pytest past nested `approx` support.

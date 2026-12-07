@@ -265,6 +265,9 @@ class StudioMaterial(StrictModel):
     verdict: Literal["original", "replaced", "unresolved", "none"] | None = None
     ocr_outcome: Literal["clean", "cover", "subtitle", "overlay"] | None = None
     trim_start_seconds: float | None = None
+    # A carousel photo's printed text and what it shows (spec 2026-12-01).
+    ocr_text: str | None = None
+    objects: list[str] = Field(default_factory=list)
 
 
 class StudioMaterials(StrictModel):
@@ -345,6 +348,11 @@ def inventory(projection: StudioSourceProjection) -> list[StudioImportItem]:
     for item in projection.items:
         if item.role in OVERLAY_ROLES and item.role not in UNPLACED_ROLES:
             scenes[(item.role, item.order)] = "scene_001"
+    # Photo slides of a video post wait in Materials: they would cover the playing video
+    # (operator option A, spec 2026-12-01). An images main still plays its slides in turn.
+    video_main = any(
+        item.role == "main" and item.media_kind == "video" for item in projection.items
+    )
     media = [
         StudioImportItem(
             item_id=f"{item.role}_{item.order:03d}",
@@ -355,7 +363,9 @@ def inventory(projection: StudioSourceProjection) -> list[StudioImportItem]:
             media_kind=item.media_kind,
             scene_id=scenes.get((item.role, item.order)),
             reason=None,
-            disposition="excluded" if item.role in UNPLACED_ROLES else "unresolved",
+            disposition="excluded"
+            if item.role in UNPLACED_ROLES or (item.role == "slide" and video_main)
+            else "unresolved",
             trim_start_seconds=item.trim_start_seconds,
             mute_audio=item.mute_audio,
             blur_regions=item.blur_regions,

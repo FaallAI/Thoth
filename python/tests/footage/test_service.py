@@ -158,10 +158,14 @@ class Frames:
 
 
 def _jpeg_for(video: Path) -> bytes:
+    return _jpeg_of(video.read_bytes() if video.exists() else None)
+
+
+def _jpeg_of(content: bytes | None) -> bytes:
     import cv2
     import numpy as np
 
-    seed = zlib.crc32(video.read_bytes()) if video.exists() else 0
+    seed = zlib.crc32(content) if content is not None else 0
     image = np.random.default_rng(seed).integers(0, 255, (90, 160, 3), dtype=np.uint8)
     return cv2.imencode(".jpg", image)[1].tobytes()
 
@@ -3538,3 +3542,460 @@ async def test_the_mid_run_cut_reads_only_the_frame_traced_originals(  # final m
     await _trace_ocr(builder, state)
     assert captions.calls == [CEREMONY_URL]
     assert {c.url: c for c in store.candidates("wf_a")}[MEDIUM].status == "pending"
+
+
+async def test_carousel_with_all_subtitle_videos_falls_through_to_normal_search(
+    store: FootageStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # DgZcJZFgVBP, 2026-12-01: every video slide carried subtitles and the run ended "none".
+    from thoth_control_plane.assembly.models import MainOcr
+    from thoth_control_plane.footage import service
+
+    async def ocr(video: Any, *args: Any, **kwargs: Any) -> Any:
+        subtitled = Path(video).name.startswith("slide-")
+        blur = [{"x": 0.1, "y": 0.8, "w": 0.8, "h": 0.1}] if subtitled else []
+        return MainOcr(
+            analyzed_at=NOW,
+            requested_frames=4,
+            valid_frames=4,
+            outcome="subtitle" if subtitled else "clean",
+            trim_start=0.0,
+            mute_audio=subtitled,
+            subtitle_blur=blur,
+        )
+
+    monkeypatch.setattr(service, "analyze_main_ocr", ocr)
+    _slides(tmp_path, 3)
+    search = Search(_hits(_video(1)))
+
+    result = await _builder(store, search=search).build(_inputs(tmp_path, _report(slides=3)))
+
+    assert result.status == "ok" and result.admitted == 1
+    assert result.rejected == {"subtitle": 2}
+    assert search.calls
+    run = store.run("wf_a")
+    assert run is not None and [o.query for o in run.objects] == [
+        "banjir kemang",
+        "mobil terendam kemang",
+    ]
+    assert {c.source for c in store.admitted("wf_a")} == {"search"}
+
+
+# A repost's main may be replaced by footage of its own recording (operator, 2026-12-02).
+
+
+def _repost_inputs(tmp_path: Path, main: SourceReport, reason: str = "no_match") -> FootageInputs:
+    from dataclasses import replace
+
+    from thoth_control_plane.attribution.models import AttributedPost, SourceAttribution
+
+    verdict = SourceAttribution(
+        workflow_id="wf_a",
+        input=AttributedPost(
+            platform=main.source.platform,
+            canonical_url=main.source.canonical_url,
+            owner_handle=main.post.owner_handle,
+        ),
+        verdict="unresolved",
+        reason=reason,
+    )
+    return replace(_inputs(tmp_path, main), attribution=verdict)
+
+
+def _copy_builder(store: FootageStore, clip: DiscoveredVideo) -> Any:
+    ports = _copies(MAINREC="rec9", **{str(clip.canonical_url): "rec9"})
+    return _builder(
+        store,
+        search=Search(_hits(clip, query="Mutant USS Denny Sumargo")),
+        judge=_same_event_judge(),
+        card=Cards(_card()),
+        context_enabled=True,
+        **ports,
+    )
+
+
+async def test_a_repost_run_keeps_a_clean_original_copy_of_its_main(
+    store: FootageStore, tmp_path: Path
+) -> None:
+    own = _video(1, caption=SHOWN, owner="dennysumargo")
+    await _copy_builder(store, own).build(_repost_inputs(tmp_path, _video_main(tmp_path)))
+    assert _relations(store) == {_url(1, "dennysumargo"): "same_event"}
+
+
+async def test_a_copy_of_the_main_from_another_account_stays_a_duplicate(
+    store: FootageStore, tmp_path: Path
+) -> None:  # another repost of the same recording never stands in for the main
+    recap = _video(2, caption=SHOWN)
+    await _copy_builder(store, recap).build(_repost_inputs(tmp_path, _video_main(tmp_path)))
+    rows = {c.url: c for c in store.candidates("wf_a")}
+    assert (rows[_url(2)].status, rows[_url(2)].reason) == ("rejected", "duplicate")
+
+
+async def test_outside_a_repost_run_a_copy_of_the_main_stays_a_duplicate(
+    store: FootageStore, tmp_path: Path
+) -> None:
+    own = _video(1, caption=SHOWN, owner="dennysumargo")
+    await _copy_builder(store, own).build(_inputs(tmp_path, _video_main(tmp_path)))
+    rows = {c.url: c for c in store.candidates("wf_a")}
+    assert rows[_url(1, "dennysumargo")].reason == "duplicate"
+
+
+def _photo_main(tmp_path: Path) -> SourceReport:
+    media = tmp_path / "reports" / "wf_a" / "media"
+    media.mkdir(parents=True, exist_ok=True)
+    for n in (1, 2):
+        (media / f"{n}.jpg").write_bytes(f"PHOTO{n}".encode() * 50)
+    return support_report(
+        url="https://www.instagram.com/p/DgZcJZFgVBP/",
+        owner="akun",
+        text="Banjir besar di Kemang pagi ini",
+        media="images",
+    )
+
+
+async def test_a_photo_repost_asks_the_scene_against_its_first_photo(
+    store: FootageStore, tmp_path: Path
+) -> None:
+    judge = Judge()
+    await _builder(
+        store,
+        search=Search(_hits(_video(1, caption=SHOWN), query="Mutant USS Denny Sumargo")),
+        judge=judge,
+        card=Cards(_card()),
+        context_enabled=True,
+    ).build(_repost_inputs(tmp_path, _photo_main(tmp_path)))
+    assert judge.references and all(frame is not None for frame in judge.references)
+
+
+async def test_a_photo_post_that_is_no_repost_asks_no_scene(
+    store: FootageStore, tmp_path: Path
+) -> None:
+    judge = Judge()
+    await _builder(
+        store,
+        search=Search(_hits(_video(1, caption=SHOWN), query="Mutant USS Denny Sumargo")),
+        judge=judge,
+        card=Cards(_card()),
+        context_enabled=True,
+    ).build(_inputs(tmp_path, _photo_main(tmp_path)))
+    assert judge.references == [None]
+
+
+class SceneJudge(Judge):
+    """Every clip shows the main's scene and its object."""
+
+    async def judge(
+        self,
+        frames: Sequence[Frame],
+        visual: str,
+        *,
+        person: bool = False,
+        reference: Frame | None = None,
+    ) -> FootageAnswer:
+        await super().judge(frames, visual, person=person, reference=reference)
+        return FootageAnswer(kind="footage", shows_object="yes", same_event="yes")
+
+
+async def test_the_reposters_own_upload_never_stands_in_for_its_main(
+    store: FootageStore, tmp_path: Path
+) -> None:  # in a repost run the post's own account is the reposter, not the source
+    own = _own(1, f"{SHOWN} kemang")
+    ports = _copies(MAINREC="rec9", **{str(own.canonical_url): "rec9"})
+    await _builder(
+        store,
+        judge=SceneJudge(),
+        card=Cards(_card()),
+        context_enabled=True,
+        **_creator(CreatorListing(videos=[own], photos=[])),
+        **ports,
+    ).build(_repost_inputs(tmp_path, _video_main(tmp_path)))
+    rows = {c.url: c for c in store.candidates("wf_a")}
+    assert rows[str(own.canonical_url)].source == "creator"
+    assert (rows[str(own.canonical_url)].status, rows[str(own.canonical_url)].reason) == (
+        "rejected",
+        "duplicate",
+    )
+
+
+async def test_an_unresolved_repost_traces_its_credit_and_keeps_subject_account_hits(
+    store: FootageStore, tmp_path: Path
+) -> None:
+    from dataclasses import replace
+
+    from thoth_control_plane.attribution.models import AttributionEvidence
+    from thoth_control_plane.footage.context import CardPerson, ContextCard
+
+    card = ContextCard(
+        main_kind="commentary",
+        event="Dudut viral karena konten Wearing vs Styling dan akun kena report",
+        spoken=["report", "akun"],
+        queries=["Dudut akun kena report"],
+        people=[CardPerson(name="Dudut", aliases=["Desi Daliyanti"], accounts=["@akun?"])],
+    )
+    search_hit = _video(
+        1,
+        owner="dubbers17",
+        caption="whic one is the best? akun ig aku ke report jadi itu bukan aku",
+    )
+    traced_hit = _video(2, owner="dubbers17", caption="Wearing vs Styling outfit hari ini")
+    inputs = _repost_inputs(tmp_path, _video_main(tmp_path))
+    assert inputs.attribution is not None
+    verdict = inputs.attribution.model_copy(
+        update={
+            "evidence": [
+                AttributionEvidence(kind="decision", detail="credit @dubbers17", confidence=0.9),
+                AttributionEvidence(kind="decision", detail="credit platform tiktok"),
+            ]
+        }
+    )
+    inputs = replace(inputs, attribution=verdict)
+    judge = Judge()
+    await _builder(
+        store,
+        search=Search(_hits(search_hit, query="Dudut akun kena report")),
+        judge=judge,
+        card=Cards(card),
+        context_enabled=True,
+        creator=AnyCreator([traced_hit]),
+        photos=Photos(),
+    ).build(inputs)
+
+    rows = {c.url: c for c in store.candidates("wf_a")}
+    assert rows[str(search_hit.canonical_url)].status == "admitted"
+    assert rows[str(search_hit.canonical_url)].story_score == 1.0
+    assert rows[str(traced_hit.canonical_url)].source == "trace"
+    assert rows[str(traced_hit.canonical_url)].status == "admitted"
+    run = store.run("wf_a")
+    assert run is not None and run.context is not None
+    accounts = run.context["people"][0]["accounts"]
+    assert "@dubbers17" in accounts and not any("akun" in a for a in accounts)
+    assert all("dudut" not in v.lower() for v in judge.calls)  # names stripped from vision
+
+
+class _CommentaryJudge(Judge):
+    """Calls the chosen clips commentary and everything else footage. A clip's frames come from
+    its downloaded bytes (the url, fifty times), so the judge knows them by their picture."""
+
+    def __init__(self, commentary_urls: set[str]) -> None:
+        super().__init__()
+        self.marks = {_jpeg_of(url.encode() * 50) for url in commentary_urls}
+
+    async def judge(self, frames: Sequence[Frame], visual: str, **kw: Any) -> FootageAnswer:
+        await super().judge(frames, visual, **kw)
+        if any(frame.jpeg in self.marks for frame in frames):
+            return FootageAnswer(kind="commentary", shows_object="yes", description="talking head")
+        return FootageAnswer(kind="footage", shows_object="yes", description="event b-roll")
+
+
+async def test_a_commentary_repost_keeps_a_talking_head_clean_original_copy_unseen_by_vision(
+    store: FootageStore, tmp_path: Path
+) -> None:
+    own = _video(1, caption=DENIAL, owner="fadlizon")
+    other_talk = _video(2, caption=f"{DENIAL} versi lain", owner="komentatorlain")
+    b_roll = _video(3, caption=STAGE, owner="liputan")
+    card = _ffi(main_kind="commentary")
+    card.people[2].accounts.append("@fadlizon")
+    judge = _CommentaryJudge({str(own.canonical_url), str(other_talk.canonical_url)})
+    ports = _copies(
+        MAINREC="rec9",
+        **{
+            str(own.canonical_url): "rec9",
+            str(other_talk.canonical_url): "other1",
+            str(b_roll.canonical_url): "other2",
+        },
+    )
+    search = Search(
+        {
+            ("tiktok", "Fadli Zon menyangkal 1998"): [own, other_talk],
+            ("tiktok", "FFI 2026 3 jari"): [b_roll],
+        }
+    )
+    await _builder(
+        store, search=search, judge=judge, card=Cards(card), context_enabled=True, **ports
+    ).build(_repost_inputs(tmp_path, _video_main(tmp_path)))
+
+    assert judge.references and all(ref is None for ref in judge.references)  # wf_0c1e0f15 intact
+    assert _relations(store) == {
+        str(own.canonical_url): "same_event",
+        str(b_roll.canonical_url): "related",  # wf_3bde7dc3 intact
+    }
+    rows = {c.url: c for c in store.candidates("wf_a")}
+    assert rows[str(other_talk.canonical_url)].reason == "commentary"
+
+
+def _carousel_repost_main(tmp_path: Path) -> SourceReport:
+    from pathlib import PurePosixPath
+
+    media_dir = tmp_path / "reports" / "wf_a" / "media"
+    media_dir.mkdir(parents=True, exist_ok=True)
+    (media_dir / "1.mp4").write_bytes(b"MAINREC" * 50)
+    (media_dir / "2.mp4").write_bytes(b"SLIDE2REC" * 50)
+    (media_dir / "3.mp4").write_bytes(b"SLIDE3REC" * 50)
+    base = support_report(
+        url="https://www.instagram.com/p/DgZcJZFgVBP/",
+        owner="trendingbuzz.id",
+        text="Repost kompilasi viral hari ini",
+        media="video",
+    )
+    first = base.media[0].model_copy(
+        update={"index": 1, "location": PurePosixPath("reports/wf_a/media/1.mp4")}
+    )
+    second = base.media[0].model_copy(
+        update={
+            "index": 2,
+            "location": PurePosixPath("reports/wf_a/media/2.mp4"),
+            "checksum": "sha256:" + "2" * 64,
+        }
+    )
+    third = base.media[0].model_copy(
+        update={
+            "index": 3,
+            "location": PurePosixPath("reports/wf_a/media/3.mp4"),
+            "checksum": "sha256:" + "3" * 64,
+        }
+    )
+    return base.model_copy(
+        update={
+            "source": base.source.model_copy(update={"platform": "instagram"}),
+            "media": [first, second, third],
+        }
+    )
+
+
+async def test_a_clip_matching_a_later_repost_slide_stays_b_roll_unless_a_clean_original(
+    store: FootageStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _ocr_credits(monkeypatch, {"SLIDE2REC": [["subtitle"]], "SLIDE3REC": [["subtitle"]]})
+    own = _video(1, caption=SHOWN, owner="dennysumargo")
+    third_party = _video(2, caption=SHOWN, owner="nyata_media")
+    ports = _copies(
+        MAINREC="rec1",
+        SLIDE2REC="rec2",
+        SLIDE3REC="rec3",
+        **{str(own.canonical_url): "rec2", str(third_party.canonical_url): "rec3"},
+    )
+    await _builder(
+        store,
+        search=Search({("tiktok", "Mutant USS Denny Sumargo"): [own, third_party]}),
+        judge=Judge(),
+        card=Cards(_card().model_copy(update={"main_kind": "commentary"})),
+        context_enabled=True,
+        **ports,
+    ).build(_repost_inputs(tmp_path, _carousel_repost_main(tmp_path)))
+
+    assert _relations(store) == {
+        str(own.canonical_url): "same_event",
+        str(third_party.canonical_url): "related",
+    }
+
+
+class MaskedFootageMatcher(Matcher):
+    """Unmasked prepare keeps `:clutter` so unmasked copy fails; masked strips it."""
+
+    async def prepare(self, frames: Sequence[Frame]) -> list[bytes]:
+        return [
+            frame.jpeg if frame.jpeg.endswith(b"clutter") else frame.jpeg.rsplit(b":", 1)[0]
+            for frame in frames
+        ]
+
+    async def prepare_masked(
+        self, frames: Sequence[Frame], boxes: Any = None, *, step: int = 1
+    ) -> list[bytes]:
+        if boxes is not None and any(boxes):
+            return [frame.jpeg.rsplit(b":", 1)[0] for frame in frames[::step]]
+        return await self.prepare(frames[::step])
+
+
+async def test_an_off_story_attributed_probe_stands_in_or_rejects_as_story_without_taking_quota(
+    store: FootageStore, tmp_path: Path
+) -> None:
+    from dataclasses import replace
+
+    from thoth_control_plane.attribution.models import AttributionEvidence
+    from thoth_control_plane.footage.context import CardPerson, ContextCard
+
+    card = ContextCard(
+        main_kind="commentary",
+        event="Dudut curhat akun kena report massal hingga stres",
+        spoken=["report", "curhat"],
+        queries=["Dudut kena report"],
+        people=[CardPerson(name="Dudut", aliases=["Desi Daliyanti"], accounts=["@dubbers17"])],
+    )
+    post_repost_new = DiscoveredVideo(
+        post_id="7716082442699918612",
+        owner_handle="dubbers17",
+        canonical_url="https://www.tiktok.com/@dubbers17/video/7716082442699918612",
+        published_at="2026-10-12T07:00:00Z",  # after support_report()'s 2026-10-10
+        duration_seconds=12.0,
+        engagement={"play": 3_600_000},
+        caption="curhat soal report hari ini",
+    )
+    off_story_volcano = DiscoveredVideo(
+        post_id="7712999999999999999",
+        owner_handle="dubbers17",
+        canonical_url="https://www.tiktok.com/@dubbers17/video/7712999999999999999",
+        published_at="2026-10-08T08:00:00Z",
+        duration_seconds=13.0,
+        engagement={"play": 50_000_000},
+        caption="resep seblak pedas #kuliner",
+    )
+    viral_purple_original = DiscoveredVideo(
+        post_id="7712000000000000001",
+        owner_handle="dubbers17",
+        canonical_url="https://www.tiktok.com/@dubbers17/video/7712000000000000001",
+        published_at="2026-10-05T08:00:00Z",
+        duration_seconds=12.0,
+        engagement={"play": 96_400_000},
+        caption="which one is your fav #outfitideas #styling",
+    )
+    on_story_pre = DiscoveredVideo(
+        post_id="7711000000000000002",
+        owner_handle="dubbers17",
+        canonical_url="https://www.tiktok.com/@dubbers17/video/7711000000000000002",
+        published_at="2026-10-03T08:00:00Z",
+        duration_seconds=14.0,
+        engagement={"play": 46_100_000},
+        caption="akun aku ke report terus",
+    )
+    inputs = _repost_inputs(tmp_path, _video_main(tmp_path))
+    assert inputs.attribution is not None
+    verdict = inputs.attribution.model_copy(
+        update={
+            "evidence": [
+                AttributionEvidence(kind="decision", detail="credit @dubbers17", confidence=0.93),
+                AttributionEvidence(kind="decision", detail="credit platform tiktok"),
+            ]
+        }
+    )
+    inputs = replace(inputs, attribution=verdict)
+    judge = Judge()
+    ports = _copies(
+        frozenset({"MAINREC"}),
+        MAINREC="purple",
+        **{
+            str(viral_purple_original.canonical_url): "purple",
+            str(off_story_volcano.canonical_url): "volcano",
+            str(on_story_pre.canonical_url): "dress2",
+            str(post_repost_new.canonical_url): "car",
+        },
+    )
+    ports["matcher"] = MaskedFootageMatcher()
+    await _builder(
+        store,
+        judge=judge,
+        card=Cards(card),
+        context_enabled=True,
+        creator=AnyCreator(
+            [post_repost_new, off_story_volcano, viral_purple_original, on_story_pre]
+        ),
+        photos=Photos(),
+        **ports,
+    ).build(inputs)
+
+    rows = {c.url: c for c in store.candidates("wf_a")}
+    assert rows[str(viral_purple_original.canonical_url)].relation == "same_event"
+    assert rows[str(viral_purple_original.canonical_url)].status == "admitted"
+    assert rows[str(off_story_volcano.canonical_url)].status == "rejected"
+    assert rows[str(off_story_volcano.canonical_url)].reason == "story"
+    assert rows[str(on_story_pre.canonical_url)].status == "admitted"
+    assert all(v == "a person on camera" for v in judge.calls)

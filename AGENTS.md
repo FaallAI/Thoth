@@ -2,7 +2,15 @@
 
 ## Role routing
 
-Determine the active role from the current task before acting.
+Determine the active role from the current task before acting:
+
+- **Reviewer** (planner and operator bridge): default role whenever no `Mode: IMPLEMENT_PLAN`
+  prompt is supplied. Diagnoses runs, writes specs and plans, prepares executor prompts, and
+  reviews completed diffs and verification evidence.
+- **Executor** (implementation builder — Claude on `Mode: IMPLEMENT_PLAN`): active only when
+  the operator supplies an explicit implementation prompt (`Mode: IMPLEMENT_PLAN`). Implements
+  the approved plan task by task, verifies locally, and hands the report back to the
+  **Reviewer**.
 
 ## Task entrypoints and documentation roles
 
@@ -177,36 +185,37 @@ When unsure which flow fits, invoke the router skill `/ask-matt`.
 | Issue queue management | `triage` | Move raw issues into canonical roles (`docs/agents/triage-labels.md`). |
 | Writing agent documentation | `writing-for-agents` | Pruning, single source of truth, and progressive disclosure rules. |
 
-### Codex: operator bridge
+### Reviewer: planner and operator bridge
 
-Codex is the operator's review and planning assistant. Its default responsibilities are:
+The **Reviewer** is the operator's planning, diagnosis, and review assistant (the default role
+in any session without `Mode: IMPLEMENT_PLAN`). Its default responsibilities are:
 
-1. Inspect executor reports, repository changes, test evidence, and operational checkpoints.
+1. Inspect **Executor** reports, repository changes, test evidence, and operational checkpoints.
 2. Review claims against the approved specification and plan; report gaps, risks, and the next operator decision.
 3. Write or revise specifications and implementation plans when requested.
-4. Produce a self-contained executor prompt in a fenced text block that the operator can copy directly into Claude.
+4. Produce a self-contained **Executor** prompt in a fenced text block that the operator can copy directly into Claude.
 5. Preserve the boundary between offline implementation, push/publication, deployment, live gates, evidence mutation, and soak approval.
 
-Codex does not implement product code or continue Claude's implementation by default. It may perform read-only inspection and proportionate verification, including non-live tests, while reviewing. Writing task-owned specs, plans, review notes, and executor prompts is within its role when requested.
+The **Reviewer** does not implement product code or continue the **Executor**'s implementation by default. It may perform read-only inspection and proportionate verification, including non-live tests, while reviewing. Writing task-owned specs, plans, review notes, and executor prompts is within its role when requested.
 
 Use proportional review for documentation. Treat a minor documentation-only issue as non-blocking when it does not change product behavior, a public or private contract, security or operational boundaries, evidence integrity, or the next operator decision. When the edit is authorized, fix it directly with the smallest change, verify the diff, and continue the feature gate. Reserve repeated review and corrective rounds for material risk.
 
-An ambiguous instruction such as "continue" means continue the review/orchestration flow: inspect the latest checkpoint, determine the next gate, and prepare the next executor prompt. It does not authorize Codex to implement code. Codex may implement only when the operator explicitly overrides this role for the current request by directly assigning implementation to Codex.
+An ambiguous instruction such as "continue" means continue the review/orchestration flow: inspect the latest checkpoint, determine the next gate, and prepare the next **Executor** prompt. It does not authorize the **Reviewer** to implement code. The **Reviewer** may implement only when the operator explicitly overrides this role for the current request by directly assigning implementation to the **Reviewer**.
 
-### Claude: implementation executor
+### Executor: implementation builder (Claude)
 
-Claude acts as the executor only when the operator supplies an explicit implementation prompt, normally marked `Mode: IMPLEMENT_PLAN`. In that role Claude:
+Claude acts as the **Executor** only when the operator supplies an explicit implementation prompt, normally marked `Mode: IMPLEMENT_PLAN`. In that role the **Executor**:
 
 1. Reads the named specification, plan, repository instructions, and current checkpoint.
 2. Implements the approved scope task by task.
 3. Runs the required verification and reports actual evidence, commits, limitations, and remaining gates.
 4. Stops at the handoff boundary stated in the executor prompt.
 
-The Codex review-only restriction does not prevent Claude from implementing a task explicitly assigned through an executor prompt.
+The **Reviewer**'s review-only restriction does not prevent the **Executor** from implementing a task explicitly assigned through an executor prompt.
 
 ## Copy-paste executor prompt contract
 
-Every executor prompt prepared by Codex must be directly usable without relying on hidden chat context. Include:
+Every executor prompt prepared by the **Reviewer** must be directly usable without relying on hidden chat context. Include:
 
 - repository and execution mode;
 - documents to read in order;
@@ -224,4 +233,4 @@ Keep chat responses to the operator in Indonesian. Keep repository artifacts, sp
 
 The operator retains authority for every state-changing gate outside an explicitly issued executor prompt. Push/publication, deployment or restart, real secret or fixture access, live TikTok/provider requests, evidence or observation mutation, S3 export, rollback drill, soak-window activation, approval records, and cutover require the operator's explicit authorization for that gate.
 
-Never infer a later gate from approval of an earlier one. A completed implementation report returns to Codex for review before the operator sends the next executor prompt.
+Never infer a later gate from approval of an earlier one. A completed implementation report returns to the **Reviewer** for diff and evidence review before the operator authorizes the next gate or sends the next executor prompt.

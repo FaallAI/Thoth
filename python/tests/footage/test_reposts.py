@@ -205,3 +205,38 @@ def test_a_subtitle_line_is_no_frame_credit(frames: list[list[str]]) -> None:  #
 
 def test_a_frame_via_credit_still_reads_a_handle() -> None:
     assert frame_credited_source([["via @kompastv"]]) == CreditRef("kompastv", "kompastv", None)
+
+
+def test_frame_credited_source_normalizes_ocr_platform_typos() -> None:
+    ref = frame_credited_source([["TRENDINGBUZZ", "Sumber:TaTok/dubbers17"]])
+    assert ref == CreditRef(account="dubbers17", display="dubbers17", platform="tiktok")
+
+
+def test_credited_in_attribution_reads_corrected_handle_and_platform() -> None:
+    from thoth_control_plane.attribution.models import (
+        AttributedPost,
+        AttributionEvidence,
+        SourceAttribution,
+    )
+    from thoth_control_plane.footage.reposts import credited_in_attribution
+
+    verdict = SourceAttribution(
+        workflow_id="wf_a",
+        input=AttributedPost(
+            platform="instagram",
+            canonical_url="https://www.instagram.com/p/DgZcJZFgVBP/",
+            owner_handle="trendingbuzz.id",
+        ),
+        verdict="unresolved",
+        reason="no_match",
+        evidence=[
+            AttributionEvidence(kind="decision", detail="credit @dubibers17", confidence=0.93),
+            AttributionEvidence(kind="decision", detail="credit platform tiktok"),
+            AttributionEvidence(
+                kind="decision", detail="credit corrected to @vincentius.christ76."
+            ),
+        ],
+    )
+    assert credited_in_attribution(verdict) == CreditRef(
+        "vincentius.christ76", "vincentius.christ76", "tiktok"
+    )

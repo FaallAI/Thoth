@@ -17,6 +17,8 @@ def _video(
     duration: float | None = 124.0,
     plays: int = 0,
     owner: str = SOURCE,
+    caption: str = "",
+    hashtags: list[str] | None = None,
 ) -> DiscoveredVideo:
     post_id = str(7677137235434687000 + n)
     return DiscoveredVideo(
@@ -26,6 +28,8 @@ def _video(
         published_at=published,
         duration_seconds=duration,
         engagement={"play": plays},
+        caption=caption,
+        hashtags=hashtags or [],
     )
 
 
@@ -84,3 +88,86 @@ def test_the_reposting_and_curated_accounts_are_excluded() -> None:
 
     assert kept == [3]
     assert counts == {"excluded_account": 2}
+
+
+def test_topic_matching_candidates_rank_after_the_closest_upload_by_overlap_and_plays() -> None:
+    videos = [
+        _video(1, "2026-08-23T22:00:00Z", plays=500, caption="hair tutorial"),
+        _video(2, "2026-08-22T10:00:00Z", plays=2000, caption="makeup tutorial"),
+        _video(3, "2026-08-18T10:00:00Z", plays=10_000, caption="wearing vs styling"),
+        _video(
+            4,
+            "2026-08-15T10:00:00Z",
+            plays=90_000,
+            caption="akun ig ke report wearing vs styling",
+            hashtags=["tiktok", SOURCE],
+        ),
+        _video(5, "2026-08-21T10:00:00Z", plays=50_000, caption="daily vlog tiktok viral"),
+    ]
+    kept, _ = shortlist(
+        videos,
+        repost_owner="trendingbuzz.id",
+        curated=frozenset(),
+        repost_time=REPOST_TIME,
+        topic=f"Dudut curhat akun kena report | wearing vs.. | Sumber:TikTok/{SOURCE}",
+        credited_handle=SOURCE,
+    )
+
+    assert [int(v.post_id) - 7677137235434687000 for v in kept] == [1, 4, 3, 2, 5]
+
+
+def test_the_closest_video_stays_first_ahead_of_older_topic_matches() -> None:
+    videos = [
+        _video(1, "2026-08-24T06:50:00Z", plays=100, caption=""),
+        _video(2, "2026-08-14T10:00:00Z", plays=80_000, caption="banjir besar di jatim"),
+    ]
+    kept, _ = shortlist(
+        videos,
+        repost_owner="detikjatim",
+        curated=frozenset(),
+        repost_time=REPOST_TIME,
+        topic="Banjir besar di Jatim",
+        credited_handle=SOURCE,
+    )
+
+    assert [int(v.post_id) - 7677137235434687000 for v in kept] == [1, 2]
+
+
+def test_a_top_played_upload_joins_the_first_four_when_social_metrics_fill_the_caption() -> None:
+    videos = [
+        _video(1, "2026-08-23T22:00:00Z", plays=500, caption="schedule super packed"),
+        _video(2, "2026-08-22T08:00:00Z", plays=12_000_000, caption="thank you for 1m followers"),
+        _video(3, "2026-08-20T08:00:00Z", plays=45_800_000, caption="lets go 1m followers"),
+        _video(4, "2026-08-18T08:00:00Z", plays=96_400_000, caption="which one is your fav #ootd"),
+        _video(5, "2026-08-16T08:00:00Z", plays=46_100_000, caption="akun ig aku ke report"),
+    ]
+    kept, _ = shortlist(
+        videos,
+        repost_owner="trendingbuzz.id",
+        curated=frozenset(),
+        repost_time=REPOST_TIME,
+        topic="Baru 3 minggu ngumpulin 1,7 juta followers tapi curhat videonya kena report",
+        credited_handle=SOURCE,
+    )
+
+    first_four = [int(v.post_id) - 7677137235434687000 for v in kept[:4]]
+    assert first_four[:3] == [1, 5, 4]  # closest, real topic ("report"), then 96.4M top viral
+
+
+def test_a_viral_slot_needs_strictly_more_plays_than_the_uploads_ahead() -> None:
+    videos = [
+        _video(1, "2026-08-23T22:00:00Z", plays=900, caption="schedule super packed"),
+        _video(2, "2026-08-22T08:00:00Z", plays=900, caption="soal report"),
+        _video(3, "2026-08-21T08:00:00Z", plays=900, caption="outfit hari ini"),
+        _video(4, "2026-08-18T08:00:00Z", plays=900, caption="outfit kemarin"),
+    ]
+    kept, _ = shortlist(
+        videos,
+        repost_owner="trendingbuzz.id",
+        curated=frozenset(),
+        repost_time=REPOST_TIME,
+        topic="curhat videonya kena report",
+        credited_handle=SOURCE,
+    )
+
+    assert [int(v.post_id) - 7677137235434687000 for v in kept] == [1, 2, 3, 4]

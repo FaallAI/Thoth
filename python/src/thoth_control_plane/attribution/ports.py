@@ -179,6 +179,12 @@ class Turn:
     speaker: int
 
 
+class Embedder(Protocol):
+    """Unit-length text vectors (the footage embedder, spec 2026-12-01 amendment)."""
+
+    async def embed(self, texts: Sequence[str]) -> list[list[float]]: ...
+
+
 class Transcriber(Protocol):
     async def transcribe(self, video: Path, *, seconds: float) -> Transcript: ...
 
@@ -209,6 +215,8 @@ class VisionReader(Protocol):
 
 class DecisionModel(Protocol):
     async def decide(self, evidence: dict[str, object], handles: Sequence[str]) -> Decisions: ...
+
+    async def same_topic(self, state: dict[str, object]) -> float: ...
 
     async def assess(self, state: dict[str, object], *, with_comments: bool) -> Assessment: ...
 

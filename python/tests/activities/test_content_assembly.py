@@ -376,8 +376,62 @@ def test_production_reads_captions_in_one_pass_and_edges_in_the_band() -> None:
             THOTH_FOOTAGE_ENABLED=False,
             THOTH_EDITOR_DATABASE_URL=None,
             THOTH_SUBTITLE_OCR_MAX_FRAMES=12,
+            THOTH_EMBEDDING_MODEL_DIR=Path("models/embedding"),
+            THOTH_FOOTAGE_STORY_MIN=0.36,
         )
     )
 
     assert isinstance(assembler._ports.decoder, PyAvFrameDecoder)
     assert assembler._ports.bands is assembler._ports.text
+    # A repost's main given to footage (2026-12-02): the recording match runs locally; the topic
+    # judge needs the OpenRouter key.
+    assert type(assembler._ports.matcher).__name__ == "OrbMatcher"
+    assert assembler._ports.topic is None and assembler._story_min == 0.36
+
+
+def test_an_unresolved_video_repost_pulls_footage_clips_into_scratch(
+    tmp_path: Path, report_store
+) -> None:
+    from thoth_control_plane.attribution.models import AttributedPost, SourceAttribution
+    from thoth_control_plane.infrastructure.media_store import LocalMediaStore
+
+    store_root = tmp_path / "store"
+    store_root.mkdir()
+    media = LocalMediaStore(store_root)
+    persist(report_store)
+    verdict = SourceAttribution(
+        workflow_id="wf_a",
+        input=AttributedPost(
+            platform="tiktok",
+            canonical_url="https://www.tiktok.com/@creator/video/7400000000000000001",
+            owner_handle="creator",
+        ),
+        verdict="unresolved",
+        reason="no_match",
+    )
+    attr_loc = "reports/wf_a/source-attribution.json"
+    report_store.put(attr_loc, "source_attribution", verdict.model_dump_json().encode())
+    src = tmp_path / "src.mp4"
+    src.write_bytes(b"video-bytes")
+    media.put_file(str(report(workflow_id="wf_a").media[0].location), src)
+    clip_loc = "reports/wf_a/footage/abc123.mp4"
+    media.put_file(clip_loc, src)
+    seen: list[bool] = []
+
+    class CheckingAssembler(FakeAssembler):
+        async def build(self, inputs: AssemblyInputs) -> ContentSet:
+            seen.append((inputs.artifact_root / clip_loc).is_file())
+            return await super().build(inputs)
+
+    result = asyncio.run(
+        _run(
+            ContentAssemblyActivityInput(workflow_id="wf_a", attribution=attr_loc),
+            tmp_path / "unused-root",
+            CheckingAssembler(),
+            report_store,
+            media=media,
+            scratch_dir=tmp_path / "scratch",
+        )
+    )
+
+    assert result.failure is None and seen == [True]

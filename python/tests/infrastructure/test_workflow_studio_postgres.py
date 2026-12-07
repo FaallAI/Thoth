@@ -366,3 +366,55 @@ async def test_a_photo_holds_three_seconds_and_the_profile_page_stays_off(
     # Operator, 2026-11-12: the profile page stays in Materials, off the timeline.
     assert "clip_profile_page_000" not in clips
     assert clip["scene_id"] == "scene_002"
+
+
+async def test_a_video_main_keeps_its_photo_slides_in_materials_only(
+    database: str, tmp_path: Path
+) -> None:
+    # Operator option A (spec 2026-12-01): the slides never cover the playing main video.
+    data = content_set_data()
+    slide = {
+        "location": f"reports/{WF}/media/slide-2.jpg",
+        "media_type": "image/jpeg",
+        "checksum": "sha256:" + "e" * 64,
+        "bytes": 900,
+        "width": 1080,
+        "height": 1350,
+    }
+    data["slides"] = [
+        {"index": 2, "media": slide, "ocr_text": "Sumber:TikTok/dubbers17", "objects": ["phone"]}
+    ]
+    project = ProjectStore.connect(database).create("Studio", "ws_bootstrap").project_id
+    reports = ReportStore.connect(database)
+    reports.put(content_set_location(WF), "content_set", content_set_bytes(data))
+    runs = WorkflowRunStore.connect(database)
+    runs.insert_missing(stored_run())
+    media = LocalMediaStore(tmp_path / "store")
+    seed_media(media, tmp_path, data)
+    source = tmp_path / "slide.bin"
+    source.write_bytes(b"s" * slide["bytes"])
+    media.put_file(slide["location"], source)
+    service = WorkflowStudioImportService(
+        runs=runs,
+        reports=reports,
+        media=media,
+        assets=PostgresEditorAssetRepository(database),
+        imports=StudioImportService(PostgresStudioImportRepository(database)),
+        probe=Probe(),
+    )
+
+    opened = await service.open(project, WF, ACTOR, "open-slides")
+
+    assert ("slide_000", "decided") in {(item.item_id, item.outcome) for item in opened.items}
+    clips, _ = clips_of(database, project, opened.draft.document_id)
+    assert "clip_slide_000" not in clips
+    assert clips["clip_main_000"].get("fit") != "contain"
+    materials = await service.materials(project, opened.draft.document_id)
+    [listed] = [item for item in materials.items if item.item_id == "slide_000"]
+    assert (listed.disposition, listed.ocr_text, listed.objects) == (
+        "excluded",
+        "Sumber:TikTok/dubbers17",
+        ["phone"],
+    )
+    asset = await service.material_asset(project, opened.draft.document_id, "slide_000")
+    assert asset.kind == "image"

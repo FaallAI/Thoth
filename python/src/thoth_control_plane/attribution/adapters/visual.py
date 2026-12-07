@@ -18,12 +18,16 @@ from collections.abc import Sequence
 from typing import Any
 
 from thoth_control_plane.attribution.adapters.frames import ToolMissing
+from thoth_control_plane.attribution.matching import TextBox
 from thoth_control_plane.attribution.ports import Frame
 
 FEATURES = 3000
 RATIO = 0.75  # Lowe's ratio test
 RANSAC_PIXELS = 5.0
 MIN_MATCHES = 8
+# A repost's pasted text holds most corners (2026-12-06: 97% on DgZcJZFgVBP slide 1); masking
+# each OCR box, padded by this share of the frame, leaves them to the footage.
+MASK_PAD = 0.03
 
 
 class OrbMatcher:
@@ -33,6 +37,18 @@ class OrbMatcher:
 
     async def prepare(self, frames: Sequence[Frame]) -> list[Any]:
         return await asyncio.to_thread(self._prepare, list(frames[:: self._step]))
+
+    async def prepare_masked(
+        self,
+        frames: Sequence[Frame],
+        boxes: Sequence[Sequence[TextBox]] | None = None,
+        *,
+        step: int = 1,
+    ) -> list[Any]:
+        """Like `prepare`, at its own step, with each frame's text boxes left out of ORB."""
+        chosen = list(frames[::step])
+        chosen_boxes = list(boxes[::step]) if boxes is not None else None
+        return await asyncio.to_thread(self._prepare, chosen, chosen_boxes)
 
     async def compare(self, repost: list[Any], candidate: list[Any]) -> list[int]:
         return await asyncio.to_thread(self._compare, repost, candidate)
@@ -47,17 +63,29 @@ class OrbMatcher:
         matcher = cv2.BFMatcher(cv2.NORM_HAMMING)
         return [[_inliers(cv2, matcher, frame, other) for other in b] for frame in a]
 
-    def _prepare(self, frames: list[Frame]) -> list[Any]:
+    def _prepare(
+        self, frames: list[Frame], boxes: list[Sequence[TextBox]] | None = None
+    ) -> list[Any]:
         cv2 = _cv2()
         import numpy as np
 
         orb = cv2.ORB_create(nfeatures=FEATURES)
         prepared = []
-        for frame in frames:
+        for index, frame in enumerate(frames):
             image = cv2.imdecode(np.frombuffer(frame.jpeg, np.uint8), cv2.IMREAD_GRAYSCALE)
             if image is None:
                 continue
-            keypoints, descriptors = orb.detectAndCompute(image, None)
+            mask = None
+            if boxes is not None and index < len(boxes) and boxes[index]:
+                height, width = image.shape
+                mask = np.full(image.shape, 255, dtype=np.uint8)
+                for box in boxes[index]:
+                    x1 = max(0, int((box.left - MASK_PAD) * width))
+                    x2 = min(width, int((box.right + MASK_PAD) * width))
+                    y1 = max(0, int((box.top - MASK_PAD) * height))
+                    y2 = min(height, int((box.bottom + MASK_PAD) * height))
+                    mask[y1:y2, x1:x2] = 0
+            keypoints, descriptors = orb.detectAndCompute(image, mask)
             if descriptors is None or len(keypoints) < MIN_MATCHES:
                 continue  # a flat frame (a fade, a black card) has nothing to match
             points = np.float32([keypoint.pt for keypoint in keypoints])
