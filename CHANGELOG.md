@@ -2,6 +2,30 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-12-07 - uv 0.13.13, setup-uv 10.4.2, and the master deploy record
+
+**Deploy record (master 12b316ce, operator: "ya deploy diizinkan"):** stage1 runs thoth `sha256:19ba2ea3e5d5`, renderer `sha256:ee154c8ebbd6` and web `sha256:1305ea79960d`, all matching the CI publish log. Schema is 0038 (no migration).
+- **Before the deploy:** no workflow ran and no render job was active. The deploy script now refuses while a render job is in flight.
+- **Checks:** web 200, 0 worker errors, 0 API 5xx. Inside the containers: yt-dlp 2026.12.06, `remotion-4.0.548`, fastapi 0.165.0, sqlalchemy 2.1.9, openai 3.57.0 and filelock 4.3.0.
+- **Rollback:** `rollback-to-3847fefb.sh`, with no run in flight.
+- **Pull resets:** `docker pull` of the 5.1 GB thoth image was reset by the CDN again.
+  - `ghcr_fetch.py` fetched it, after learning that master tags point at an OCI image index (image plus attestation). It now picks the linux/amd64 manifest.
+  - The pin is the index digest, which is what CI logs.
+
+**What this branch changes (`chore/uv-tooling-and-deploy-record`; operator: "#166 & #167 sekarang"):**
+- **Replaces #166:** `astral-sh/setup-uv` 10.4.0 -> 10.4.2 in `container-image.yml` and `yt-dlp-update.yml`. The commit SHA `36300bab` matches the signed v10.4.2 tag.
+- **Replaces #167:** the `ghcr.io/astral-sh/uv` build stage moves 0.13.10 -> 0.13.13. The workflows' `version:` moves with it, so CI, the daily yt-dlp lock refresh and the image all run one uv.
+- `test_container_contract.py` pins both. uv 0.13.13 accepts the current lock unchanged (`uv lock --check`).
+- Both releases were 3-4 days old when applied, which the operator chose over waiting a week.
+
+**Verification:** the two contract tests failed first and now pass (`make test T=tests/deployment`: 187 passed). actionlint is clean on both workflows. `uv lock --check` with uv 0.13.13 exits 0.
+
+**Rollback:** revert the branch's merge; no runtime change beyond the uv binary in the build stage.
+
+**Next steps:**
+- Push, open the PR, wait for green CI including the image build, then merge (operator approved). Close #166 and #167 as applied.
+- A live run from the dashboard on stage1 (operator approved), to check yt-dlp and the render path on the new images.
+
 ## 2026-12-07 - Dependabot round 2: Python group, filelock and Remotion 4.0.548
 
 **Why:** the operator approved the next Dependabot round ("lanjut PR dependabot selanjutnya").

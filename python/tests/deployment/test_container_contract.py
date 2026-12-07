@@ -59,7 +59,7 @@ def test_dockerignore_excludes_sensitive_and_generated_inputs() -> None:
 
 def test_dockerfile_uses_locked_full_compatibility_runtime() -> None:
     dockerfile = _repo_text("Dockerfile")
-    assert "FROM ghcr.io/astral-sh/uv:0.13.10 AS uv-tools" in dockerfile
+    assert "FROM ghcr.io/astral-sh/uv:0.13.13 AS uv-tools" in dockerfile
     assert "FROM oven/bun:1.4.5 AS bun-tools" in dockerfile
     assert "FROM python:3.12-slim-bookworm AS runtime" in dockerfile
     assert "uv sync --frozen --no-cache --no-dev --extra acquisition" in dockerfile
@@ -415,7 +415,7 @@ def test_container_workflow_pins_every_action_to_full_commit_sha() -> None:
         "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": "# v7.0.1",
         "actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9": "# v6.1.0",
         "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0": "# v7.1.0",
-        "astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d": "# v10.4.0",
+        "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951": "# v10.4.2",
         "oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6": "# v2.2.0",
         "docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069": "# v4.4.1",
         "docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550": "# v4.8.0",
