@@ -6,9 +6,9 @@
     "test": "e2e run"
   },
   "devDependencies": {
-    "@ai-sdk/anthropic": "4.0.107",
-    "@e2e-dev/web": "0.16.1",
-    "ai": "7.0.179",
-    "e2e": "0.24.0"
+    "@ai-sdk/anthropic": "4.0.111",
+    "@e2e-dev/web": "0.17.0",
+    "ai": "7.0.184",
+    "e2e": "0.25.0"
   }
 }
