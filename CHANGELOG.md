@@ -33,9 +33,8 @@ All notable changes to this project will be documented in this changelog.
 **Rollback:** revert the branch's merge.
 
 **Next steps:**
-- Push, open the PR, and wait for green CI including `Template release parity` (operator approved).
-- Merge (operator approved).
-- Deploy master to stage1, then run Image scan to confirm #99-#101 and #103-#105 close. Each is its own operator gate.
+- Push and open the PR (operator: "ya"), then wait for green CI including `Template release parity`.
+- Merge, then deploy master to stage1, then run Image scan to confirm #99-#101 and #103-#105 close. Merge and deploy are each their own operator gate.
 
 ## 2026-12-07 - uv 0.13.13, setup-uv 10.4.2, and the master deploy record
 
