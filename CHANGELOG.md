@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-12-07 - Dependabot round 2: Python group, filelock and Remotion 4.0.548
+
+**Why:** the operator approved the next Dependabot round ("lanjut PR dependabot selanjutnya").
+
+**Merged after review** (squash, each locked to the reviewed head):
+- #168 dashboard JavaScript (vite 8.4.1, lucide, shadcn, tailwind-merge, oxlint). No new packages.
+- #169 e2e tools (`e2e` 0.26.1, `ai` 7.1.0). `e2e` now depends on `ajv` 8.20.0 and `ajv-formats` 3.0.1, which add `fast-deep-equal`, `fast-uri`, `json-schema-traverse` and `require-from-string`. All six were checked on the npm registry: known publishers (esp, the fastify team), no install scripts, and integrity hashes that match.
+
+**What this branch changes (`chore/dependency-round-2`):**
+- **Replaces #162 and #143:** `uv.lock` moves 13 packages to the versions #143 chose on 2026-11-26, plus filelock 4.3.0. The bumps: agno 3.2.1, authlib 1.9.10, fastapi 0.165.0, onnxruntime 1.32.0, openai 3.57.0, opencv-python-headless 5.1.0.95, pydantic-settings 2.16.3, ruff 0.17.6, sherpa-onnx and sherpa-onnx-core 2.0.3, sqlalchemy 2.1.9 and typer 0.29.2. The lock is regenerated with uv 0.13.10, the image's uv, so its `revision` stays 5 (a local uv 0.12.10 would have written 3). No package was added or removed. The `Makefile` lint runs ruff 0.17.6, the version CI takes from the lock.
+- **Replaces #164: Remotion 4.0.547 -> 4.0.548** (released 2026-11-30), with every renderer pin as in the 4.0.547 move. The lockfiles keep master's format and pass `bun install --frozen-lockfile`; only Remotion lines changed.
+- **Held back:** #166 (`astral-sh/setup-uv` 10.4.2, released 2026-12-03) and #167 (the `ghcr.io/astral-sh/uv` 0.13.13 image, released 2026-12-04) were three and four days old. The setup-uv commit SHA matches the signed v10.4.2 tag. Both also need their contract pins (`test_container_contract.py`) and the workflows' `version: "0.13.10"` moved together; that is left for a later round, once they are a week old.
+
+**Verification:** `make lint` exit 0 (ruff 0.17.6); `make test` 5650 passed, 258 skipped, exit 0; `make test-postgres` 236 passed, exit 0; dashboard 2058 pass and the build is clean; renderer 220 pass, 5 skipped, 0 fail. CI's `Template release parity` checks the goldens on Remotion 4.0.548.
+
+**Rollback:** revert the branch's merge; no migration and no schema change.
+
+**Next steps:**
+- Push, open the PR, wait for green CI including `Template release parity`, then merge (operator approved the round).
+- Close #162, #143 and #164 as applied.
+- A later round: #166 and #167 with their pins, once a week old.
+- Deploy master to stage1 (operator gate).
+
 ## 2026-12-07 - Dependabot Python updates resolve again
 
 **Why:** Dependabot's grouped Python update opened nothing: `@dependabot recreate` on #143 failed with `dependency_file_not_resolvable`. scrapling 0.5.2 and later need `playwright>=1.64.1`, while the pinned `camoufox==0.5.9` (the newest stable; 0.5.10 is still in beta) needs `playwright<1.63`. Dependabot forces each package to its newest version, so the whole group failed. The runner's Python 3.11 was not the cause; the failure is in the Python 3.12+ split.

@@ -9,7 +9,7 @@
 export const FIXTURE_IDENTITY = Object.freeze({
   renderJobId: "rj_001",
   dispatchId: "dsp_001",
-  rendererVersion: "remotion-4.0.547",
+  rendererVersion: "remotion-4.0.548",
 });
 
 type Fields = Record<string, unknown>;
