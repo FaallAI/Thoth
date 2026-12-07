@@ -8,7 +8,7 @@ All notable changes to this project will be documented in this changelog.
 
 **What changed** (branch `fix/ytdlp-version-check`): the check normalizes both sides the same way. The CLI and the package must still agree; a real mismatch still fails the build.
 
-**Verification:** line 109 run under `sh` against stub binaries: the old line fails `2026.12.06`/`2026.12.06` (as in CI), the new line passes it and `2026.11.20`/`2026.11.20`, and both fail `2026.12.06`/`2026.11.20`. The image build itself is proven by the branch CI.
+**Verification:** line 109 run under `sh` against stub binaries: the old line fails `2026.12.06`/`2026.12.06` (as in CI), the new line passes it and `2026.11.20`/`2026.11.20`, and both fail `2026.12.06`/`2026.11.20`. `tests/deployment/test_container_contract.py` pins the new probe; `make lint` exit 0; `make test` 5649 passed, 258 skipped, exit 0. The image build itself is proven by the branch CI.
 
 **Rollback:** revert the one-line Dockerfile change; no runtime or schema effect.
 
