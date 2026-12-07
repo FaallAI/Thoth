@@ -490,12 +490,14 @@ def test_dockerfile_probes_downloader_executables_as_the_runtime_user() -> None:
     runtime_stage = dockerfile.split("USER thoth", 1)[1]
     assert "YTDLP=/opt/thoth/python/.venv/bin/yt-dlp" in dockerfile
     assert 'test -x "$YTDLP"' in runtime_stage
-    # yt-dlp prints `2026.08.19` where the lock says `2026.8.19`; the probe compares the
-    # executable with the package the frozen sync installed, so a bump needs no edit here.
+    # yt-dlp prints `2026.08.19` where the lock says `2026.8.19`, and since 2026.12.6 the
+    # package metadata keeps the zero too (`2026.12.06`); the probe strips leading zeros on
+    # both sides and compares the executable with the package the frozen sync installed,
+    # so a bump needs no edit here.
     ytdlp_probe = (
         '&& test "$("$YTDLP" --version | sed -E \'s/(^|\\.)0+([0-9])/\\1\\2/g\')" = '
         "\"$(/opt/thoth/python/.venv/bin/python -c 'import importlib.metadata as m; "
-        'print(m.version("yt-dlp"))\')" \\'
+        "print(m.version(\"yt-dlp\"))' | sed -E 's/(^|\\.)0+([0-9])/\\1\\2/g')\" \\"
     )
     assert ytdlp_probe in runtime_stage
     assert not re.search(r'"\d{4}\.\d{2}\.\d{2}"', runtime_stage)
