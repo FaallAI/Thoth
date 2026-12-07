@@ -883,6 +883,35 @@ def test_the_images_leave_no_package_cache_and_take_the_os_fixes() -> None:
     assert "apk upgrade --no-cache" in _repo_text("Dockerfile.web")
 
 
+def test_late_debian_fixes_reach_the_cached_runtime_and_renderer_pins_fixed_modules() -> None:
+    """Trivy, 2026-12-07: libtiff's Debian fix never reached the image, because the apt layer
+    comes from the registry cache. ws (pinned by @remotion/renderer) and cross-spawn had fixes."""
+    dockerfile = _repo_text("Dockerfile")
+    refresh = dockerfile.index(
+        "ADD https://deb.debian.org/debian-security/dists/bookworm-security/InRelease"
+    )
+    assert "ADD https://deb.debian.org/debian/dists/bookworm/InRelease" in dockerfile
+    # After the heavy layers, so a Debian release reruns only this small layer.
+    assert dockerfile.index("COPY --chown=thoth:thoth python/src/") < refresh
+    assert "apt-get upgrade --yes" in dockerfile[refresh : dockerfile.index("USER thoth")]
+    overrides = json.loads(_repo_text("renderer/package.json"))["overrides"]
+    assert overrides == {"ws": "^8.23.1", "cross-spawn": "^7.1.1"}
+    lock = _repo_text("renderer/bun.lock")
+    assert '"ws": ["ws@8.2' in lock and '"ws": ["ws@8.21.' not in lock
+    assert '"cross-spawn": ["cross-spawn@7.1.' in lock
+
+    # The overrides hold whatever their dependents later declare, untested by Remotion. When a
+    # Remotion bump moves its exact ws pin, this fails: drop the ws override if the new pin is
+    # 8.23.1 or later, otherwise revisit it (ws 9 would stay held on 8.x). Same for execa.
+    def declared(package: str) -> str:
+        found = re.search(rf'"{package}": \["[^"]+", "", \{{ "dependencies": \{{[^}}]*', lock)
+        assert found, package
+        return found.group(0)
+
+    assert '"ws": "8.21.0"' in declared("@remotion/renderer")
+    assert '"cross-spawn": "^7.0.3"' in declared("execa")
+
+
 def test_the_site_turns_off_browser_features_it_never_uses() -> None:
     """DAST (ZAP 10063): no Permissions-Policy. The dashboard uses no camera, microphone,
     location or payment; fullscreen stays allowed for the Player."""

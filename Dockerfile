@@ -77,6 +77,15 @@ COPY --chown=thoth:thoth assets/asset_catalog.json /opt/thoth/assets/asset_catal
 RUN cd /opt/thoth/python \
     && uv sync --frozen --no-cache --no-dev --extra acquisition
 
+# The apt layer at the top comes from the registry cache, so Debian fixes released later never
+# reached the image (Trivy, 2026-12-07: libtiff). ADD checksums each release file's content:
+# when Debian publishes, this small layer reruns and the 5 GB layers above stay cached.
+ADD https://deb.debian.org/debian/dists/bookworm/InRelease /usr/local/share/thoth-apt/bookworm
+ADD https://deb.debian.org/debian-security/dists/bookworm-security/InRelease /usr/local/share/thoth-apt/bookworm-security
+RUN apt-get update \
+    && apt-get upgrade --yes \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN /opt/thoth/python/.venv/bin/python -c \
         "import scrapling, thoth_control_plane, cv2, rapidocr, openai, faster_whisper, sherpa_onnx, camoufox" \
     && /opt/thoth/python/.venv/bin/python -c \
