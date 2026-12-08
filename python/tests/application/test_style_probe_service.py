@@ -170,6 +170,17 @@ async def test_check_sends_the_given_modules_and_saves_nothing(repo, media) -> N
     assert (await repo.get(template_id, WS)).revision == 1
 
 
+async def test_check_answers_only_the_requested_slots(repo, media) -> None:
+    class Chatty(Sandbox):
+        async def check(self, modules):
+            return await super().check(modules) | {"bogus": {"ok": True, "previewJs": "x"}}
+
+    service = make(repo, media, Chatty())
+    template_id = await created(service)
+    answer = await service.check_slots(WS, template_id, {"caption": "export const Z = 2;"})
+    assert list(answer) == ["caption"]
+
+
 async def test_check_names_the_size_codes(repo, media) -> None:
     service = make(repo, media, Sandbox())
     template_id = await created(service)

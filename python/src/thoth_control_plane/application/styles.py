@@ -463,6 +463,8 @@ class StyleTemplateService:
                 preview_js=result.get("previewJs"),
             )
             for name, result in answer.items()
+            # Only the slots asked about: another key would fail the route's response model.
+            if name in modules
         }
 
     async def probe_slot(
