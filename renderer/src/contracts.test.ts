@@ -7,7 +7,15 @@ import {
   testDocument as document,
   testStagedAsset as stagedAsset,
 } from "./bundle-test-fixtures";
-import { RenderBundleInvalid, parseRenderBundle } from "./contracts";
+import { SLOT_NAMES } from "@thoth/style-sdk";
+
+import {
+  RenderBundleInvalid,
+  STYLE_MODULE_MAX_BYTES,
+  STYLE_SLOT_NAMES,
+  parseRenderBundle,
+} from "./contracts";
+import { MODULE_MAX_BYTES } from "./style-gate";
 
 function rejects(overrides: Record<string, unknown>): void {
   expect(() => parseRenderBundle(bundle(overrides), EXPECTED)).toThrow(RenderBundleInvalid);
@@ -196,5 +204,50 @@ describe("the staged assets one render is allowed to read", () => {
     rejects({ assets: [] });
     rejects({ assets: [stagedAsset({ asset_id: "asset_9" })] });
     rejects({ assets: [stagedAsset(), stagedAsset({ asset_id: "asset_9", relative_name: "assets/nine.mp4" })] });
+  });
+});
+
+describe("the style modules one render may bundle", () => {
+  const CAPTION = "export default function Caption() { return null; }\n";
+  const sha256 = (source: string) => createHash("sha256").update(source, "utf8").digest("hex");
+  const styleModule = (overrides: Record<string, unknown> = {}) => ({
+    slot: "caption" as const,
+    sha256: sha256(CAPTION),
+    source: CAPTION,
+    ...overrides,
+  });
+
+  test("parseRenderBundle accepts a bundle with no style_modules field", () => {
+    // Older control planes, and every bundle without an applied style, leave it out.
+    expect(parseRenderBundle(bundle(), EXPECTED).style_modules).toEqual([]);
+  });
+
+  test("parseRenderBundle carries approved, hash-pinned modules", () => {
+    const parsed = parseRenderBundle(bundle({ style_modules: [styleModule()] }), EXPECTED);
+    expect(parsed.style_modules).toEqual([styleModule()]);
+    expect(Object.isFrozen(parsed.style_modules)).toBe(true);
+  });
+
+  test("parseRenderBundle refuses a module whose source does not match its sha256", () => {
+    rejects({ style_modules: [styleModule({ sha256: "0".repeat(64) })] });
+    rejects({ style_modules: [styleModule({ source: `${CAPTION} ` })] });
+  });
+
+  test("parseRenderBundle refuses an unknown slot, a duplicate slot, or an extra field", () => {
+    rejects({ style_modules: [styleModule({ slot: "window" })] });
+    rejects({ style_modules: [styleModule(), styleModule()] });
+    rejects({ style_modules: [styleModule({ path: "/etc/passwd" })] });
+    rejects({ style_modules: {} });
+    rejects({ style_modules: [styleModule({ sha256: sha256(CAPTION).toUpperCase() })] });
+  });
+
+  test("restates the SDK's slots and the gate's module ceiling exactly", () => {
+    expect([...STYLE_SLOT_NAMES]).toEqual([...SLOT_NAMES]);
+    expect(STYLE_MODULE_MAX_BYTES).toBe(MODULE_MAX_BYTES);
+  });
+
+  test("parseRenderBundle refuses a module past the gate's size limit", () => {
+    const large = `${CAPTION}//${"x".repeat(20_000)}`;
+    rejects({ style_modules: [styleModule({ source: large, sha256: sha256(large) })] });
   });
 });

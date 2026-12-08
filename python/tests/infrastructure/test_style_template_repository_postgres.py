@@ -106,3 +106,20 @@ async def test_archiving_marks_every_revision(styles: PostgresStyleTemplateRepos
         rows = session.query(StyleTemplateRow).filter_by(template_id="tpl_old").all()
         assert all(row.archived_at is not None for row in rows) and len(rows) == 2
     assert [(ws, t.name) for ws, t in await styles.list_all_for_admin()] == [("ws_two", "Kept")]
+
+
+async def test_a_pinned_revision_resolves_even_when_older_or_archived(
+    styles: PostgresStyleTemplateRepository,
+) -> None:
+    store("ws_one", "tpl_pin", 1, "Pin v1")
+    store("ws_one", "tpl_pin", 2, "Pin v2")
+
+    older = await styles.get_revision("tpl_pin", "ws_one", 1)
+    assert older is not None and (older.revision, older.name) == (1, "Pin v1")
+    assert await styles.get_revision("tpl_pin", "ws_one", 3) is None
+    assert await styles.get_revision("tpl_pin", "ws_two", 1) is None
+    assert await styles.get_revision("style_b", "ws_one", 1) == BUILT_IN_STYLES["style_b"]
+
+    assert await styles.archive("ws_one", "tpl_pin") is True
+    archived = await styles.get_revision("tpl_pin", "ws_one", 2)
+    assert archived is not None and archived.name == "Pin v2"

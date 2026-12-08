@@ -67,6 +67,24 @@ class PostgresStyleTemplateRepository:
         own = await asyncio.to_thread(self._rows, workspace_id, include_archived)
         return next((style for style in own if style.template_id == template_id), None)
 
+    def _revision(self, template_id: str, workspace_id: str, revision: int) -> StyleTemplate | None:
+        query = select(StyleTemplateRow).where(
+            StyleTemplateRow.workspace_id == workspace_id,
+            StyleTemplateRow.template_id == template_id,
+            StyleTemplateRow.revision == revision,
+        )
+        with editor_sessions(self._database_url).begin() as session:
+            row = session.scalars(query).one_or_none()
+            return None if row is None else _style(row)
+
+    async def get_revision(
+        self, template_id: str, workspace_id: str, revision: int
+    ) -> StyleTemplate | None:
+        """Exactly the revision a draft applied, archived or not; a built-in has only one."""
+        if template_id in BUILT_IN_STYLES:
+            return BUILT_IN_STYLES[template_id]
+        return await asyncio.to_thread(self._revision, template_id, workspace_id, revision)
+
     def _save(self, workspace_id: str, template: StyleTemplate, base: int | None) -> StyleTemplate:
         with editor_sessions(self._database_url).begin() as session:
             rows = session.scalars(
@@ -162,6 +180,14 @@ class MemoryStyleTemplateRepository:
         ):
             return None
         return revisions[-1]
+
+    async def get_revision(
+        self, template_id: str, workspace_id: str, revision: int
+    ) -> StyleTemplate | None:
+        if template_id in BUILT_IN_STYLES:
+            return BUILT_IN_STYLES[template_id]
+        revisions = self._own.get(workspace_id, {}).get(template_id, [])
+        return next((style for style in revisions if style.revision == revision), None)
 
     async def save(
         self, workspace_id: str, template: StyleTemplate, base_revision: int | None

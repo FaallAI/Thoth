@@ -179,6 +179,7 @@ def _render_job_service(
     studio_import_repository: StudioImportRepository | None,
     media: MediaStore,
     billing: BillingStore | None = None,
+    styles: Any = None,
 ) -> RenderJobService:
     """Compose the render service from settings, degrading instead of failing.
 
@@ -212,6 +213,7 @@ def _render_job_service(
         max_render_seconds=settings.THOTH_RENDER_MAX_SECONDS,
         imports=studio_import_repository,
         billing=billing,
+        styles=styles,
     )
 
 
@@ -385,6 +387,7 @@ def create_app(
     media = MeteredMediaStore(build_media_store(settings))
     if billing_store is None and settings.THOTH_EDITOR_DATABASE_URL is not None:
         billing_store = BillingStore.connect(settings.THOTH_EDITOR_DATABASE_URL.get_secret_value())
+    style_templates = _style_templates(settings)
     render_service = render_job_service or _render_job_service(
         settings,
         editor_repository,
@@ -392,6 +395,7 @@ def create_app(
         studio_import_repository,
         media,
         billing_store,
+        style_templates,
     )
 
     @asynccontextmanager
@@ -485,7 +489,7 @@ def create_app(
     app.state.render_job_service = render_service
     app.state.studio_review_service = StudioReviewService(studio_review_repository)
     app.state.studio_import_service = StudioImportService(studio_import_repository)
-    app.state.style_templates = _style_templates(settings)
+    app.state.style_templates = style_templates
     app.state.skill_store = _skill_store(settings)
     app.state.gallery_store = _gallery_store(settings)
     # Prompt to template waits for the lifespan's Temporal client (spec 2026-11-29, 4.2).

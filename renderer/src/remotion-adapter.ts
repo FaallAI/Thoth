@@ -13,8 +13,10 @@
  * composition is willing to load.
  */
 
-import { resolve } from "node:path";
+import { mkdir, rm, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
 
+import { type RenderStyleModule, styleModuleSha256 } from "./contracts";
 import type { EngineProgress, EngineRequest, RenderEngine } from "./server";
 
 /**
@@ -116,7 +118,10 @@ export const COMPOSITION_ENTRY_POINT = resolve(COMPOSITION_SOURCE, "register.tsx
  * The shared composition ships source only, so the bundler must be told where
  * it lives and where this service's single copy of React and Remotion is.
  */
-export function rendererWebpackOverride(config: BundlerConfig): ResolvedBundlerConfig {
+export function rendererWebpackOverride(
+  config: BundlerConfig,
+  styleModulesIndex?: string,
+): ResolvedBundlerConfig {
   const existing = config.resolve ?? {};
   return {
     ...config,
@@ -126,11 +131,67 @@ export function rendererWebpackOverride(config: BundlerConfig): ResolvedBundlerC
         ...(existing.alias ?? {}),
         "@thoth/remotion-composition": COMPOSITION_SOURCE,
         "@thoth/style-sdk": STYLE_SDK_SOURCE,
-        "@thoth/style-modules": NO_STYLE_MODULES,
+        "@thoth/style-modules": styleModulesIndex ?? NO_STYLE_MODULES,
       },
       modules: [...(existing.modules ?? []), SERVICE_MODULES, "node_modules"],
     },
   };
+}
+
+/** The staged index `stageStyleModules` writes inside its directory. */
+export const STYLE_MODULES_INDEX = "index.ts";
+
+/**
+ * Runs before any staged module (the index imports it first): a function's `constructor` key no
+ * longer reaches a constructor that compiles strings, for any of the four function kinds. The
+ * static gate cannot see a key built at run time, so this is what refuses one (Ruling G(c)).
+ */
+const LOCKDOWN = `const refuse = function () {
+  throw new EvalError("style_module_function_constructor");
+};
+for (const prototype of [
+  Function.prototype,
+  Object.getPrototypeOf(async function () {}),
+  Object.getPrototypeOf(function* () {}),
+  Object.getPrototypeOf(async function* () {}),
+]) {
+  Object.defineProperty(prototype, "constructor", { value: refuse, writable: false, configurable: false });
+}
+export const locked = <T,>(modules: T): T => modules;
+`;
+
+/**
+ * Write each approved module as `<slot>.tsx` and an index exporting `STYLE_MODULES`, after the
+ * lockdown. Only modules whose source still has the sha256 the control plane pinned are written.
+ */
+export async function stageStyleModules(
+  dir: string,
+  modules: readonly RenderStyleModule[],
+): Promise<string> {
+  for (const entry of modules) {
+    if (styleModuleSha256(entry.source) !== entry.sha256) {
+      throw new Error("style_module_hash_mismatch");
+    }
+  }
+  await rm(dir, { recursive: true, force: true });
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, "lockdown.ts"), LOCKDOWN);
+  for (const entry of modules) {
+    await writeFile(join(dir, `${entry.slot}.tsx`), entry.source);
+  }
+  const slots = modules.map((entry) => entry.slot);
+  const index = join(dir, STYLE_MODULES_INDEX);
+  await writeFile(
+    index,
+    [
+      // First, so it is evaluated before any module; `locked` keeps the import from being dropped.
+      'import { locked } from "./lockdown";',
+      ...slots.map((slot) => `import ${slot} from "./${slot}";`),
+      `export const STYLE_MODULES = locked({ ${slots.join(", ")} });`,
+      "",
+    ].join("\n"),
+  );
+  return index;
 }
 
 /**
@@ -152,7 +213,13 @@ export function createRemotionEngine(): RenderEngine {
         // An absolute public path keeps `staticFile()` on one origin, which is
         // the shape the shared composition is willing to load.
         publicPath: "/",
-        webpackOverride: rendererWebpackOverride as never,
+        webpackOverride: ((config: BundlerConfig) =>
+          rendererWebpackOverride(
+            config,
+            request.styleModulesDir === null
+              ? undefined
+              : join(request.styleModulesDir, STYLE_MODULES_INDEX),
+          )) as never,
       });
 
       const composition = await selectComposition({

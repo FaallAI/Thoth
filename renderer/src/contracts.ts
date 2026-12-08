@@ -7,6 +7,8 @@
  * malformed bundle can neither widen a render nor describe itself in a log.
  */
 
+import { createHash } from "node:crypto";
+
 // The timeline module alone, so validating a bundle never drags React and
 // Remotion into this service's process.
 import { hasAudibleContent } from "@thoth/remotion-composition/timeline";
@@ -46,12 +48,25 @@ const MAX_FPS = 240;
 const MAX_DURATION_IN_FRAMES = 216_000;
 /** The control plane's own `RENDER_ASSET_MAX_BYTES`, restated, not configured. */
 const MAX_ASSET_BYTES = 1024 * 1024 * 1024;
+/**
+ * The slots and the per-module ceiling of `@thoth/style-sdk` and the style gate, restated so
+ * validating a bundle never loads React and Remotion; a test holds them equal.
+ */
+export const STYLE_SLOT_NAMES = ["caption", "heading", "emphasis", "transition", "background"] as const;
+export const STYLE_MODULE_MAX_BYTES = 20_000;
+const SHA256_HEX = /^[0-9a-f]{64}$/;
 
 export type RenderBundleAsset = {
   readonly asset_id: string;
   readonly relative_name: string;
   readonly size_bytes: number;
   readonly checksum: string;
+};
+
+export type RenderStyleModule = {
+  readonly slot: (typeof STYLE_SLOT_NAMES)[number];
+  readonly sha256: string;
+  readonly source: string;
 };
 
 export type RenderBundle = {
@@ -72,6 +87,8 @@ export type RenderBundle = {
   readonly fps: number;
   readonly duration_in_frames: number;
   readonly assets: readonly RenderBundleAsset[];
+  /** Approved slot modules of the applied style; empty, and absent on the wire, without one. */
+  readonly style_modules: readonly RenderStyleModule[];
 };
 
 const BUNDLE_FIELDS = [
@@ -95,6 +112,7 @@ const BUNDLE_FIELDS = [
 ] as const;
 
 const ASSET_FIELDS = ["asset_id", "relative_name", "size_bytes", "checksum"] as const;
+const STYLE_MODULE_FIELDS = ["slot", "sha256", "source"] as const;
 
 function record(value: unknown): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -147,6 +165,43 @@ function asset(value: unknown): RenderBundleAsset {
     size_bytes: bounded(raw.size_bytes, 1, MAX_ASSET_BYTES),
     checksum: raw.checksum,
   });
+}
+
+export function styleModuleSha256(source: string): string {
+  return createHash("sha256").update(source, "utf8").digest("hex");
+}
+
+function styleModule(value: unknown): RenderStyleModule {
+  const raw = record(value);
+  exactly(raw, STYLE_MODULE_FIELDS);
+  const { slot, sha256, source } = raw;
+  if (
+    typeof slot !== "string" ||
+    !(STYLE_SLOT_NAMES as readonly string[]).includes(slot) ||
+    typeof sha256 !== "string" ||
+    !SHA256_HEX.test(sha256) ||
+    typeof source !== "string" ||
+    Buffer.byteLength(source, "utf8") > STYLE_MODULE_MAX_BYTES ||
+    styleModuleSha256(source) !== sha256
+  ) {
+    throw new RenderBundleInvalid();
+  }
+  return Object.freeze({ slot: slot as RenderStyleModule["slot"], sha256, source });
+}
+
+/** At most one module per slot; a bundle from before the field carries none. */
+function styleModules(value: unknown): readonly RenderStyleModule[] {
+  if (value === undefined) {
+    return Object.freeze([]);
+  }
+  if (!Array.isArray(value) || value.length > STYLE_SLOT_NAMES.length) {
+    throw new RenderBundleInvalid();
+  }
+  const modules = value.map(styleModule);
+  if (new Set(modules.map((entry) => entry.slot)).size !== modules.length) {
+    throw new RenderBundleInvalid();
+  }
+  return Object.freeze(modules);
 }
 
 /**
@@ -203,7 +258,7 @@ export type BundleIdentity = {
 
 export function parseRenderBundle(value: unknown, expected: BundleIdentity): RenderBundle {
   const raw = record(value);
-  exactly(raw, BUNDLE_FIELDS);
+  exactly(raw, "style_modules" in raw ? [...BUNDLE_FIELDS, "style_modules"] : BUNDLE_FIELDS);
 
   // A bundle that is not this dispatch's, or not this build's, is refused
   // before anything is prepared, let alone rendered.
@@ -258,6 +313,7 @@ export function parseRenderBundle(value: unknown, expected: BundleIdentity): Ren
     fps,
     duration_in_frames: durationInFrames,
     assets,
+    style_modules: styleModules(raw.style_modules),
   });
 }
 

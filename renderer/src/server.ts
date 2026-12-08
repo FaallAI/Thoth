@@ -11,15 +11,16 @@
  */
 
 import { createHash, timingSafeEqual } from "node:crypto";
+import { join } from "node:path";
 
 import type { DispatchClaim, ExpectedOutput, OutputFacts } from "./artifact-root";
 import { ArtifactPathInvalid, ArtifactUnavailable, RendererArtifactRoot, probeWithFfprobe } from "./artifact-root";
 import type { RendererConfig } from "./config";
 import { loadRendererConfig } from "./config";
-import type { RenderBundleAsset } from "./contracts";
+import type { RenderBundleAsset, RenderStyleModule } from "./contracts";
 import { expectedOutputOf, parseRenderBundle } from "./contracts";
 import { ControlPlaneClient, ControlPlaneRejected } from "./control-plane-client";
-import { compositionInputProps, createRemotionEngine } from "./remotion-adapter";
+import { compositionInputProps, createRemotionEngine, stageStyleModules } from "./remotion-adapter";
 
 export type RenderStatus =
   | "preparing"
@@ -69,6 +70,8 @@ export type EngineRequest = {
   readonly outputPath: string;
   readonly compositionId: string;
   readonly inputProps: Record<string, unknown>;
+  /** The staged style modules the bundle aliases, or null for the built-in look. */
+  readonly styleModulesDir: string | null;
   readonly expected: ExpectedOutput;
   readonly onProgress: (progress: EngineProgress) => void;
   readonly signal: AbortSignal;
@@ -113,7 +116,8 @@ export type ArtifactPort = {
  */
 export type RendererWarning =
   | "render_event_publish_failed"
-  | "render_temporary_output_cleanup_failed";
+  | "render_temporary_output_cleanup_failed"
+  | "style_module_refused";
 
 export type ExecutionDeps = {
   readonly config: RendererConfig;
@@ -240,6 +244,13 @@ export function createExecution(deps: ExecutionDeps): RendererExecution {
         }
       }
       await deps.artifacts.verifyStagedAssets(renderJobId, bundle.assets);
+      const styleModulesDir = bundle.style_modules.length
+        ? await stageGatedModules(
+            deps,
+            join(deps.artifacts.bundleDirectory(renderJobId), "..", "style-modules"),
+            bundle.style_modules,
+          )
+        : null;
 
       const expected = expectedOutputOf(bundle);
 
@@ -258,6 +269,7 @@ export function createExecution(deps: ExecutionDeps): RendererExecution {
         outputPath: deps.artifacts.temporaryOutput(renderJobId),
         compositionId: bundle.composition_id,
         inputProps: compositionInputProps(bundle),
+        styleModulesDir,
         expected,
         signal,
         onProgress: (progress: EngineProgress) => {
@@ -431,6 +443,29 @@ export function createExecution(deps: ExecutionDeps): RendererExecution {
       return running ?? Promise.resolve();
     },
   };
+}
+
+/**
+ * Re-gate every module the control plane approved, then stage them. A refusal here means the
+ * bundle is not one this renderer trusts, so it fails as `render_bundle_invalid` while preparing.
+ * The gate loads lazily: a render without a style never pays for it.
+ */
+async function stageGatedModules(
+  deps: ExecutionDeps,
+  dir: string,
+  modules: readonly RenderStyleModule[],
+): Promise<string> {
+  const { checkModule } = await import("./style-gate");
+  for (const entry of modules) {
+    // The production image has no TypeScript; the type check ran when the module was approved.
+    const gate = await checkModule(entry.slot, entry.source, { typecheck: false });
+    if (!gate.ok) {
+      deps.warn("style_module_refused");
+      throw new Error("style_module_refused");
+    }
+  }
+  await stageStyleModules(dir, modules);
+  return dir;
 }
 
 function closingEvent(
