@@ -18,6 +18,7 @@ import {
   type WorkspaceSkill,
 } from "@/api/templates-skills";
 import { ConfirmDialog, EmptyState, Skeleton } from "@/components/Feedback";
+import { SlotReview } from "./SlotReview";
 import { PenDialog } from "@/components/PenDialog";
 import { Button } from "@/components/ui/button";
 import type { MessageKey } from "@/lib/i18n";
@@ -41,7 +42,7 @@ const row = "flex flex-col gap-2 rounded-[10px] border border-hairline bg-surfac
 
 type Props = {
   client?: TemplatesClient;
-  me: { platform_admin: boolean; workspace_id: string };
+  me: { platform_admin: boolean; workspace_id: string; scopes?: string[] };
   projects: { project_id: string; name: string }[];
   projectId?: string | null;
 };
@@ -65,7 +66,7 @@ export function TemplatesPage({ client = templatesClient, me, projects, projectI
           </button>
         ))}
       </div>
-      {tab === "templates" && <TemplatesTab client={client} projects={projects} projectId={projectId ?? null} />}
+      {tab === "templates" && <TemplatesTab client={client} canWrite={me.scopes?.some((scope) => scope !== "read") ?? true} projects={projects} projectId={projectId ?? null} />}
       {tab === "skills" && <SkillsTab client={client} />}
       {tab === "gallery" && <GalleryTab client={client} me={me} />}
     </section>
@@ -93,7 +94,7 @@ function bodyOf(template: StyleTemplateView): StyleTemplateBody {
   return { name, description, rules, slots, beats, cuts, captions, narration, origin: template.origin === "prompt" ? "prompt" : "custom" };
 }
 
-function TemplatesTab({ client, projects, projectId }: { client: TemplatesClient; projects: Props["projects"]; projectId: string | null }) {
+function TemplatesTab({ client, canWrite, projects, projectId }: { client: TemplatesClient; canWrite: boolean; projects: Props["projects"]; projectId: string | null }) {
   const { t } = useLocale();
   const [templates, setTemplates] = useState<StyleTemplateView[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -134,6 +135,7 @@ function TemplatesTab({ client, projects, projectId }: { client: TemplatesClient
                 </Button>
                 {template.editable && <Button variant="ghost" onClick={() => setArchiving(template)}>{t("templates.archive")}</Button>}
               </div>
+              {template.editable && <SlotReview template={template} client={client} canWrite={canWrite} onChanged={replace} />}
             </li>
           ))}
         </ul>
@@ -680,10 +682,10 @@ function AdminReview({ client }: { client: TemplatesClient }) {
   const [candidates, setCandidates] = useState<GalleryCandidate[] | null>(null);
   const [credits, setCredits] = useState<Record<string, string>>({});
   const [asked, setAsked] = useState<Record<string, GalleryPublishRequest["status"]>>({});
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<MessageKey | null>(null);
 
   useEffect(() => {
-    client.listCandidates().then(setCandidates, () => setError(true));
+    client.listCandidates().then(setCandidates, () => setError("gallery.error.load"));
   }, [client]);
 
   function request(candidate: GalleryCandidate) {
@@ -693,14 +695,17 @@ function AdminReview({ client }: { client: TemplatesClient }) {
       source_workspace_id: candidate.source_workspace_id,
       source_item_id: candidate.item_id,
       proposed_credit: credit,
-    }).then((made) => setAsked((done) => ({ ...done, [candidate.item_id]: made.status })), () => setError(true));
+    }).then(
+      (made) => setAsked((done) => ({ ...done, [candidate.item_id]: made.status })),
+      (failure) => setError(codeOf(failure) === "style_has_code" ? "gallery.error.styleHasCode" : "gallery.error.load"),
+    );
   }
 
   return (
     <section aria-label={t("gallery.admin")} className="flex flex-col gap-3 rounded-[10px] border border-hairline bg-surface p-4">
       <h3 className="text-base font-semibold text-ink">{t("gallery.admin")}</h3>
       <p className="text-sm text-muted-ink">{t("gallery.admin.body")}</p>
-      {error && <Notice>{t("gallery.error.load")}</Notice>}
+      {error && <Notice>{t(error)}</Notice>}
       {candidates === null && !error ? <Skeleton rows={2} /> : (candidates ?? []).map((candidate) => (
         <div key={`${candidate.kind}:${candidate.source_workspace_id}:${candidate.item_id}`} className="flex flex-wrap items-center gap-2 rounded-md bg-well p-3">
           <Badge>{t(`gallery.kind.${candidate.kind}` as MessageKey)}</Badge>

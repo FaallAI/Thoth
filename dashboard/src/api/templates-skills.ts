@@ -6,6 +6,7 @@ export type StyleTemplateView = Schemas["StyleTemplateView"];
 export type StyleTemplateBody = Schemas["CreateStyleTemplateRequest"];
 export type StyleGenerateResult = Schemas["StyleGenerateResult"];
 export type SlotCheck = Schemas["SlotCheck"];
+export type SlotModule = Schemas["SlotModule"];
 export type WorkspaceSkill = Schemas["WorkspaceSkill"];
 export type SkillView = Schemas["SkillView"];
 export type SkillCreate = Schemas["SkillCreate"];
@@ -57,6 +58,14 @@ export function createTemplatesClient(doFetch: Fetch = (input, init) => fetch(in
     /** The gate over one revision's approved slots: what a render of a draft that applied it carries. */
     checkRevision: (templateId: string, revision: number) =>
       call<Record<string, SlotCheck>>(`/api/v1/styles/${id(templateId)}/check?revision=${revision}`, "POST", {}),
+    probeSlot: (templateId: string, slot: string) => call<StyleTemplateView>(`/api/v1/styles/${id(templateId)}/slots/${id(slot)}/probe`, "POST"),
+    approveSlot: (templateId: string, slot: string) => call<StyleTemplateView>(`/api/v1/styles/${id(templateId)}/slots/${id(slot)}/approve`, "POST"),
+    /** One probe clip or still, fetched with the session so it can be shown through an object URL. */
+    probeEvidence: async (templateId: string, slot: string, name: string) => {
+      const response = await doFetch(`/api/v1/styles/${id(templateId)}/slots/${id(slot)}/probe/${id(name)}`);
+      if (!response.ok) throw new TemplatesRequestError(response.status, null);
+      return response.blob();
+    },
     createTemplate: (body: StyleTemplateBody) => call<StyleTemplateView>("/api/v1/styles", "POST", body),
     duplicateTemplate: (templateId: string) => call<StyleTemplateView>(`/api/v1/styles/${id(templateId)}/duplicate`, "POST"),
     updateTemplate: (templateId: string, body: StyleTemplateBody & { base_revision: number }) => {

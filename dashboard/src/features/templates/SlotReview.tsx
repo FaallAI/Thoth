@@ -1,0 +1,120 @@
+// Review of a custom style's code slots: check the gate result, probe in the sandbox, look at the
+// evidence, approve. Module text and error messages are model-written: always rendered as text.
+import { useEffect, useState } from "react";
+
+import { TemplatesRequestError, type SlotModule, type StyleTemplateView, type TemplatesClient } from "@/api/templates-skills";
+import { Button } from "@/components/ui/button";
+import type { MessageKey } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale";
+
+type Props = {
+  template: StyleTemplateView;
+  client: Pick<TemplatesClient, "probeSlot" | "approveSlot" | "probeEvidence">;
+  canWrite: boolean;
+  onChanged: (template: StyleTemplateView) => void;
+};
+
+const ERRORS: Record<string, MessageKey> = {
+  style_probe_unavailable: "templates.slots.error.unavailable",
+  style_probe_busy: "templates.slots.error.busy",
+  media_store_unavailable: "templates.slots.error.media",
+  slot_not_probed: "templates.slots.error.notProbed",
+  style_revision_conflict: "templates.error.conflict",
+};
+
+export function SlotReview({ template, client, canWrite, onChanged }: Props) {
+  const { t } = useLocale();
+  const slots = Object.entries(template.slots ?? {});
+  if (slots.length === 0) return null;
+  return (
+    <section aria-label={t("templates.slots")} className="flex flex-col gap-2">
+      <h4 className="text-sm font-semibold text-ink">{t("templates.slots")}</h4>
+      {slots.map(([slot, module]) => (
+        <Slot key={slot} id={template.template_id} slot={slot} module={module} client={client} canWrite={canWrite} onChanged={onChanged} />
+      ))}
+    </section>
+  );
+}
+
+function Slot({ id, slot, module, client, canWrite, onChanged }: {
+  id: string; slot: string; module: SlotModule; client: Props["client"]; canWrite: boolean; onChanged: Props["onChanged"];
+}) {
+  const { t } = useLocale();
+  const [busy, setBusy] = useState<"probe" | "approve" | null>(null);
+  const [error, setError] = useState<MessageKey | null>(null);
+
+  async function run(kind: "probe" | "approve") {
+    setBusy(kind);
+    setError(null);
+    try {
+      onChanged(await (kind === "probe" ? client.probeSlot(id, slot) : client.approveSlot(id, slot)));
+    } catch (failure) {
+      const code = failure instanceof TemplatesRequestError ? failure.code : null;
+      setError((code && ERRORS[code]) || "templates.slots.error.failed");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2 rounded-md bg-well p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm font-medium text-ink">{slot}</span>
+        <span className="rounded-full border border-hairline bg-raised px-2 py-0.5 text-xs text-muted-ink">{t(`templates.slots.status.${module.status}` as MessageKey)}</span>
+        <code className="flex-1 text-xs text-faint">{module.sha256.slice(0, 12)}</code>
+        {canWrite && (
+          <Button variant="outline" disabled={busy !== null} onClick={() => void run("probe")}>
+            {t(busy === "probe" ? "templates.slots.probing" : "templates.slots.probe")}
+          </Button>
+        )}
+        {canWrite && module.status === "probed" && (
+          <Button disabled={busy !== null} onClick={() => void run("approve")}>{t("templates.slots.approve")}</Button>
+        )}
+      </div>
+      {busy === "probe" && <p role="status" className="text-sm text-muted-ink">{t("templates.slots.probeWait")}</p>}
+      {error && <p role="status" className="text-sm text-copper">{t(error)}</p>}
+      {module.status === "failed" && module.gate_errors.length > 0 && (
+        <ul aria-label={t("templates.slots.gateErrors")} className="list-disc pl-5 text-sm text-copper">
+          {module.gate_errors.map((message, index) => <li key={index}>{message}</li>)}
+        </ul>
+      )}
+      {module.probe && (module.status === "probed" || module.status === "approved") && (
+        <Evidence id={id} slot={slot} stills={module.probe.still_locations.length} sha={module.sha256} client={client} />
+      )}
+    </div>
+  );
+}
+
+/** The clip and stills come from an authenticated route: fetched as blobs, shown by object URL. */
+function Evidence({ id, slot, stills, sha, client }: { id: string; slot: string; stills: number; sha: string; client: Props["client"] }) {
+  const { t } = useLocale();
+  const [urls, setUrls] = useState<{ clip: string | null; stills: string[] } | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    const made: string[] = [];
+    const load = async (name: string) => {
+      const url = URL.createObjectURL(await client.probeEvidence(id, slot, name));
+      made.push(url);
+      return url;
+    };
+    Promise.all([load("clip.mp4"), ...Array.from({ length: stills }, (_, index) => load(`still-${index}.png`))]).then(
+      ([clip, ...rest]) => live && setUrls({ clip: clip!, stills: rest }),
+      () => live && setFailed(true),
+    );
+    return () => {
+      live = false;
+      made.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [client, id, slot, stills, sha]);
+
+  if (failed) return <p role="status" className="text-sm text-copper">{t("templates.slots.error.evidence")}</p>;
+  if (!urls) return null;
+  return (
+    <div className="flex flex-wrap gap-2">
+      {urls.clip && <video controls src={urls.clip} aria-label={t("templates.slots.clip", { slot })} className="max-h-48 rounded-md" />}
+      {urls.stills.map((url, index) => <img key={index} src={url} alt={t("templates.slots.still", { slot, n: index + 1 })} className="max-h-48 rounded-md" />)}
+    </div>
+  );
+}

@@ -279,3 +279,16 @@ test("only a platform admin sees the review panel and requests publication", asy
   });
   expect(within(panel).getByText("Requested")).toBeTruthy();
 });
+
+test("publish refusal shows the style_has_code copy", async () => {
+  const { TemplatesRequestError } = await import("@/api/templates-skills");
+  const api = client({
+    listCandidates: mock(async () => [{ kind: "style_template", source_workspace_id: "ws_b", item_id: "tpl_x", revision: 1, name: "Coded", description: "" }]),
+    requestPublish: mock(async () => { throw new TemplatesRequestError(409, "style_has_code"); }),
+  });
+  await open(api, { ...{}, me: { platform_admin: true, workspace_id: "ws_a" } } as never);
+  await tab("Gallery");
+  fireEvent.change(screen.getByLabelText("Credit for Coded"), { target: { value: "@me" } });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Request publication" })); });
+  expect(screen.getByText("Styles with code slots can't be shared to the gallery yet.")).toBeTruthy();
+});
