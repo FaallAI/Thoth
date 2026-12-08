@@ -1,8 +1,11 @@
 """The two web sites' Content-Security-Policy, asserted whole (plan 2026-12-08, Task 8).
 
 The dashboard keeps its policy and only learns to embed the preview frame. The frame runs
-model-written slot modules, so its own policy is the containment: no network, no eval, no inline
-script, and it may be embedded only by the dashboard.
+model-written slot modules, so its own policy is part of the containment: no fetch or socket
+beyond its own blob: URLs, no eval, no inline script, and it may be embedded only by the dashboard.
+CSP does not govern WebRTC, and the dashboard's frame-src bounds where the frame may navigate, so
+the frame can still send away the draft it holds; the gate, the probe and slot approval stand
+against that.
 """
 
 import re
@@ -54,6 +57,8 @@ def _directives(policy: str) -> dict[str, list[str]]:
 
 DASHBOARD = _site("{$THOTH_SITE_ADDRESS::8088}")
 FRAME = _site(":8089")
+#: The frame's headers, imported by its site and again by its error route.
+FRAME_HEADERS = _site("(frame_headers)")
 
 
 def test_the_dashboard_policy_only_gains_the_preview_frame() -> None:
@@ -64,8 +69,8 @@ def test_the_dashboard_policy_only_gains_the_preview_frame() -> None:
 
 
 def test_frame_csp_blocks_the_network_and_embeds_only_in_the_dashboard() -> None:
-    assert _csp(FRAME) == FRAME_CSP
-    directives = _directives(_csp(FRAME))
+    assert _csp(FRAME_HEADERS) == FRAME_CSP
+    directives = _directives(_csp(FRAME_HEADERS))
     # Ruling M: only the frame's own object URLs, so @remotion/media decodes as renders do; no
     # http(s), ws(s) or data: ever.
     assert directives["connect-src"] == ["blob:"]
@@ -75,7 +80,15 @@ def test_frame_csp_blocks_the_network_and_embeds_only_in_the_dashboard() -> None
         assert "'unsafe-eval'" not in words and "'unsafe-inline'" not in words
         assert "*" not in words and "http:" not in words and "https:" not in words
     # Framing is governed by frame-ancestors; X-Frame-Options DENY would refuse the dashboard too.
-    assert "X-Frame-Options" not in FRAME
+    assert "X-Frame-Options" not in FRAME + FRAME_HEADERS
+
+
+def test_frame_error_responses_carry_the_same_headers() -> None:
+    # Caddy drops headers set before a handler errors, so a missing asset's 404 went out bare.
+    assert "Content-Security-Policy" not in FRAME
+    assert FRAME.count("import frame_headers") == 2
+    errors = FRAME[FRAME.index("handle_errors {") :]
+    assert "import frame_headers" in errors
 
 
 def test_the_frame_site_serves_only_its_static_build() -> None:
@@ -83,9 +96,9 @@ def test_the_frame_site_serves_only_its_static_build() -> None:
     assert "reverse_proxy" not in FRAME  # the frame origin never reaches the API
     assert "/srv/dashboard" not in FRAME
     # A sandboxed document has an opaque origin, so its module script and fonts load in CORS mode.
-    assert 'Access-Control-Allow-Origin "*"' in FRAME
-    assert 'X-Content-Type-Options "nosniff"' in FRAME
-    assert 'Referrer-Policy "no-referrer"' in FRAME
+    assert 'Access-Control-Allow-Origin "*"' in FRAME_HEADERS
+    assert 'X-Content-Type-Options "nosniff"' in FRAME_HEADERS
+    assert 'Referrer-Policy "no-referrer"' in FRAME_HEADERS
 
 
 def test_the_image_and_the_overlay_carry_the_frame() -> None:

@@ -19,7 +19,7 @@ export default defineConfig({
   build: {
     outDir: path.resolve(__dirname, "dist-frame"),
     emptyOutDir: true,
-    // The polyfill would fetch() under connect-src 'none'; every browser Studio supports preloads natively.
+    // The polyfill would fetch() over http, which connect-src blob: refuses; every browser Studio supports preloads natively.
     modulePreload: { polyfill: false },
   },
 });

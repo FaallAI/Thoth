@@ -42,15 +42,18 @@
 }
 
 # The isolated style preview frame (plan 2026-12-08, Task 8). It runs model-written slot modules,
-# so this policy is the containment: no network, no eval or inline script (modules load as blob:
-# scripts), media only as bytes the dashboard hands over, and only the dashboard may embed it.
-# connect-src blob: lets @remotion/media read those bytes back with fetch(), the path renders use
-# (blur fill, frame-exact seeks). A blob: URL names bytes this frame already holds: no network.
+# so this policy is part of the containment: no fetch, XHR or socket beyond its own blob: URLs, no
+# eval or inline script (modules load as blob: scripts), media only as bytes the dashboard hands
+# over, and only the dashboard may embed it. connect-src blob: lets @remotion/media read those
+# bytes back with fetch(), the path renders use (blur fill, frame-exact seeks).
+# The frame cannot reach credentials, other projects or the parent page. It is NOT sealed off from
+# the network: a hostile module can send away the draft and media it holds over WebRTC, which CSP
+# does not govern, and in a URL it navigates to wherever the dashboard's frame-src allows (only
+# this origin today). That residual risk rests on the style gate, the probe and slot approval.
 # Studio embeds it with sandbox="allow-scripts" (no allow-same-origin), so its origin is opaque.
 # No style-src 'unsafe-inline': React and Remotion set styles through the CSSOM, which CSP does not
 # govern; the one <style> the Player injects ships as frame.css instead.
-:8089 {
-	encode zstd gzip
+(frame_headers) {
 	header {
 		Content-Security-Policy "default-src 'none'; script-src 'self' blob:; style-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors {$THOTH_SITE_ORIGIN:http://localhost:8088}"
 		# An opaque-origin document loads its module script and fonts in CORS mode. Every file here
@@ -60,6 +63,11 @@
 		X-Content-Type-Options "nosniff"
 		-Server
 	}
+}
+
+:8089 {
+	encode zstd gzip
+	import frame_headers
 	root * /srv/frame
 
 	handle /assets/* {
@@ -71,5 +79,11 @@
 		header Cache-Control "no-store"
 		try_files {path} /index.html
 		file_server
+	}
+
+	# Caddy drops the headers above from an error response (a missing asset's 404): set them again.
+	handle_errors {
+		import frame_headers
+		respond "{err.status_code} {err.status_text}"
 	}
 }

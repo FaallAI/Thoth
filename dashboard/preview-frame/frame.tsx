@@ -2,9 +2,15 @@
  * The isolated style preview frame (plan 2026-12-08, Task 8).
  *
  * Served from its own origin with its own CSP (deploy/web/Caddyfile, `:8089`) and embedded by
- * Studio with `sandbox="allow-scripts"`: an opaque origin with no cookies, no storage, no network
- * and no eval. It draws the trusted composition with a style's gated slot modules, which arrive
- * from the dashboard over postMessage, as do the draft and its media bytes.
+ * Studio with `sandbox="allow-scripts"`: an opaque origin with no cookies, no storage, no eval and
+ * no fetch or socket beyond its own blob: URLs. It cannot reach credentials, other projects or the
+ * parent page. It draws the trusted composition with a style's gated slot modules, which arrive
+ * from the dashboard over a MessagePort, as do the draft and its media bytes.
+ *
+ * Residual risk: a hostile module CAN send away the draft and media this frame holds: over WebRTC,
+ * which CSP does not govern, and by navigating with them in the URL wherever the dashboard's
+ * frame-src lets the frame go (today only this frame's own origin). The style gate, the probe and
+ * the operator's approval of each slot are what stand against that.
  */
 
 import { Player, type PlayerRef } from "@remotion/player";
@@ -25,7 +31,12 @@ import {
   type StyleModules,
 } from "@thoth/remotion-composition";
 
-import { isParentToFrame, type FrameToParent, type ParentToFrame } from "../src/features/studio/previewFrameProtocol";
+import {
+  isConnect,
+  isParentToFrame,
+  type FrameToParent,
+  type ParentToFrame,
+} from "../src/features/studio/previewFrameProtocol";
 import { fromDashboard, loadBlobScript, loadSlotModules, lockFunctionConstructors } from "./modules";
 import "./frame.css";
 
@@ -40,9 +51,11 @@ const DEPS = Object.freeze({
   "@thoth/style-sdk": sdk,
 });
 
+/** Studio's port, once it answers `ready`; every report after that goes on it. */
+let port: MessagePort | null = null;
+
 function post(message: FrameToParent) {
-  // Named, never "*": were this page embedded anywhere else, nothing it says would reach that page.
-  if (DASHBOARD_ORIGIN) window.parent.postMessage(message, DASHBOARD_ORIGIN);
+  port?.postMessage(message);
 }
 
 type SlottedProps = ComponentProps<typeof AdvancedTimelineComposition> & { modules: StyleModules };
@@ -88,8 +101,8 @@ function Frame() {
     let urls: string[] = [];
     // Loads run one at a time: each module script registers into the slot being loaded.
     let queue = Promise.resolve();
+    // Only the port Studio handed over reaches this; nothing else can post to it.
     const onMessage = (event: MessageEvent) => {
-      if (!fromDashboard(event, window.parent, DASHBOARD_ORIGIN)) return;
       const message: unknown = event.data;
       if (!isParentToFrame(message)) return;
       if (message.kind === "load") queue = queue.then(() => load(message)).catch(() => undefined);
@@ -111,9 +124,16 @@ function Frame() {
         return { document: message.document, modules, controls: message.controls };
       });
     };
-    window.addEventListener("message", onMessage);
-    post({ kind: "ready" });
-    return () => window.removeEventListener("message", onMessage);
+    const onConnect = (event: MessageEvent) => {
+      if (port || !fromDashboard(event, window.parent, DASHBOARD_ORIGIN)) return;
+      if (event.ports.length !== 1 || !isConnect(event.data)) return;
+      port = event.ports[0]!;
+      port.onmessage = onMessage;
+    };
+    window.addEventListener("message", onConnect);
+    // Named, never "*": were this page embedded anywhere else, it would not hear this.
+    if (DASHBOARD_ORIGIN) window.parent.postMessage({ kind: "ready" } satisfies FrameToParent, DASHBOARD_ORIGIN);
+    return () => window.removeEventListener("message", onConnect);
   }, []);
 
   useEffect(() => {

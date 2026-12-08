@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { FRAME_SANDBOX, isFrameToParent, isParentToFrame } from "./previewFrameProtocol";
+import { FRAME_SANDBOX, isConnect, isFrameToParent, isParentToFrame } from "./previewFrameProtocol";
 
 const document = {
   schema_version: 2,
@@ -86,4 +86,9 @@ test("protocol guards reject unknown kinds and wrong shapes", () => {
 
 test("the frame is sandboxed with scripts only, never the same origin", () => {
   expect(FRAME_SANDBOX).toBe("allow-scripts");
+});
+
+test("connect is exactly the one-key message that carries the port", () => {
+  expect(isConnect({ kind: "connect" })).toBe(true);
+  for (const value of [{ kind: "connect", port: 1 }, { kind: "ready" }, "connect", null]) expect(isConnect(value)).toBe(false);
 });

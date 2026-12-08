@@ -42,23 +42,54 @@ export function lockFunctionConstructors(): void {
   }
 }
 
-/** Loads one blob: script and resolves with what it registered. Browser only. */
+const HOOK = "__thothRegister";
+/** A script that neither registers nor fires load or error in this long has failed. */
+const LOAD_TIMEOUT_MS = 5_000;
+
+/**
+ * Loads one blob: script and resolves with what it registered, undefined when it registered
+ * nothing. Browser only.
+ *
+ * An earlier module runs in this same page, so nothing here trusts what it may have touched. The
+ * hook is defined afresh for each load, replacing any accessor planted on it. A pinned hook fails
+ * this slot at once. The promise settles on registration, so a module that swallows later load
+ * events cannot stall the queue, and the timeout is the backstop. It settles before any cleanup
+ * runs, so a patched DOM method cannot stall it either.
+ */
 export const loadBlobScript: LoadScript = (source) =>
   new Promise((resolve) => {
     let registered: Registered;
-    const hook = self as unknown as { __thothRegister?: (fn: Registered) => void };
-    hook.__thothRegister = (fn) => {
-      registered ??= fn;
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let cleanup = () => {};
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(registered);
+      cleanup();
     };
+    try {
+      Object.defineProperty(self, HOOK, {
+        value: (fn: Registered) => {
+          registered ??= fn;
+          done();
+        },
+        configurable: true,
+        writable: false,
+      });
+    } catch {
+      return done(); // an earlier module made the hook its own: this slot does not load
+    }
+    timer = setTimeout(done, LOAD_TIMEOUT_MS);
     const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
     const script = document.createElement("script");
-    // A syntax error still fires load, with nothing registered; a refused script fires error.
-    const done = () => {
-      delete hook.__thothRegister;
+    cleanup = () => {
+      Reflect.deleteProperty(self, HOOK);
       URL.revokeObjectURL(url);
       script.remove();
-      resolve(registered);
     };
+    // A syntax error still fires load, with nothing registered; a refused script fires error.
     script.onload = done;
     script.onerror = done;
     script.src = url;

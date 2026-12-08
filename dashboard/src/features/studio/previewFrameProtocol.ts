@@ -4,6 +4,11 @@
  * The frame runs model-written slot modules, so each side treats the other's messages as hostile:
  * a message is acted on only after its sender is checked and its shape passes these guards. The
  * frame may only report status; it can never make the dashboard navigate, fetch or render markup.
+ *
+ * The window carries two messages only: the frame's one `ready`, posted as it boots and before any
+ * module runs, and Studio's `connect`, which hands that document a MessagePort. Everything else
+ * travels on the port, which stays with the document it was given to: a page the frame navigates
+ * to never receives the draft, its media or a later edit.
  */
 
 import type { EditDocumentV2, SlotName } from "@thoth/remotion-composition";
@@ -17,7 +22,7 @@ export type SlotModulesJs = Partial<Record<SlotName, string>>;
 
 export type ParentToFrame =
   | { kind: "load"; document: EditDocumentV2; modules: SlotModulesJs; controls: boolean }
-  /** The draft's media bytes by asset id: the frame has no network. Sent apart from the document,
+  /** The draft's media bytes by asset id: the frame fetches nothing over the network. Sent apart from the document,
    * so an edit does not hand every video a new object URL. */
   | { kind: "media"; media: Record<string, Blob> }
   | { kind: "seek"; frame: number }
@@ -90,6 +95,11 @@ export function isParentToFrame(value: unknown): value is ParentToFrame {
     default:
       return false;
   }
+}
+
+/** Studio's answer to `ready`, over the window, with the port the rest goes on. */
+export function isConnect(value: unknown): value is { kind: "connect" } {
+  return record(value) && exactly(value, ["kind"]) && value.kind === "connect";
 }
 
 export function isFrameToParent(value: unknown): value is FrameToParent {

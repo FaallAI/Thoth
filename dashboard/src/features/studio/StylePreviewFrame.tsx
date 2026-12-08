@@ -19,6 +19,9 @@ import type { SlotName } from "@thoth/remotion-composition";
 import { isTimelineDocument } from "./timeline_domain";
 import type { PlayerTimelineRef } from "./usePlayerTimeline";
 
+/** How long the frame has to say ready before the preview shows as unavailable. */
+export const READY_TIMEOUT_MS = 10_000;
+
 /** Where the frame is served (THOTH_PREVIEW_FRAME_ORIGIN at build); unset means no live preview. */
 export const PREVIEW_FRAME_ORIGIN = String(import.meta.env.VITE_PREVIEW_FRAME_ORIGIN ?? "").replace(/\/$/, "");
 
@@ -140,7 +143,7 @@ export function FrameUnavailable() {
 type Props = {
   document: EditDocumentV2;
   modules: SlotModulesJs;
-  /** Same-origin preview paths; the parent fetches them, since the frame has no network. */
+  /** Same-origin preview paths; the parent fetches them and hands the frame bytes, never a URL. */
   previewSources?: PreviewSources;
   controls: boolean;
   onPlayer?: (player: PlayerTimelineRef | null) => void;
@@ -161,17 +164,25 @@ export function StylePreviewFrame({
 }: Props) {
   const { t } = useLocale();
   const iframe = useRef<HTMLIFrameElement>(null);
-  // A second load means something navigated the frame, perhaps to a page that is not ours: it is
-  // never sent anything again. Messages go out with "*" because an opaque origin cannot be named.
+  // The frame's document gets a MessagePort on its one `ready`, and everything goes on that port,
+  // which a page the frame navigates to never holds. A second `ready` or a second load means the
+  // frame navigated: the port closes and the preview stops for good.
+  const port = useRef<MessagePort | null>(null);
   const loads = useRef(0);
   const dead = useRef(false);
   const [gone, setGone] = useState(false);
-  const [ready, setReady] = useState(0);
+  const [ready, setReady] = useState(false);
   // Slots the frame said fell back, for the modules they came from; new modules start clean.
   const [fellBack, setFellBack] = useState<{ modules: SlotModulesJs; slots: SlotName[] }>({ modules, slots: [] });
 
+  const stop = useCallback(() => {
+    dead.current = true;
+    port.current?.close();
+    port.current = null;
+    setGone(true);
+  }, []);
   const send = useCallback((message: ParentToFrame) => {
-    if (!dead.current) iframe.current?.contentWindow?.postMessage(message, "*");
+    if (!dead.current) port.current?.postMessage(message);
   }, []);
   const player = useMemo(() => new FramePlayer(send), [send]);
 
@@ -180,17 +191,40 @@ export function StylePreviewFrame({
     return () => onPlayer?.(null);
   }, [onPlayer, player]);
 
-  // A frame report is only a number, but it is the frame's number: keep it on this draft's timeline.
-  const lastFrame = Math.max(0, document.canvas.duration_in_frames - 1);
   useEffect(() => {
     // Every message is hostile until its sender is this frame and its shape is one we know.
-    const onMessage = (event: MessageEvent) => {
+    const onReady = (event: MessageEvent) => {
       const frame = iframe.current?.contentWindow;
       if (dead.current || !frame || event.source !== frame) return;
       const message: unknown = event.data;
-      if (!isFrameToParent(message)) return;
-      if (message.kind === "ready") setReady((count) => count + 1);
-      else if (message.kind === "frame") player.reached(Math.min(message.frame, lastFrame));
+      if (!isFrameToParent(message) || message.kind !== "ready") return;
+      if (port.current) return stop();
+      const channel = new MessageChannel();
+      port.current = channel.port1;
+      // "*": an opaque origin cannot be named. Our boot code sent this ready before any module ran,
+      // so the port reaches our document.
+      frame.postMessage({ kind: "connect" }, "*", [channel.port2]);
+      setReady(true);
+    };
+    window.addEventListener("message", onReady);
+    return () => window.removeEventListener("message", onReady);
+  }, [stop]);
+  useEffect(() => () => port.current?.close(), []);
+  // A frame that never says ready (blocked, or not served) shows as unavailable, not as a blank box.
+  useEffect(() => {
+    if (ready || gone || !frameOrigin) return;
+    const timer = setTimeout(stop, READY_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [ready, gone, frameOrigin, stop]);
+
+  // A frame report is only a number, but it is the frame's number: keep it on this draft's timeline.
+  const lastFrame = Math.max(0, document.canvas.duration_in_frames - 1);
+  useEffect(() => {
+    if (!ready || !port.current) return;
+    port.current.onmessage = (event: MessageEvent) => {
+      const message: unknown = event.data;
+      if (dead.current || !isFrameToParent(message) || message.kind === "ready") return;
+      if (message.kind === "frame") player.reached(Math.min(message.frame, lastFrame));
       else if (message.kind === "playing") player.playing(message.playing);
       else {
         console.warn("style_slot_failed", message.slot, message.code);
@@ -200,9 +234,7 @@ export function StylePreviewFrame({
         });
       }
     };
-    window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
-  }, [player, lastFrame, modules]);
+  }, [ready, player, lastFrame, modules]);
 
   // ponytail: whole files in memory per asset (video included); stream ranges if drafts grow large.
   const fetched = useRef(new Map<string, Promise<Blob>>());
@@ -239,10 +271,10 @@ export function StylePreviewFrame({
   }, [previewSources, fetchMedia]);
 
   useEffect(() => {
-    if (ready > 0 && media !== null) send({ kind: "media", media });
+    if (ready && media !== null) send({ kind: "media", media });
   }, [ready, media, send]);
   useEffect(() => {
-    if (ready > 0) send({ kind: "load", document: document as never, modules, controls });
+    if (ready) send({ kind: "load", document: document as never, modules, controls });
   }, [ready, document, modules, controls, send]);
 
   if (!frameOrigin || gone) return <FrameUnavailable />;
@@ -259,10 +291,7 @@ export function StylePreviewFrame({
         referrerPolicy="no-referrer"
         onLoad={() => {
           loads.current += 1;
-          if (loads.current > 1) {
-            dead.current = true;
-            setGone(true);
-          }
+          if (loads.current > 1) stop();
         }}
         className="block border-0"
         style={{ width: "100%", height: "100%" }}

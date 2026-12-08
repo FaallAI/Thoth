@@ -1,10 +1,10 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, jest, test } from "bun:test";
 import { act, cleanup, screen } from "@testing-library/react";
 
 import type { EditDocumentV2 } from "@/api/control-plane";
 import { render } from "@/test-render";
-import type { ParentToFrame } from "./previewFrameProtocol";
-import { previewSlotModules, StylePreviewFrame, type StyleSlotsClient } from "./StylePreviewFrame";
+import { isConnect, type ParentToFrame } from "./previewFrameProtocol";
+import { previewSlotModules, READY_TIMEOUT_MS, StylePreviewFrame, type StyleSlotsClient } from "./StylePreviewFrame";
 import type { PlayerTimelineRef } from "./usePlayerTimeline";
 
 afterEach(cleanup);
@@ -52,19 +52,50 @@ async function mount(overrides: Partial<Parameters<typeof StylePreviewFrame>[0]>
   return { view, iframe, players, fetched };
 }
 
-/** happy-dom loads no frame page, so the frame's window is a stand-in that records what it is sent. */
+/**
+ * happy-dom loads no frame page, so the frame's window is a stand-in. It takes the port Studio hands
+ * over with `connect` and records what arrives on it; anything else posted to the window is a leak.
+ */
 function spyPosts(iframe: HTMLIFrameElement) {
   const sent: ParentToFrame[] = [];
-  const target = { postMessage: (message: ParentToFrame) => sent.push(message) };
-  Object.defineProperty(iframe, "contentWindow", { configurable: true, get: () => target });
-  return sent;
+  const overWindow: unknown[] = [];
+  const frame = {
+    port: null as MessagePort | null,
+    postMessage: (message: unknown, _origin: string, transfer?: MessagePort[]) => {
+      if (!isConnect(message) || transfer?.length !== 1) return void overWindow.push(message);
+      frame.port = transfer[0]!;
+      frame.port.onmessage = (event) => sent.push(event.data as ParentToFrame);
+    },
+  };
+  Object.defineProperty(iframe, "contentWindow", { configurable: true, get: () => frame });
+  return { sent, overWindow, frame };
+}
+
+async function settle(ms = 0) {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+  });
 }
 
 async function fromFrame(source: unknown, data: unknown) {
   await act(async () => {
     window.dispatchEvent(new MessageEvent("message", { data, source: source as Window, origin: "null" }));
-    await new Promise((resolve) => setTimeout(resolve, 0));
   });
+  await settle(5);
+}
+
+/** The frame says ready over the window and gets its port. */
+async function connect(iframe: HTMLIFrameElement) {
+  const spy = spyPosts(iframe);
+  await fromFrame(iframe.contentWindow, { kind: "ready" });
+  if (!spy.frame.port) throw new Error("no port");
+  return spy;
+}
+
+/** The frame reports on its port. */
+async function report(port: MessagePort, data: unknown) {
+  port.postMessage(data);
+  await settle(5);
 }
 
 test("StudioPreview hosts a sandboxed iframe without allow-same-origin for a style with slots", async () => {
@@ -80,77 +111,113 @@ test("an unset frame origin shows the preview as unavailable, with no frame at a
   expect(screen.getByText("This style's live preview is unavailable here.")).toBeTruthy();
 });
 
-test("after ready the frame gets the document, the gated modules and only same-origin media", async () => {
+test("after ready the frame gets the document, the gated modules and only same-origin media, on its port", async () => {
   const { iframe, fetched } = await mount();
-  const sent = spyPosts(iframe);
-  await fromFrame(iframe.contentWindow, { kind: "ready" });
+  const { sent, overWindow } = await connect(iframe);
   const load = sent.find((message) => message.kind === "load");
   if (load?.kind !== "load") throw new Error("no load");
-  expect(load.document).toBe(document as never);
+  expect(load.document).toEqual(document as never);
   expect(Object.keys(load.modules)).toEqual(["caption"]);
   // The parent fetched the safe preview path only; the off-origin one never left the page.
   expect(fetched).toEqual([PREVIEW]);
   const media = sent.find((message) => message.kind === "media");
   if (media?.kind !== "media") throw new Error("no media");
   expect(Object.keys(media.media)).toEqual(["asset_video"]);
-  expect(media.media.asset_video).toBeInstanceOf(Blob);
+  // Bun's port clones happy-dom's Blob as a plain object; a browser's port carries the Blob itself.
+  expect(media.media.asset_video).toBeDefined();
+  // Over the window itself, only the port went out.
+  expect(overWindow).toEqual([]);
 });
 
-test("frame messages from another source are ignored", async () => {
+test("frame messages from another source, or over the window, are ignored", async () => {
   const { iframe, players } = await mount();
-  const sent = spyPosts(iframe);
   const player = players.at(-1) as PlayerTimelineRef;
   const frames: unknown[] = [];
   player.addEventListener("frameupdate", (event) => frames.push(event));
 
+  const spy = spyPosts(iframe);
   await fromFrame(window, { kind: "ready" });
-  await fromFrame(window, { kind: "frame", frame: 40 });
-  await fromFrame(null, { kind: "frame", frame: 40 });
-  expect(sent).toEqual([]);
-  expect(frames).toEqual([]);
-  expect(player.getCurrentFrame()).toBe(0);
+  await fromFrame(null, { kind: "ready" });
+  expect(spy.frame.port).toBeNull();
 
-  // The frame itself, but a shape the parent does not know: also ignored.
-  await fromFrame(iframe.contentWindow, { kind: "navigate", url: "https://example.test" });
-  await fromFrame(iframe.contentWindow, { kind: "frame", frame: -1 });
-  expect(frames).toEqual([]);
-
+  const { frame } = await connect(iframe);
+  const port = frame.port!;
+  // Only the port carries reports; the same report over the window does nothing.
   await fromFrame(iframe.contentWindow, { kind: "frame", frame: 40 });
+  expect(frames).toEqual([]);
+  // The port, but a shape the parent does not know: also ignored.
+  await report(port, { kind: "navigate", url: "https://example.test" });
+  await report(port, { kind: "frame", frame: -1 });
+  expect(frames).toEqual([]);
+
+  await report(port, { kind: "frame", frame: 40 });
   expect(player.getCurrentFrame()).toBe(40);
   expect(frames).toHaveLength(1);
   // A report past the draft's end is held to its last frame.
-  await fromFrame(iframe.contentWindow, { kind: "frame", frame: 999_999 });
+  await report(port, { kind: "frame", frame: 999_999 });
   expect(player.getCurrentFrame()).toBe(299);
 });
 
 test("the proxy player drives the frame and reports its play state", async () => {
   const { iframe, players } = await mount();
-  const sent = spyPosts(iframe);
+  const { sent, frame } = await connect(iframe);
   const player = players.at(-1) as PlayerTimelineRef;
   const states: string[] = [];
   player.addEventListener("play", () => states.push("play"));
   player.addEventListener("pause", () => states.push("pause"));
 
+  sent.length = 0;
   player.seekTo(12.4);
   player.play();
   player.pause();
+  await settle(5);
   expect(sent).toEqual([{ kind: "seek", frame: 12 }, { kind: "play" }, { kind: "pause" }]);
 
-  await fromFrame(iframe.contentWindow, { kind: "playing", playing: true });
-  await fromFrame(iframe.contentWindow, { kind: "playing", playing: false });
+  await report(frame.port!, { kind: "playing", playing: true });
+  await report(frame.port!, { kind: "playing", playing: false });
   expect(states).toEqual(["play", "pause"]);
 });
 
 test("a frame that navigates away is never sent anything again", async () => {
   const { iframe } = await mount();
-  const sent = spyPosts(iframe);
+  const spy = spyPosts(iframe);
   await act(async () => {
     iframe.dispatchEvent(new Event("load"));
     iframe.dispatchEvent(new Event("load")); // a second load: something navigated the frame
   });
   await fromFrame(iframe.contentWindow, { kind: "ready" });
+  expect(spy.frame.port).toBeNull();
+  expect(spy.overWindow).toEqual([]);
+  expect(screen.getByText("This style's live preview is unavailable here.")).toBeTruthy();
+});
+
+test("a second ready means the frame navigated: it gets no new port and nothing more is sent", async () => {
+  // Review fix round 1: a page the frame navigated to can say ready before its load event fires.
+  const { iframe, players } = await mount();
+  const { sent, overWindow, frame } = await connect(iframe);
+  const first = frame.port;
+  const player = players.at(-1) as PlayerTimelineRef;
+  await fromFrame(iframe.contentWindow, { kind: "ready" });
+  expect(frame.port).toBe(first); // no second connect went out
+  expect(overWindow).toEqual([]);
+  sent.length = 0;
+  player.seekTo(30);
+  await settle(5);
   expect(sent).toEqual([]);
   expect(screen.getByText("This style's live preview is unavailable here.")).toBeTruthy();
+});
+
+test("a frame that never says ready shows as unavailable after the timeout", async () => {
+  jest.useFakeTimers();
+  try {
+    render(<StylePreviewFrame document={document} modules={{}} controls frameOrigin={FRAME_ORIGIN} />);
+    act(() => jest.advanceTimersByTime(READY_TIMEOUT_MS - 1));
+    expect(screen.queryByText("This style's live preview is unavailable here.")).toBeNull();
+    act(() => jest.advanceTimersByTime(1));
+    expect(screen.getByText("This style's live preview is unavailable here.")).toBeTruthy();
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 const APPROVED = { source: "caption source", status: "approved", sha256: "a", gate_errors: [] };
@@ -212,9 +279,9 @@ test("a check this page cannot run keeps the Player unless approved slots are kn
 
 test("a slot that fell back in the frame shows a short note naming it", async () => {
   const { iframe } = await mount();
-  spyPosts(iframe);
-  await fromFrame(iframe.contentWindow, { kind: "slot_failed", slot: "caption", code: "render_threw" });
-  await fromFrame(iframe.contentWindow, { kind: "slot_failed", slot: "caption", code: "render_threw" });
+  const { frame } = await connect(iframe);
+  await report(frame.port!, { kind: "slot_failed", slot: "caption", code: "render_threw" });
+  await report(frame.port!, { kind: "slot_failed", slot: "caption", code: "render_threw" });
   expect(screen.getAllByRole("status").map((note) => note.textContent)).toEqual([
     "A style slot fell back to its built-in look: caption",
   ]);
