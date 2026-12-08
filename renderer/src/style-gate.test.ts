@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { parse } from "acorn";
 import * as react from "react";
@@ -7,7 +10,7 @@ import * as jsx from "react/jsx-runtime";
 import * as remotion from "remotion";
 import * as sdk from "@thoth/style-sdk";
 
-import { checkModule, checkPackage, type GateResult } from "./style-gate";
+import { checkModule, checkPackage, typecheckModule, type GateResult } from "./style-gate";
 
 const FIXTURES = new URL("./style-gate-fixtures/", import.meta.url);
 const fixture = (name: string) => readFileSync(new URL(name, FIXTURES), "utf8");
@@ -138,6 +141,50 @@ export default function H({ heading }: HeadingSlotProps) {
 `;
   expect((await checkModule("heading", source)).ok).toBe(true);
   expect(rules(await checkModule("caption", source))).toContain("type_error");
+}, 60_000);
+
+describe("the type checker cannot read outside its own files", () => {
+  const withSecret = async (run: (path: string) => Promise<void>) => {
+    const dir = await mkdtemp(join(tmpdir(), "thoth-style-gate-secret-"));
+    try {
+      await writeFile(join(dir, "secret.ts"), `export type Secret = { marker: "LEAKED_SHAPE_7f3" };\n`);
+      await run(join(dir, "secret").replaceAll("\\", "/"));
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  };
+  const reader = (path: string) => `import type { Secret } from /**/ ${JSON.stringify(path)};
+export default function C(p: { s?: Secret }) {
+  const n: number = p.s!.marker;
+  void n;
+  return null;
+}
+`;
+
+  test("an absolute-path type import is refused with typecheck on", () =>
+    withSecret(async (path) => {
+      const result = await checkModule("caption", reader(path));
+      expect(rules(result)).toContain("import_not_allowed");
+      expect(JSON.stringify(result)).not.toContain("LEAKED_SHAPE");
+    }), 60_000);
+
+  test("tsc itself does not resolve the file, even past the scan", () =>
+    withSecret(async (path) => {
+      const present = await typecheckModule("caption", reader(path));
+      const absent = await typecheckModule("caption", reader(path + "-absent"));
+      expect(present.map((e) => e.rule)).toContain("type_error");
+      expect(JSON.stringify(present)).not.toContain("LEAKED_SHAPE");
+      // A present file and a missing one read the same, so not even existence leaks.
+      const shape = (errors: { line: number; message: string }[]) =>
+        errors.map((e) => `${e.line} ${e.message.replace(/'[^']*secret[^']*'/, "PATH")}`);
+      expect(shape(present)).toEqual(shape(absent));
+    }), 60_000);
+});
+
+test("checkPackage can skip the type check", async () => {
+  const typeBroken = `export default function C() { const n: string = 1; return <div>{n}</div>; }`;
+  expect(rules((await checkPackage({ caption: typeBroken })).caption!)).toEqual(["type_error"]);
+  expect((await checkPackage({ caption: typeBroken }, { typecheck: false })).caption!.ok).toBe(true);
 }, 60_000);
 
 test("checkPackage gates every slot and applies the package cap", async () => {

@@ -6,12 +6,15 @@
  * globals that touch the network, storage or eval, the property names that lead from any value to
  * the Function constructor or from a DOM node to the window, and computed member access.
  *
- * The gate is a first filter, not the boundary. The real boundaries are the renderers' no-egress
- * network and the preview's opaque-origin iframe, which hold even when this filter is beaten.
+ * The gate is a first filter, not a sandbox. It sees names and literals in the source, so a
+ * string built at run time can still reach any property or tag name: a key held in a variable
+ * (`a[k]`), `Object.fromEntries([["dangerously" + "SetInnerHTML", …]])`, `jsx("ifr" + "ame", …)`,
+ * `/constructor/.source`. Containment is the runtime layers: the renderers' no-egress network,
+ * the preview frame's opaque origin and its CSP without 'unsafe-eval' or 'unsafe-inline', and the
+ * Function-constructor lockdown of Tasks 4 and 8.
  *
- * ponytail: computed access is banned, not modelled. `a[k]` with a plain identifier key is
- * allowed (modules index arrays), so a key built at run time and held in a variable is not seen
- * here; refusing every identifier key, or a scope-aware analysis, is the upgrade path.
+ * ponytail: computed access is banned, not modelled, and run-time strings are not modelled at
+ * all; closing those routes needs a runtime guard (a frozen realm or a membrane), not more rules.
  */
 
 import { createHash } from "node:crypto";
@@ -40,7 +43,8 @@ const FORBIDDEN_GLOBALS = new Set([
   "indexedDB", "postMessage", "setInterval", "setTimeout", "Worker", "importScripts", "caches",
   // Beyond the plan's list: reflection that takes names as strings, and other ways out.
   "Reflect", "Proxy", "WebAssembly", "SharedWorker", "BroadcastChannel", "MessageChannel",
-  "RTCPeerConnection", "FontFace", "location", "opener", "frames",
+  "RTCPeerConnection", "FontFace", "location", "opener", "frames", "top", "parent", "open", "Image",
+  "Audio", "Option", "navigation", "CSS",
   // The preview's own parameters, which previewJs adds after the walk.
   "__deps", "__exports",
 ]);
@@ -62,11 +66,17 @@ const FORBIDDEN_PROPERTIES = new Set([
   "createElementNS",
 ]);
 
+/** Window escape hatches, refused as a member or a destructured key whatever the base object. */
+const FORBIDDEN_MEMBERS = new Set([
+  "eval", "Function", "globalThis", "window", "self", "document", "fetch", "postMessage", "top", "parent",
+]);
+
 /** Element names refused as any string literal, in any case. */
 const FORBIDDEN_ELEMENTS = new Set(["script", "iframe", "frame", "frameset", "embed", "base", "portal"]);
 
 const RENDERER_DIR = fileURLToPath(new URL("..", import.meta.url));
 const SDK_INDEX = join(RENDERER_DIR, "..", "packages", "style-sdk", "src", "index.ts");
+const FONTS_TS = join(RENDERER_DIR, "..", "packages", "remotion-composition", "src", "fonts.ts");
 const FONT_ASSETS_DTS = join(RENDERER_DIR, "..", "packages", "remotion-composition", "src", "font-assets.d.ts");
 const TSC = join(RENDERER_DIR, "node_modules", "typescript", "bin", "tsc");
 
@@ -117,7 +127,7 @@ export async function checkModule(
     return refuse("syntax_error", errorText(error));
   }
   const errors = [...scanSourceImports(source), ...walked.errors];
-  if (options.typecheck !== false && errors.length === 0) errors.push(...(await typecheck(slot, source)));
+  if (options.typecheck !== false && errors.length === 0) errors.push(...(await typecheckModule(slot, source)));
   if (errors.length > 0) return { ok: false, errors };
 
   return {
@@ -127,14 +137,17 @@ export async function checkModule(
   };
 }
 
-export async function checkPackage(modules: Record<string, string>): Promise<Record<string, GateResult>> {
+export async function checkPackage(
+  modules: Record<string, string>,
+  options: { typecheck?: boolean } = {},
+): Promise<Record<string, GateResult>> {
   const total = Object.values(modules).reduce((sum, source) => sum + byteLength(String(source)), 0);
   const entries = await Promise.all(
     Object.entries(modules).map(async ([slot, source]): Promise<[string, GateResult]> => [
       slot,
       total > PACKAGE_MAX_BYTES
         ? refuse("package_too_large", `a package may be at most ${PACKAGE_MAX_BYTES} bytes`)
-        : await checkModule(slot as SlotName, source),
+        : await checkModule(slot as SlotName, source, options),
     ]),
   );
   return Object.fromEntries(entries);
@@ -148,7 +161,10 @@ export async function checkPackage(modules: Record<string, string>): Promise<Rec
 function scanSourceImports(source: string): GateError[] {
   const lineAt = (index: number) => source.slice(0, index).split("\n").length;
   const errors: GateError[] = [];
-  for (const match of source.matchAll(/\b(?:from|import|require)\s*\(?\s*(["'`])(.*?)\1/g)) {
+  // Whitespace and comments may sit between the keyword, the parenthesis and the specifier.
+  const gap = String.raw`(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*\n)*`;
+  const specifier = new RegExp(String.raw`\b(?:from|import|require)${gap}\(?${gap}(["'\x60])(.*?)\1`, "g");
+  for (const match of source.matchAll(specifier)) {
     if (!ALLOWED_IMPORTS.has(match[2]!)) {
       errors.push({ rule: "import_not_allowed", line: lineAt(match.index), message: `importing "${match[2]}" is not allowed` });
     }
@@ -187,7 +203,10 @@ function walkProgram(program: Node, js: string): { errors: GateError[]; rewrites
           ((parent.type === "MemberExpression" && field === "property") ||
             (["Property", "MethodDefinition", "PropertyDefinition"].includes(parent.type) && field === "key"));
         if (isKey) {
-          if (FORBIDDEN_PROPERTIES.has(node.name)) fail(node, "forbidden_property", `.${node.name} is not allowed`);
+          const member = parent!.type === "MemberExpression";
+          if (FORBIDDEN_PROPERTIES.has(node.name) || (member && FORBIDDEN_MEMBERS.has(node.name))) {
+            fail(node, "forbidden_property", `.${node.name} is not allowed`);
+          }
         } else if (FORBIDDEN_GLOBALS.has(node.name)) {
           fail(node, "forbidden_global", `${node.name} is not available to style modules`);
         }
@@ -203,6 +222,11 @@ function walkProgram(program: Node, js: string): { errors: GateError[]; rewrites
         if (node.computed) checkComputedKey(node, node.property);
         break;
       case "Property":
+        if (parent?.type === "ObjectPattern" && !node.computed && FORBIDDEN_MEMBERS.has(node.key.name)) {
+          fail(node, "forbidden_property", `.${node.key.name} is not allowed`);
+        }
+        if (node.computed) checkComputedKey(node, node.key);
+        break;
       case "MethodDefinition":
       case "PropertyDefinition":
         if (node.computed) checkComputedKey(node, node.key);
@@ -317,7 +341,12 @@ function applyRewrites(js: string, rewrites: Rewrite[]): string {
   return out;
 }
 
-async function typecheck(slot: SlotName, source: string): Promise<GateError[]> {
+/**
+ * Type-check a module against its slot's props. tsc runs with `noResolve` over a fixed file list,
+ * so an import it was not given (a type-only import past the scan, say) stays unresolved, and no
+ * file outside that list is read. Exported for the lockdown test; callers use `checkModule`.
+ */
+export async function typecheckModule(slot: SlotName, source: string): Promise<GateError[]> {
   if (!existsSync(TSC)) return [{ rule: "type_error", line: 0, message: "the type checker is not installed" }];
   const dir = await mkdtemp(join(tmpdir(), "thoth-style-gate-"));
   try {
@@ -333,6 +362,7 @@ async function typecheck(slot: SlotName, source: string): Promise<GateError[]> {
         skipLibCheck: true,
         noEmit: true,
         types: [],
+        noResolve: true,
         paths: {
           "@thoth/style-sdk": [SDK_INDEX],
           remotion: [renderer("remotion")],
@@ -340,7 +370,18 @@ async function typecheck(slot: SlotName, source: string): Promise<GateError[]> {
           "react/*": [renderer("@types/react/*")],
         },
       },
-      files: ["module.tsx", "check.ts", FONT_ASSETS_DTS],
+      files: [
+        "module.tsx",
+        "check.ts",
+        SDK_INDEX,
+        FONTS_TS,
+        FONT_ASSETS_DTS,
+        renderer("@types/react/index.d.ts"),
+        renderer("@types/react/global.d.ts"),
+        renderer("@types/react/jsx-runtime.d.ts"),
+        renderer("csstype/index.d.ts"),
+      ],
+      include: [renderer("remotion/dist/cjs/**/*.d.ts").replaceAll("\\", "/")],
     };
     const check = [
       `import type { ComponentType } from "react";`,
