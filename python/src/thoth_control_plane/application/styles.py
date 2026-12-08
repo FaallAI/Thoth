@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import hashlib
 import logging
 import tempfile
 from collections.abc import Awaitable, Callable
@@ -302,6 +303,8 @@ class SlotCheck(StrictModel):
     preview_js: str | None = None
 
 
+MAX_CLIP_BYTES = 8 * 1024 * 1024
+MAX_STILL_BYTES = 2 * 1024 * 1024
 #: The only evidence names a route may serve: the clip and the five stills a probe stores.
 PROBE_STILLS = 5
 EvidenceName = Literal[
@@ -426,7 +429,11 @@ class StyleTemplateService:
             raise StyleTemplateRefused("slot_too_large")
         if sum(sizes) > MAX_PACKAGE_BYTES:
             raise StyleTemplateRefused("style_package_too_large")
-        answer = await self._sandbox.check(dict(modules))
+        try:
+            answer = await self._sandbox.check(dict(modules))
+        except Exception as error:
+            logger.warning("style check %s template=%s", type(error).__name__, template_id)
+            raise
         return {
             name: SlotCheck(
                 ok=bool(result.get("ok")),
@@ -449,13 +456,19 @@ class StyleTemplateService:
             raise
         changes: dict[SlotName, SlotModule] = {}
         if answer.get("ok"):
-            evidence = await self._store_evidence(workspace_id, module.sha256, answer)
+            package = "\n".join(f"{n}:{m.sha256}" for n, m in sorted(template.slots.items()))
+            evidence = await self._store_evidence(
+                workspace_id,
+                f"{module.sha256}/{hashlib.sha256(package.encode()).hexdigest()}",
+                answer,
+            )
             changes[slot] = module.model_copy(
                 update={"status": "probed", "probe": evidence, "gate_errors": ()}
             )
         elif "gate" in answer:
             for name, result in answer["gate"].items():
                 if name in template.slots and not result.get("ok"):
+                    logger.warning("style probe gate failed template=%s slot=%s", template_id, name)
                     changes[name] = template.slots[name].model_copy(
                         update={
                             "status": "failed",
@@ -465,6 +478,7 @@ class StyleTemplateService:
                     )
         else:  # probe_timeout, probe_render_failed
             code = str(answer.get("error", "probe_render_failed"))
+            logger.warning("style probe failed template=%s code=%s", template_id, code)
             changes[slot] = module.model_copy(
                 update={"status": "failed", "probe": None, "gate_errors": (code,)}
             )
@@ -481,6 +495,7 @@ class StyleTemplateService:
     ) -> ProbeEvidence:
         from thoth_control_plane.infrastructure.style_sandbox_gateway import StyleProbeUnavailable
 
+        # `sha256` is the slot hash and the package hash: a later probe never reuses these keys.
         prefix = f"style-probes/{workspace_id}/{sha256}"
         try:
             files = {"clip.mp4": base64.b64decode(answer["clip_mp4_base64"], validate=True)}
@@ -489,7 +504,13 @@ class StyleTemplateService:
                 raise ValueError("stills")
             for n, still in enumerate(stills):
                 files[f"still-{n}.png"] = base64.b64decode(still, validate=True)
+            if any(
+                len(content) > (MAX_CLIP_BYTES if name == "clip.mp4" else MAX_STILL_BYTES)
+                for name, content in files.items()
+            ):
+                raise ValueError("too_large")
         except (KeyError, TypeError, ValueError) as error:
+            logger.warning("style probe answer refused: %s", type(error).__name__)
             raise StyleProbeUnavailable() from error
 
         def store() -> None:
@@ -514,7 +535,9 @@ class StyleTemplateService:
         if (
             module.status != "probed"
             or module.probe is None
-            or f"/{module.sha256}/" not in module.probe.clip_location
+            or not module.probe.clip_location.startswith(
+                f"style-probes/{workspace_id}/{module.sha256}/"
+            )
         ):
             raise StyleTemplateRefused("slot_not_probed", 409)
         logger.info("style slot approved template=%s slot=%s", template_id, slot)

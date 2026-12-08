@@ -15,6 +15,19 @@ from pydantic import SecretStr
 PROBE_TIMEOUT_SECONDS = 200.0
 
 
+def _well_formed(result: Any) -> bool:
+    if not isinstance(result, dict):
+        return False
+    errors = result.get("errors", [])
+    return isinstance(errors, list) and all(
+        isinstance(e, dict)
+        and isinstance(e.get("rule"), str)
+        and isinstance(e.get("line"), int)
+        and isinstance(e.get("message"), str)
+        for e in errors
+    )
+
+
 class StyleProbeUnavailable(RuntimeError):
     """The sandbox is not configured, not reachable, or answered something unusable."""
 
@@ -66,12 +79,20 @@ class HttpStyleSandboxGateway:
 
     async def check(self, modules: dict[str, str]) -> dict[str, Any]:
         answer = await self._post("/check", modules)
-        if not isinstance(answer, dict):
+        if not isinstance(answer, dict) or not all(map(_well_formed, answer.values())):
             raise StyleProbeUnavailable()
         return answer
 
     async def probe(self, modules: dict[str, str]) -> dict[str, Any]:
         answer = await self._post("/probe", modules)
-        if not isinstance(answer, dict) or not isinstance(answer.get("ok"), bool):
+        gate = answer.get("gate") if isinstance(answer, dict) else None
+        if (
+            not isinstance(answer, dict)
+            or not isinstance(answer.get("ok"), bool)
+            or (
+                gate is not None
+                and not (isinstance(gate, dict) and all(map(_well_formed, gate.values())))
+            )
+        ):
             raise StyleProbeUnavailable()
         return answer

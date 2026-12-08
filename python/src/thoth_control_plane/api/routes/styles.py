@@ -191,6 +191,7 @@ TEMPLATE_ERRORS: tuple[tuple[type[Exception], int, str], ...] = (
         "style_generate_not_configured",
     ),
     (StyleGenerateInvalidOutput, status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_provider_output"),
+    (MediaStoreUnavailable, status.HTTP_503_SERVICE_UNAVAILABLE, "media_store_unavailable"),
     (StyleProbeBusy, status.HTTP_429_TOO_MANY_REQUESTS, "style_probe_busy"),
     (StyleProbeUnavailable, status.HTTP_503_SERVICE_UNAVAILABLE, "style_probe_unavailable"),
     (StyleGenerateUnavailable, status.HTTP_503_SERVICE_UNAVAILABLE, "style_generate_unavailable"),
@@ -347,4 +348,5 @@ async def probe_evidence(
         read=lambda start, end: media.open_range(location, start, end),
         media_type="video/mp4" if name.endswith(".mp4") else "image/png",
         range_header=request.headers.get("range"),
+        headers={"X-Content-Type-Options": "nosniff"},
     )

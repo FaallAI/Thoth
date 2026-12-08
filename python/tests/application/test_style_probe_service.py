@@ -76,8 +76,11 @@ async def test_probe_marks_probed_and_stores_evidence(repo, media) -> None:
     slot = saved.slots["caption"]
     assert (saved.revision, slot.status) == (2, "probed")
     sha = module_sha256(SOURCE)
-    assert slot.probe.clip_location == f"style-probes/{WS}/{sha}/clip.mp4"
-    assert slot.probe.still_locations[4] == f"style-probes/{WS}/{sha}/still-4.png"
+    prefix = f"style-probes/{WS}/{sha}/"
+    assert slot.probe.clip_location.startswith(prefix) and slot.probe.clip_location.endswith(
+        "/clip.mp4"
+    )
+    assert slot.probe.still_locations[4].endswith("/still-4.png")
     assert media.size(slot.probe.clip_location) == 3
     assert sandbox.calls == [("probe", {"caption": SOURCE})]
 
@@ -182,9 +185,8 @@ async def test_evidence_location_is_workspace_scoped_and_fixed(repo, media) -> N
     template_id = await created(service)
     await service.probe_slot(WS, template_id, "caption")
     sha = module_sha256(SOURCE)
-    assert await service.evidence_location(WS, template_id, "caption", "still-2.png") == (
-        f"style-probes/{WS}/{sha}/still-2.png"
-    )
+    found = await service.evidence_location(WS, template_id, "caption", "still-2.png")
+    assert found.startswith(f"style-probes/{WS}/{sha}/") and found.endswith("/still-2.png")
     with pytest.raises(StyleNotFound):
         await service.evidence_location("ws_b", template_id, "caption", "still-2.png")
     with pytest.raises(StyleNotFound):
@@ -226,3 +228,39 @@ async def test_http_gateway_returns_the_probe_answer() -> None:
         base_url="http://sandbox:1", credential="k", transport=transport
     )
     assert await gateway.probe({"caption": SOURCE}) == {"ok": False, "error": "probe_timeout"}
+
+
+async def test_reprobe_after_another_slot_changes_keeps_the_first_evidence(repo, media) -> None:
+    from thoth_control_plane.application.styles import UpdateStyleTemplateRequest
+
+    service = make(repo, media, Sandbox())
+    template_id = await created(service)
+    first = (await service.probe_slot(WS, template_id, "caption")).slots["caption"].probe
+    original = media.size(first.clip_location)
+    sandbox = Sandbox(
+        {
+            "ok": True,
+            "clip_mp4_base64": base64.b64encode(b"other-mp4").decode(),
+            "stills_png_base64": [base64.b64encode(b"other").decode()] * 5,
+        }
+    )
+    service = make(repo, media, sandbox)
+    update = body(UpdateStyleTemplateRequest, base_revision=2).model_copy(
+        update={
+            "slots": {
+                "caption": {"source": SOURCE},
+                "heading": {"source": "export const H = 1;"},
+            }
+        }
+    )
+    await service.update(
+        WS,
+        template_id,
+        UpdateStyleTemplateRequest.model_validate(
+            update.model_dump() | {"base_revision": 2}, strict=False
+        ),
+    )
+    second = (await service.probe_slot(WS, template_id, "caption")).slots["caption"].probe
+    assert second.clip_location != first.clip_location
+    assert set(second.still_locations).isdisjoint(first.still_locations)
+    assert media.size(first.clip_location) == original == 3
