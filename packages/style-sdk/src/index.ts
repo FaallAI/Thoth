@@ -51,7 +51,11 @@ export type EmphasisSlotProps = {
   canvas: Canvas;
 };
 
-/** `progress` runs from 0 to 1 across the window on its side of the cut. */
+/**
+ * `progress` runs from 0 to 1 across the window on its side of the cut. The module stays mounted
+ * for the clip's whole length: outside its window it receives neutral progress (side "out": 0,
+ * side "in": 1), which must mean no effect, so a module draws no scale, overlay or filter then.
+ */
 export type TransitionSlotProps = {
   progress: number;
   side: "out" | "in";
