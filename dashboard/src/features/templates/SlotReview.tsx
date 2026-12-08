@@ -19,7 +19,9 @@ const ERRORS: Record<string, MessageKey> = {
   style_probe_busy: "templates.slots.error.busy",
   media_store_unavailable: "templates.slots.error.media",
   slot_not_probed: "templates.slots.error.notProbed",
-  style_revision_conflict: "templates.error.conflict",
+  style_revision_conflict: "templates.slots.error.conflict",
+  slot_too_large: "templates.slots.error.tooLarge",
+  style_package_too_large: "templates.slots.error.packageTooLarge",
 };
 
 export function SlotReview({ template, client, canWrite, onChanged }: Props) {
@@ -79,14 +81,14 @@ function Slot({ id, slot, module, client, canWrite, onChanged }: {
         </ul>
       )}
       {module.probe && (module.status === "probed" || module.status === "approved") && (
-        <Evidence id={id} slot={slot} stills={module.probe.still_locations.length} sha={module.sha256} client={client} />
+        <Evidence id={id} slot={slot} stills={module.probe.still_locations.length} sha={module.sha256} renderedAt={module.probe.rendered_at} client={client} />
       )}
     </div>
   );
 }
 
 /** The clip and stills come from an authenticated route: fetched as blobs, shown by object URL. */
-function Evidence({ id, slot, stills, sha, client }: { id: string; slot: string; stills: number; sha: string; client: Props["client"] }) {
+function Evidence({ id, slot, stills, sha, renderedAt, client }: { id: string; slot: string; stills: number; sha: string; renderedAt: string; client: Props["client"] }) {
   const { t } = useLocale();
   const [urls, setUrls] = useState<{ clip: string | null; stills: string[] } | null>(null);
   const [failed, setFailed] = useState(false);
@@ -95,7 +97,9 @@ function Evidence({ id, slot, stills, sha, client }: { id: string; slot: string;
     let live = true;
     const made: string[] = [];
     const load = async (name: string) => {
-      const url = URL.createObjectURL(await client.probeEvidence(id, slot, name));
+      const blob = await client.probeEvidence(id, slot, name);
+      if (!live) return "";
+      const url = URL.createObjectURL(blob);
       made.push(url);
       return url;
     };
@@ -107,7 +111,7 @@ function Evidence({ id, slot, stills, sha, client }: { id: string; slot: string;
       live = false;
       made.forEach((url) => URL.revokeObjectURL(url));
     };
-  }, [client, id, slot, stills, sha]);
+  }, [client, id, slot, stills, sha, renderedAt]);
 
   if (failed) return <p role="status" className="text-sm text-copper">{t("templates.slots.error.evidence")}</p>;
   if (!urls) return null;

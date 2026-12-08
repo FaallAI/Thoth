@@ -66,7 +66,7 @@ export function TemplatesPage({ client = templatesClient, me, projects, projectI
           </button>
         ))}
       </div>
-      {tab === "templates" && <TemplatesTab client={client} canWrite={me.scopes?.some((scope) => scope !== "read") ?? true} projects={projects} projectId={projectId ?? null} />}
+      {tab === "templates" && <TemplatesTab client={client} canWrite={me.scopes?.some((scope) => scope !== "read") ?? false} projects={projects} projectId={projectId ?? null} />}
       {tab === "skills" && <SkillsTab client={client} />}
       {tab === "gallery" && <GalleryTab client={client} me={me} />}
     </section>

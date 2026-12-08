@@ -1,9 +1,10 @@
 /// <reference types="bun-types" />
 
 import { afterEach, expect, mock, test } from "bun:test";
+import { useState } from "react";
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 
-import type { SlotModule, StyleTemplateView } from "@/api/templates-skills";
+import { TemplatesRequestError, type SlotModule, type StyleTemplateView } from "@/api/templates-skills";
 import { render } from "@/test-render";
 
 import { SlotReview } from "./SlotReview";
@@ -75,20 +76,40 @@ test("read scope sees status and evidence but no probe or approve", async () => 
   expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
 });
 
-test("a busy probe is reported and the button is disabled while it runs", async () => {
+test("a running probe shows a pending state and disables the button", async () => {
   let finish: (value: StyleTemplateView) => void = () => {};
-  const { TemplatesRequestError } = await import("@/api/templates-skills");
   const client = api({ probeSlot: mock(() => new Promise<StyleTemplateView>((resolve) => { finish = resolve; })) });
   await open(view({}), client);
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Probe" })); });
   expect((screen.getByRole("button", { name: /Probing/ }) as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.getByRole("status").textContent).toContain("sandbox");
   await act(async () => { finish(view({})); });
-  expect(TemplatesRequestError).toBeDefined();
-  const busy = api({ probeSlot: mock(async () => { throw new TemplatesRequestError(429, "style_probe_busy"); }) });
-  cleanup();
-  await open(view({}), busy);
+  expect((screen.getByRole("button", { name: "Probe" }) as HTMLButtonElement).disabled).toBe(false);
+});
+
+test.each([
+  [429, "style_probe_busy", "busy"],
+  [409, "style_revision_conflict", "Reload the page"],
+  [422, "slot_too_large", "too large"],
+])("a %i %s refusal shows its own message", async (status, code, text) => {
+  const client = api({ probeSlot: mock(async () => { throw new TemplatesRequestError(status, code); }) });
+  await open(view({}), client);
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Probe" })); });
-  expect(screen.getByRole("status").textContent).toContain("busy");
+  expect(screen.getByRole("status").textContent).toContain(text);
+});
+
+test("a re-probe with the same source fetches the evidence again", async () => {
+  const client = api({ probeSlot: mock(async () => view({ status: "probed", probe: { ...PROBE, rendered_at: "2026-12-09T00:00:00Z" } })) });
+  URL.createObjectURL = (() => "blob:x") as never;
+  URL.revokeObjectURL = (() => {}) as never;
+  function Harness() {
+    const [current, setCurrent] = useState(view({ status: "probed", probe: PROBE }));
+    return <SlotReview template={current} client={client as never} canWrite onChanged={setCurrent} />;
+  }
+  await act(async () => { render(<Harness />); });
+  expect(client.probeEvidence).toHaveBeenCalledTimes(3);
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Probe" })); });
+  expect(client.probeEvidence).toHaveBeenCalledTimes(6);
 });
 
 test("module source is shown as text, never as markup", async () => {

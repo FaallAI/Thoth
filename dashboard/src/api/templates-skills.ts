@@ -43,7 +43,9 @@ export function createTemplatesClient(doFetch: Fetch = (input, init) => fetch(in
     });
     if (!response.ok) {
       const detail = await response.json().then((raw) => raw?.detail, () => null);
-      throw new TemplatesRequestError(response.status, typeof detail?.code === "string" ? detail.code : null);
+      // A 422 size refusal carries its code in the message text, not in `code`.
+      const sized = JSON.stringify(detail ?? "").match(/slot_too_large|style_package_too_large/)?.[0];
+      throw new TemplatesRequestError(response.status, typeof detail?.code === "string" ? detail.code : sized ?? null);
     }
     return (response.status === 204 ? undefined : await response.json()) as T;
   }
