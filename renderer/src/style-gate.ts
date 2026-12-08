@@ -25,7 +25,11 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { parse } from "acorn";
-import { SLOT_NAMES, type SlotName } from "@thoth/style-sdk";
+import type { SlotName } from "@thoth/style-sdk";
+
+// The SDK's own list would load its source, and with it `remotion`, from a directory the image
+// gives no node_modules; contracts.test.ts keeps both lists equal.
+import { STYLE_SLOT_NAMES as SLOT_NAMES } from "./contracts";
 
 export type GateError = { rule: string; line: number; message: string };
 export type GateResult = { ok: true; sha256: string; previewJs: string } | { ok: false; errors: GateError[] };

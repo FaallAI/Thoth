@@ -16,7 +16,7 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
-import { type RenderStyleModule, styleModuleSha256 } from "./contracts";
+import { type RenderStyleModule, STYLE_SLOT_NAMES, styleModuleSha256 } from "./contracts";
 import type { EngineProgress, EngineRequest, RenderEngine } from "./server";
 
 /**
@@ -169,6 +169,10 @@ export async function stageStyleModules(
   modules: readonly RenderStyleModule[],
 ): Promise<string> {
   for (const entry of modules) {
+    // The slot names a file in `dir`, so only the closed list is ever written, whoever parsed it.
+    if (!(STYLE_SLOT_NAMES as readonly string[]).includes(entry.slot)) {
+      throw new Error("style_module_slot_unknown");
+    }
     if (styleModuleSha256(entry.source) !== entry.sha256) {
       throw new Error("style_module_hash_mismatch");
     }
@@ -204,7 +208,7 @@ export function createRemotionEngine(): RenderEngine {
   return {
     async render(request: EngineRequest): Promise<void> {
       const { bundle } = await import("@remotion/bundler");
-      const { renderMedia, selectComposition } = await import("@remotion/renderer");
+      const { renderMedia, renderStill, selectComposition } = await import("@remotion/renderer");
 
       const serveUrl = await bundle({
         entryPoint: COMPOSITION_ENTRY_POINT,
@@ -244,7 +248,22 @@ export function createRemotionEngine(): RenderEngine {
         cancelSignal: toCancelSignal(request.signal),
         onProgress: (update) =>
           request.onProgress(engineProgress(update, composition.durationInFrames)),
+        ...(request.scale === undefined ? {} : { scale: request.scale }),
       });
+
+      for (const still of request.stills ?? []) {
+        await renderStill({
+          composition,
+          serveUrl,
+          inputProps: request.inputProps,
+          output: still.path,
+          frame: still.frame,
+          imageFormat: "png",
+          chromiumOptions: RENDER_CHROMIUM_OPTIONS,
+          cancelSignal: toCancelSignal(request.signal),
+          ...(request.scale === undefined ? {} : { scale: request.scale }),
+        });
+      }
     },
   };
 }

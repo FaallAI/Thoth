@@ -139,6 +139,18 @@ describe("staged style modules", () => {
     });
   });
 
+  test("stageStyleModules refuses a slot outside the closed list, before writing anything", async () => {
+    await withTemp(async (root) => {
+      const dir = join(root, "style-modules");
+      for (const slot of ["subtitle", "../escape", "index", "lockdown", "__proto__"]) {
+        const source = "export default function Caption() { return null; }\n";
+        const forged = { slot, sha256: sha256(source), source } as unknown as ReturnType<typeof styleModule>;
+        await expect(stageStyleModules(dir, [forged])).rejects.toThrow("style_module_slot_unknown");
+      }
+      expect(await readdir(root)).toEqual([]);
+    });
+  });
+
   test("a staged module cannot reach the Function constructor", async () => {
     await withTemp(async (root) => {
       const dir = join(root, "style-modules");

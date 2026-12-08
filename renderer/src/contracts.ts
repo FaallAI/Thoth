@@ -37,7 +37,7 @@ const CHECKSUM = /^sha256:[0-9a-f]{64}$/;
 const TRUSTED_TEMPLATE_ID = "vertical_text_story";
 const TRUSTED_TEMPLATE_VERSION = 1;
 const TRUSTED_PRESET_ID = "standard_vertical_mp4_v1";
-const TRUSTED_COMPOSITION_ID = "advanced-timeline-v1";
+export const TRUSTED_COMPOSITION_ID = "advanced-timeline-v1";
 const BUNDLE_VERSION = 1;
 
 const MAX_ASSETS = 200;

@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
-import { RendererConfigInvalid, loadArtifactRoot, loadRendererConfig } from "./config";
+import {
+  RendererConfigInvalid,
+  loadArtifactRoot,
+  loadProbeConfig,
+  loadRendererConfig,
+  loadRendererMode,
+} from "./config";
 
 const COMPLETE = {
   THOTH_RENDERER_INTERNAL_CREDENTIAL: "internal-credential-value",
@@ -74,6 +80,28 @@ describe("loadRendererConfig", () => {
     const serialized = JSON.stringify(config);
     for (const secret of ["postgresql", "creator-key", "provider-secret", "docker.sock"]) {
       expect(serialized).not.toContain(secret);
+    }
+  });
+});
+
+describe("the renderer mode", () => {
+  test("is render unless probe is asked for, and nothing else is accepted", () => {
+    expect(loadRendererMode({})).toBe("render");
+    expect(loadRendererMode({ THOTH_RENDERER_MODE: "" })).toBe("render");
+    expect(loadRendererMode({ THOTH_RENDERER_MODE: "render" })).toBe("render");
+    expect(loadRendererMode({ THOTH_RENDERER_MODE: "probe" })).toBe("probe");
+    for (const mode of ["Probe", "sandbox", "both"]) {
+      expect(() => loadRendererMode({ THOTH_RENDERER_MODE: mode })).toThrow(RendererConfigInvalid);
+    }
+  });
+
+  test("probe needs only the credential: no control plane and no artifact root", () => {
+    const config = loadProbeConfig({ THOTH_RENDERER_INTERNAL_CREDENTIAL: "internal-credential-value" });
+    expect(config).toEqual({ port: 8080, credential: "internal-credential-value" });
+    for (const credential of [undefined, "", "   ", "short"]) {
+      expect(() => loadProbeConfig({ THOTH_RENDERER_INTERNAL_CREDENTIAL: credential })).toThrow(
+        RendererConfigInvalid,
+      );
     }
   });
 });

@@ -104,11 +104,37 @@ export function loadArtifactRoot(environment: Environment): string {
   return artifactRoot;
 }
 
-export function loadRendererConfig(environment: Environment): RendererConfig {
+function internalCredential(environment: Environment): string {
   const credential = required(environment, "THOTH_RENDERER_INTERNAL_CREDENTIAL");
   if (credential.length < MIN_CREDENTIAL_LENGTH) {
     throw new RendererConfigInvalid("THOTH_RENDERER_INTERNAL_CREDENTIAL");
   }
+  return credential;
+}
+
+/** `render` serves render jobs; `probe` serves `/check` and `/probe` for style modules, and nothing else. */
+export type RendererMode = "render" | "probe";
+
+export function loadRendererMode(environment: Environment): RendererMode {
+  const mode = environment.THOTH_RENDERER_MODE?.trim() || "render";
+  if (mode !== "render" && mode !== "probe") {
+    throw new RendererConfigInvalid("THOTH_RENDERER_MODE");
+  }
+  return mode;
+}
+
+/** The sandbox reports to nobody and writes only under the system temp directory. */
+export type ProbeConfig = { readonly port: number; readonly credential: string };
+
+export function loadProbeConfig(environment: Environment): ProbeConfig {
+  return Object.freeze({
+    port: integer(environment, "THOTH_RENDERER_PORT", 8080, 1, 65535),
+    credential: internalCredential(environment),
+  });
+}
+
+export function loadRendererConfig(environment: Environment): RendererConfig {
+  const credential = internalCredential(environment);
   const artifactRoot = loadArtifactRoot(environment);
   return Object.freeze({
     port: integer(environment, "THOTH_RENDERER_PORT", 8080, 1, 65535),
