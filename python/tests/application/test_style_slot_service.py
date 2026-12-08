@@ -111,3 +111,22 @@ async def test_gallery_refuses_a_template_with_slots(service, repo) -> None:
     with pytest.raises(GalleryRefused) as refused:
         await gallery.request_publish(principal, request)
     assert refused.value.code == "style_has_code"
+
+
+#: StyleTemplate's fields at f6fc3561, the image a rollback past this branch restores.
+OLD_IMAGE_KEYS = frozenset(
+    {"template_id", "name", "revision", "origin", "beats", "cuts", "captions", "narration"}
+    | {"description", "source_gallery_id", "source_gallery_version", "creator_credit"}
+)
+
+
+async def test_template_without_code_stays_readable_by_older_images(service, repo) -> None:
+    made = await service.create(WS, CreateStyleTemplateRequest.model_validate(BASE, strict=False))
+    stored = await repo.get(made.template_id, WS)
+    body_dump = stored.model_dump(mode="json")
+    _, snapshot = await GalleryService(object(), None, repo)._source(
+        "style_template", WS, made.template_id
+    )
+    for dumped in (body_dump, snapshot.payload):
+        assert not {"slots", "rules", "authored_by"} & dumped.keys()
+        assert dumped.keys() <= OLD_IMAGE_KEYS

@@ -148,9 +148,14 @@ class StyleTemplate(StrictModel):
     source_gallery_id: str | None = None
     source_gallery_version: int | None = None
     creator_credit: str | None = None
-    slots: dict[SlotName, SlotModule] = Field(default_factory=dict)
-    rules: Annotated[str, Field(max_length=12_000)] = ""
-    authored_by: Literal["harness", "operator_path", "user"] = "user"
+    #: Written only when set, so a template without code stays readable by older images.
+    slots: dict[SlotName, SlotModule] = Field(default_factory=dict, exclude_if=lambda v: not v)
+    rules: Annotated[str, Field(max_length=12_000)] = Field(
+        default="", exclude_if=lambda v: v == ""
+    )
+    authored_by: Literal["harness", "operator_path", "user"] = Field(
+        default="user", exclude_if=lambda v: v == "user"
+    )
 
     @model_validator(mode="after")
     def _every_beat(self) -> StyleTemplate:
