@@ -2,6 +2,59 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-12-09 - Style harness foundation (phase 1)
+
+**Why:** the operator approved the style harness spec on 2026-12-08 ("ya setuju"). Phase 1 lets a style carry hand-written Remotion slot modules (caption, heading, emphasis, transition, background) that are gated, probed in a sandbox and approved before any render uses them. Built and verified offline on `feat/style-harness-foundation` (27 commits over master f6fc3561), not pushed.
+
+**What changed:**
+- **Slots:** a style template carries `slots`, `rules` and `authored_by`. A module has a status (draft, probed, approved, failed) and a sha256; a changed source resets it to draft. `@thoth/style-sdk` is the only surface a module imports, and the composition draws each slot in one fixed place.
+- **Transition contract:** a transition module stays mounted for the clip's whole length. Outside its 8-frame window it receives neutral progress (side "out": 0, side "in": 1), which must mean no effect.
+- **Static gate** (`renderer/src/style-gate.ts`): import allow-list, forbidden globals and properties, no computed access, and a type check against the slot's props. It is a first filter; containment is the runtime layers.
+- **Renders:** approved modules reach real renders through the gated staging path. Draft and probed modules never render.
+- **Sandbox probe:** the renderer image has a probe mode (`THOTH_RENDERER_MODE=probe`) that renders a fixed fixture with the module and returns 5 stills and a clip. The API routes probe, check and approve; approval is by a workspace writer. The sandbox runs under `--profile style-sandbox` on an internal network with its own credential.
+- **Preview:** an isolated frame served from its own origin previews slots live in the dashboard, with a CSP without unsafe-eval.
+- **Dashboard:** a "Code slots" section on the templates page (status, short hash, probe, evidence, approve, gate errors). A style with code slots cannot be published to the gallery (`style_has_code`).
+- **CLI:** `thoth-control styles probe <package_dir>` saves a package, probes every slot and prints each status.
+- **Proof package:** `examples/style-packages/pop-caption/` (style B's fields, a spring word-pop caption with a yellow active word, an 8-frame zoom-blur flash transition).
+
+**Decisions:**
+- The operator approved `acorn` 8.18.0 as a direct renderer dependency on 2026-12-08.
+- `typescript` and `@types/react` moved from renderer `devDependencies` to `dependencies`, so the probe image can type check modules.
+- Approval stays in the UI. Code packages are never published to the gallery.
+
+**Residual risk (the operator must accept or reject it):** a hostile but approved slot module can send the current draft and its media out of the preview frame, through WebRTC and possibly DNS prefetch. The navigation route is blocked by the dashboard's `frame-src`. No credentials and no other projects are exposed. The mitigations are the static gate, the sandbox probe and the operator's approval.
+
+**Offline proof (no stack, no paid call; ruling B, the full-stack run is the operator's gate):**
+- **Gate:** both pop-caption slots pass `checkModule` with the type check on.
+- **Probe:** a throwaway renderer image (`--network none`, `--read-only`, tmpfs `/tmp`, `--cap-drop ALL`, `no-new-privileges`, 1024 pids, 3 GB) probed both slots in about 10.7 s each, returning 5 stills and a clip. The stills show the yellow pop word and the white flash at the cut. The container and the image were removed. Evidence: `D:/thoth-tmp/style-harness-proof/<slot>/`.
+- **Hash:** one changed character in a copy of `caption.tsx` changes the module sha256 (`b0afbf0d...` to `b41cadde...`), so a re-probe is needed. The approval reset itself is covered by Task 1's tests.
+- **Goldens:** `f1_verify3.sh` on `vertical_text_story-v1`, `story_mode-v1` and `effects-v1`: all pass, 0 changed pixels, nothing promoted.
+
+**Verification:**
+- `make test`: 5719 passed, 259 skipped. `make lint`: all checks passed, 661 files formatted.
+- Renderer: `bun test` 379 pass, 5 skip, 0 fail; `typecheck` clean.
+- Dashboard: `bun test` 2100 pass, 0 fail; `tsc -b` clean; build ok.
+
+**Rollback:** before restoring an image older than this branch, archive every style template that has slots. Older images use `extra=forbid` and fail on `slots`, `rules` and `authored_by`. The deploy's rollback script must do this first.
+
+**Next steps:**
+- Push and open the PR, each its own gate. Then CI, merge and deploy, each its own gate.
+- **Deploy gate:**
+  - add `THOTH_RENDERER_SANDBOX_CREDENTIAL` (distinct from the internal credential) to `.env.stage1.local`;
+  - the sandbox runs only under `--profile style-sandbox` and `deploy-stage1.sh` passes no profile, so start it with the profile and check that `--remove-orphans` does not remove it;
+  - the frame site publishes 127.0.0.1:8089 with its origins baked in at build, so the e2e audit must browse a dashboard origin that matches `frame-ancestors`.
+- **e2e isolation audit** of the preview frame (navigation, RTCPeerConnection, fetch and cookie), read only, through the e2e MCP server.
+- **Live acceptance (the real Step 1), the operator's gate:** `thoth-control styles probe examples/style-packages/pop-caption` against a running stack (both slots `probed`), approve both in the UI, apply the style to a throwaway draft and render a real job, then compare it with style B through ffprobe (duration and frame count); change one character of `caption.tsx`, re-probe and confirm the old approval is gone.
+- Accept or reject the residual risk above.
+- **Phase 2 (prompt harness) is next**, then phase 3 (reverse path). Draft prompt-editing stays parked until after phase 3.
+
+## 2026-12-08 - Deploy record: master f6fc3561
+
+**Deploy record (master f6fc3561):** stage1 runs thoth `sha256:617cf55e1eac`, renderer `sha256:17a77a096e95` and web `sha256:00921f60f6fe`. Schema is 0038 (no migration).
+- **Rollback:** `rollback-to-12b316ce.sh`.
+- **Image scan:** it then confirmed #99-#101 and #103-#105 closed.
+- This closes the Next steps of the 2026-12-07 entry "Late Debian fixes reach the cached image; renderer ws and cross-spawn".
+
 ## 2026-12-07 - Late Debian fixes reach the cached image; renderer ws and cross-spawn
 
 **Why:** a manual Image scan of master 7bd66e69 closed the 8 Debian findings of 2026-11-30, and found 7 new ones (operator: "sekarang tolong cek temuan di code scanning", then "ya").

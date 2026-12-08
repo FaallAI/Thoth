@@ -195,6 +195,17 @@ The red tests are `e2e/tests-write/timeline-audit.e2e.ts`. The Studio shell v2 s
 (2026-11-01) lists ripple delete as an existing tool, but git history shows no delete control in
 the Timeline, toolbar or Inspector, so it counts as new work here.
 
+## Style harness track (added 2026-12-09)
+
+Spec `docs/superpowers/specs/2026-12-08-style-harness-design.md`, approved by the operator on 2026-12-08. A and B stay built in and locked. New styles come from a prompt or from 1-3 reference videos, and the harness writes Remotion code only in typed slots (caption, heading, emphasis, transition, background), never whole compositions.
+
+| Phase | Scope | Status |
+|---|---|---|
+| 1. Foundation | Slot modules on style templates, the static gate, approved modules in real renders, the sandbox probe, an isolated preview frame, slot review in the templates page and `thoth-control styles probe` | Done on `feat/style-harness-foundation`, not pushed; live acceptance waits for the operator |
+| 2. Prompt harness | A frontier model through OpenRouter writes the slot modules from a prompt, checked by the gate and the probe; Prompt Lab shows each attempt | Next |
+| 3. Reverse path | 1-3 reference videos become a style package (grammar only, never the footage) | After phase 2 |
+| Draft prompt-editing | Replaces the old step 5 of the Style template track and the old slice 2 | Parked until after phase 3 |
+
 ## UI phases
 
 From the 2026-10-18 UI audit.
