@@ -65,7 +65,7 @@ from thoth_control_plane.voice.ports import (
     VoiceUnavailable,
 )
 
-app = typer.Typer(no_args_is_help=True)
+app = typer.Typer(no_args_is_help=True, pretty_exceptions_show_locals=False)
 workflow_app = typer.Typer(no_args_is_help=True)
 app.add_typer(workflow_app, name="workflow")
 operations_app = typer.Typer(no_args_is_help=True)
@@ -560,6 +560,8 @@ def _read_package(package_dir: Path) -> dict[str, Any]:
         slots[stem] = {"source": source}
     if sum(len(s["source"].encode("utf-8")) for s in slots.values()) > MAX_PACKAGE_BYTES:
         raise typer.BadParameter(f"package is over {MAX_PACKAGE_BYTES} bytes")
+    if not slots:
+        raise typer.BadParameter("the package has no slots/<slot>.tsx file")
     if (root / "rules.md").exists():
         body["rules"] = read(root / "rules.md")
     body["slots"] = slots
@@ -586,12 +588,23 @@ def styles_probe(
     with _styles_client(token) as client:
 
         def call(method: str, path: str, **kwargs: Any) -> dict[str, Any]:
-            response = client.request(method, path, **kwargs)
+            try:
+                response = client.request(method, path, **kwargs)
+            except httpx.HTTPError as error:
+                # Name and route only: the message or frame could carry the credential.
+                typer.echo(f"{method} {path}: {type(error).__name__}", err=True)
+                raise typer.Exit(1) from None
             if response.is_error:
                 try:
                     detail = response.json().get("detail", "")
                 except ValueError:
                     detail = ""
+                if isinstance(detail, list):
+                    detail = "".join(
+                        f"\n  {'.'.join(str(p) for p in d.get('loc', []))}: {d.get('msg', '')}"
+                        for d in detail
+                        if isinstance(d, dict)
+                    )
                 typer.echo(f"{method} {path}: HTTP {response.status_code} {detail}", err=True)
                 raise typer.Exit(1)
             return response.json()
@@ -612,7 +625,7 @@ def styles_probe(
             typer.echo(f"{slot}: {module['status']}")
             for error in module.get("gate_errors", []):
                 typer.echo(f"  {error}")
-            failed = failed or module["status"] == "failed"
+            failed = failed or module["status"] not in ("probed", "approved")
     typer.echo(f"template: {template_id}")
     if failed:
         raise typer.Exit(1)

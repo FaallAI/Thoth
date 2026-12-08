@@ -129,3 +129,55 @@ def test_oversized_module_and_symlink_are_refused(tmp_path, monkeypatch):
         return
     assert CliRunner().invoke(cli.app, ["styles", "probe", str(pkg)]).exit_code == 2
     assert seen == []
+
+
+def test_network_failure_exits_1_without_the_token(tmp_path, monkeypatch):
+    def boom(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("refused", request=request)
+
+    _wire(monkeypatch, boom, [])
+    pkg = _package(tmp_path, {"caption": "a"})
+    result = CliRunner().invoke(cli.app, ["styles", "probe", str(pkg)])
+    assert result.exit_code == 1
+    assert "secret-token" not in result.output
+    assert "ConnectError" in result.output
+
+
+def test_invalid_packages_make_no_request(tmp_path, monkeypatch):
+    seen: list[httpx.Request] = []
+    _wire(monkeypatch, lambda r: httpx.Response(500), seen)
+    run = lambda p: CliRunner().invoke(cli.app, ["styles", "probe", str(p)])  # noqa: E731
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    assert run(empty).exit_code == 2  # no template.json
+    no_slots = tmp_path / "noslots"
+    no_slots.mkdir()
+    _package(no_slots, {})
+    assert run(no_slots).exit_code == 2
+    unknown = tmp_path / "unknown"
+    unknown.mkdir()
+    _package(unknown, {"caption": "a"}, {**BODY, "bogus": 1})
+    assert run(unknown).exit_code == 2
+    assert seen == []
+
+
+def test_non_probed_status_fails_and_422_list_prints_loc_and_msg(tmp_path, monkeypatch):
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/v1/styles":
+            return httpx.Response(201, json=_view("draft"))
+        return httpx.Response(200, json=_view("draft"))
+
+    _wire(monkeypatch, handler, [])
+    pkg = _package(tmp_path, {"caption": "a"})
+    assert CliRunner().invoke(cli.app, ["styles", "probe", str(pkg)]).exit_code == 1
+
+    _wire(
+        monkeypatch,
+        lambda r: httpx.Response(
+            422, json={"detail": [{"loc": ["body", "name"], "msg": "too short", "input": "x"}]}
+        ),
+        [],
+    )
+    result = CliRunner().invoke(cli.app, ["styles", "probe", str(pkg)])
+    assert result.exit_code == 1
+    assert "body.name: too short" in result.output and '"input"' not in result.output
