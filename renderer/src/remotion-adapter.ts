@@ -204,10 +204,12 @@ export async function stageStyleModules(
  * Remotion is imported here rather than at module load so the dispatch surface
  * and its tests never pay for the renderer's native binaries.
  */
-export function createRemotionEngine(options: { enableCaching?: boolean } = {}): RenderEngine {
+export function createRemotionEngine(
+  options: { enableCaching?: boolean; bundle?: typeof import("@remotion/bundler").bundle } = {},
+): RenderEngine {
   return {
     async render(request: EngineRequest): Promise<void> {
-      const { bundle } = await import("@remotion/bundler");
+      const bundle = options.bundle ?? (await import("@remotion/bundler")).bundle;
       const { renderMedia, renderStill, selectComposition } = await import("@remotion/renderer");
 
       const serveUrl = await bundle({
@@ -215,8 +217,9 @@ export function createRemotionEngine(options: { enableCaching?: boolean } = {}):
         outDir: request.outDir,
         publicDir: request.publicDir,
         // Probe renders pass false: the sandbox's HOME is read-only and a probe must not reuse
-        // another style's bundle.
-        enableCaching: options.enableCaching ?? true,
+        // another style's bundle. A styled render never caches either: its alias names the job
+        // dir, so each one would leave a new webpack cache that nothing removes.
+        enableCaching: request.styleModulesDir === null && (options.enableCaching ?? true),
         // An absolute public path keeps `staticFile()` on one origin, which is
         // the shape the shared composition is willing to load.
         publicPath: "/",

@@ -14,6 +14,7 @@ import {
   assertCompositionGeometry,
   assetSourceUrl,
   compositionInputProps,
+  createRemotionEngine,
   engineProgress,
   rendererWebpackOverride,
   stageStyleModules,
@@ -66,6 +67,26 @@ describe("the server render adapter", () => {
   test("pins one browser configuration every surface renders through", () => {
     expect(RENDER_CHROMIUM_OPTIONS).toEqual({ enableMultiProcessOnLinux: true });
     expect(Object.isFrozen(RENDER_CHROMIUM_OPTIONS)).toBe(true);
+  });
+
+  test("caches the bundle only for a render without style modules", async () => {
+    const caching: unknown[] = [];
+    const stop = new Error("stop after bundling");
+    const engine = createRemotionEngine({
+      bundle: (async (options: { enableCaching?: boolean }) => {
+        caching.push(options.enableCaching);
+        throw stop;
+      }) as never,
+    });
+    // Temp paths: should the injected bundler ever be skipped, a real bundle lands there.
+    const request = { outDir: join(tmpdir(), "thoth-cache-out"), publicDir: tmpdir() } as never;
+    for (const styleModulesDir of [null, "/job/style-modules"]) {
+      await expect(
+        engine.render({ ...(request as object), styleModulesDir } as never),
+      ).rejects.toBe(stop);
+    }
+    // A styled render's alias names its job dir, so a cache would be new and never removed.
+    expect(caching).toEqual([true, false]);
   });
 
   test("resolves the shared composition and this service's modules when bundling", () => {
