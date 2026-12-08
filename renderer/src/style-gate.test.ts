@@ -181,6 +181,15 @@ export default function C(p: { s?: Secret }) {
     }), 60_000);
 });
 
+test("the import scan stays linear on comment-heavy input", async () => {
+  const source = fixture("import_not_allowed.backtracking-comments.tsx");
+  await checkModule("caption", source, { typecheck: false });
+  const started = performance.now();
+  const result = await checkModule("caption", source, { typecheck: false });
+  expect(performance.now() - started).toBeLessThan(200);
+  expect(result.ok ? [] : result.errors.map((e) => e.message)).toContain('importing "fs" is not allowed');
+});
+
 test("checkPackage can skip the type check", async () => {
   const typeBroken = `export default function C() { const n: string = 1; return <div>{n}</div>; }`;
   expect(rules((await checkPackage({ caption: typeBroken })).caption!)).toEqual(["type_error"]);

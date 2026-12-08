@@ -161,9 +161,11 @@ export async function checkPackage(
 function scanSourceImports(source: string): GateError[] {
   const lineAt = (index: number) => source.slice(0, index).split("\n").length;
   const errors: GateError[] = [];
-  // Whitespace and comments may sit between the keyword, the parenthesis and the specifier.
-  const gap = String.raw`(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*\n)*`;
-  const specifier = new RegExp(String.raw`\b(?:from|import|require)${gap}\(?${gap}(["'\x60])(.*?)\1`, "g");
+  // Whitespace and comments may sit between the keyword, the parenthesis and the specifier. A
+  // comment body cannot contain `*/` and the second gap needs the `(`, so each input splits one
+  // way only and the scan stays linear.
+  const gap = String.raw`(?:\s|\/\*(?:[^*]|\*(?!\/))*\*\/|\/\/[^\n]*\n)*`;
+  const specifier = new RegExp(String.raw`\b(?:from|import|require)${gap}(?:\(${gap})?(["'\x60])(.*?)\1`, "g");
   for (const match of source.matchAll(specifier)) {
     if (!ALLOWED_IMPORTS.has(match[2]!)) {
       errors.push({ rule: "import_not_allowed", line: lineAt(match.index), message: `importing "${match[2]}" is not allowed` });
@@ -208,7 +210,12 @@ function walkProgram(program: Node, js: string): { errors: GateError[]; rewrites
             fail(node, "forbidden_property", `.${node.name} is not allowed`);
           }
         } else if (FORBIDDEN_GLOBALS.has(node.name)) {
-          fail(node, "forbidden_global", `${node.name} is not available to style modules`);
+          fail(
+            node,
+            "forbidden_global",
+            `${node.name} is not available to style modules; rename a local of that name, or reach an ` +
+              `allowed export through a namespace import (import * as R from "remotion"; R.${node.name})`,
+          );
         }
         break;
       }
