@@ -390,7 +390,8 @@ def test_enabling_only_one_half_of_the_renderer_pair_fails_closed() -> None:
     overlay = _repo_text(RENDERER_OVERLAY)
 
     assert overlay.count("${THOTH_RENDERER_IMAGE:?") == 2
-    assert overlay.count("${THOTH_RENDERER_INTERNAL_CREDENTIAL:?") == 3
+    assert overlay.count("${THOTH_RENDERER_INTERNAL_CREDENTIAL:?") == 2
+    assert overlay.count("${THOTH_RENDERER_SANDBOX_CREDENTIAL:?") == 2
     assert "THOTH_RENDERER_INTERNAL_URL: ${" not in overlay
     # A default would let half a pair through as a working-looking stack.
     assert set(re.findall(r"\$\{([A-Z_]+):-", overlay)) == {"THOTH_RENDERER_VERSION"}

@@ -232,6 +232,6 @@ export function startProbeServer(config: ProbeConfig): void {
     idleTimeout: 255,
     // Never Bun's development error page, which carries source and paths.
     development: false,
-    fetch: createProbeHandler({ credential: config.credential, engine: createRemotionEngine() }),
+    fetch: createProbeHandler({ credential: config.credential, engine: createRemotionEngine({ enableCaching: false }) }),
   });
 }

@@ -95,14 +95,17 @@ describe("the renderer mode", () => {
     }
   });
 
-  test("probe needs only the credential: no control plane and no artifact root", () => {
-    const config = loadProbeConfig({ THOTH_RENDERER_INTERNAL_CREDENTIAL: "internal-credential-value" });
-    expect(config).toEqual({ port: 8080, credential: "internal-credential-value" });
+  test("probe needs only its own credential: no control plane, no artifact root, not the internal one", () => {
+    const config = loadProbeConfig({ THOTH_RENDERER_SANDBOX_CREDENTIAL: "sandbox-credential-value" });
+    expect(config).toEqual({ port: 8080, credential: "sandbox-credential-value" });
     for (const credential of [undefined, "", "   ", "short"]) {
-      expect(() => loadProbeConfig({ THOTH_RENDERER_INTERNAL_CREDENTIAL: credential })).toThrow(
+      expect(() => loadProbeConfig({ THOTH_RENDERER_SANDBOX_CREDENTIAL: credential })).toThrow(
         RendererConfigInvalid,
       );
     }
+    expect(() =>
+      loadProbeConfig({ THOTH_RENDERER_INTERNAL_CREDENTIAL: "internal-credential-value" }),
+    ).toThrow(RendererConfigInvalid);
   });
 });
 

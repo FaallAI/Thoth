@@ -104,10 +104,13 @@ export function loadArtifactRoot(environment: Environment): string {
   return artifactRoot;
 }
 
-function internalCredential(environment: Environment): string {
-  const credential = required(environment, "THOTH_RENDERER_INTERNAL_CREDENTIAL");
+function internalCredential(
+  environment: Environment,
+  name = "THOTH_RENDERER_INTERNAL_CREDENTIAL",
+): string {
+  const credential = required(environment, name);
   if (credential.length < MIN_CREDENTIAL_LENGTH) {
-    throw new RendererConfigInvalid("THOTH_RENDERER_INTERNAL_CREDENTIAL");
+    throw new RendererConfigInvalid(name);
   }
   return credential;
 }
@@ -129,7 +132,9 @@ export type ProbeConfig = { readonly port: number; readonly credential: string }
 export function loadProbeConfig(environment: Environment): ProbeConfig {
   return Object.freeze({
     port: integer(environment, "THOTH_RENDERER_PORT", 8080, 1, 65535),
-    credential: internalCredential(environment),
+    // Its own secret: probe mode never calls the control plane, so it holds nothing that opens
+    // api's /internal routes.
+    credential: internalCredential(environment, "THOTH_RENDERER_SANDBOX_CREDENTIAL"),
   });
 }
 

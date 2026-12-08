@@ -32,15 +32,20 @@ def test_sandbox_is_hardened() -> None:
     assert sandbox["image"] == renderer["image"]
     assert sandbox["user"] == "10001:10001"
     assert sandbox["environment"]["THOTH_RENDERER_MODE"] == "probe"
-    assert (
-        sandbox["environment"]["THOTH_RENDERER_INTERNAL_CREDENTIAL"]
-        == (renderer["environment"]["THOTH_RENDERER_INTERNAL_CREDENTIAL"])
+    # Its own secret: the internal credential opens api's /internal routes; probe never calls them.
+    assert "THOTH_RENDERER_INTERNAL_CREDENTIAL" not in sandbox["environment"]
+    assert "THOTH_RENDERER_INTERNAL_CREDENTIAL" not in str(sandbox["healthcheck"])
+    reference = "${THOTH_RENDERER_SANDBOX_CREDENTIAL:?set THOTH_RENDERER_SANDBOX_CREDENTIAL}"
+    assert sandbox["environment"]["THOTH_RENDERER_SANDBOX_CREDENTIAL"] == reference
+    assert _compose()["services"]["api"]["environment"]["THOTH_RENDERER_SANDBOX_CREDENTIAL"] == (
+        reference
     )
+    assert "THOTH_RENDERER_SANDBOX_CREDENTIAL" not in renderer["environment"]
     assert sandbox["read_only"] is True
     assert sandbox["tmpfs"] == ["/tmp:uid=10001,gid=10001,mode=0700,size=2g"]
     assert sandbox["cap_drop"] == ["ALL"]
     assert sandbox["security_opt"] == ["no-new-privileges:true"]
-    assert (sandbox["pids_limit"], sandbox["mem_limit"], sandbox["cpus"]) == (256, "3g", "2")
+    assert (sandbox["pids_limit"], sandbox["mem_limit"], sandbox["cpus"]) == (1024, "3g", "2")
     assert "ports" not in sandbox and "volumes" not in sandbox
 
 
@@ -67,7 +72,14 @@ def test_api_is_the_only_peer_and_renderers_hold_no_api_key() -> None:
 @pytest.mark.asyncio
 async def test_api_refuses_unauthenticated_style_and_render_routes(gateway) -> None:
     """What a renderer on the internal network could reach without a credential."""
-    app = create_app(Settings(THOTH_CONTROL_PLANE_API_KEY="k"), gateway)
+    app = create_app(
+        Settings(
+            THOTH_CONTROL_PLANE_API_KEY="k",
+            THOTH_RENDERER_INTERNAL_CREDENTIAL="i" * 32,
+            THOTH_RENDERER_INTERNAL_URL="http://r:8080",
+        ),
+        gateway,
+    )
     targeted = [
         (route, path)
         for path, route, _ in _routes(gateway)
@@ -80,3 +92,23 @@ async def test_api_refuses_unauthenticated_style_and_render_routes(gateway) -> N
             for method in route.methods - {"HEAD", "OPTIONS"}:
                 response = await c.request(method, url)
                 assert response.status_code in (401, 403), (method, path, response.status_code)
+
+
+def test_the_sandbox_gateway_needs_its_own_credential(gateway) -> None:
+    from thoth_control_plane.infrastructure.style_sandbox_gateway import (
+        HttpStyleSandboxGateway,
+        UnavailableStyleSandboxGateway,
+    )
+
+    def built(**extra):
+        settings = Settings(
+            THOTH_CONTROL_PLANE_API_KEY="k",
+            THOTH_RENDERER_INTERNAL_CREDENTIAL="i" * 32,
+            THOTH_RENDERER_INTERNAL_URL="http://r:8080",
+            THOTH_RENDERER_SANDBOX_URL="http://s:8080",
+            **extra,
+        )
+        return create_app(settings, gateway).state.style_sandbox_gateway
+
+    assert isinstance(built(), UnavailableStyleSandboxGateway)
+    assert isinstance(built(THOTH_RENDERER_SANDBOX_CREDENTIAL="s" * 32), HttpStyleSandboxGateway)

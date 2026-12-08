@@ -204,7 +204,7 @@ export async function stageStyleModules(
  * Remotion is imported here rather than at module load so the dispatch surface
  * and its tests never pay for the renderer's native binaries.
  */
-export function createRemotionEngine(): RenderEngine {
+export function createRemotionEngine(options: { enableCaching?: boolean } = {}): RenderEngine {
   return {
     async render(request: EngineRequest): Promise<void> {
       const { bundle } = await import("@remotion/bundler");
@@ -214,6 +214,9 @@ export function createRemotionEngine(): RenderEngine {
         entryPoint: COMPOSITION_ENTRY_POINT,
         outDir: request.outDir,
         publicDir: request.publicDir,
+        // Probe renders pass false: the sandbox's HOME is read-only and a probe must not reuse
+        // another style's bundle.
+        enableCaching: options.enableCaching ?? true,
         // An absolute public path keeps `staticFile()` on one origin, which is
         // the shape the shared composition is willing to load.
         publicPath: "/",

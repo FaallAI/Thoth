@@ -497,10 +497,10 @@ def create_app(
     app.state.style_sandbox_gateway = (
         HttpStyleSandboxGateway(
             base_url=str(settings.THOTH_RENDERER_SANDBOX_URL),
-            credential=settings.THOTH_RENDERER_INTERNAL_CREDENTIAL,
+            credential=settings.THOTH_RENDERER_SANDBOX_CREDENTIAL,
         )
         if settings.THOTH_RENDERER_SANDBOX_URL is not None
-        and settings.THOTH_RENDERER_INTERNAL_CREDENTIAL is not None
+        and settings.THOTH_RENDERER_SANDBOX_CREDENTIAL is not None
         else UnavailableStyleSandboxGateway()
     )
     app.state.skill_store = _skill_store(settings)

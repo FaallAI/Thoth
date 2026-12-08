@@ -18,6 +18,7 @@ services:
       THOTH_RENDERER_INTERNAL_CREDENTIAL: ${THOTH_RENDERER_INTERNAL_CREDENTIAL:?set THOTH_RENDERER_INTERNAL_CREDENTIAL}
       THOTH_RENDERER_VERSION: ${THOTH_RENDERER_VERSION:-remotion-4.0.548}
       THOTH_RENDERER_SANDBOX_URL: http://remotion-renderer-sandbox:8080
+      THOTH_RENDERER_SANDBOX_CREDENTIAL: ${THOTH_RENDERER_SANDBOX_CREDENTIAL:?set THOTH_RENDERER_SANDBOX_CREDENTIAL}
     # Merged with the base stack's stage1-private: api is the only service on both.
     networks: [renderer-internal]
 
@@ -57,14 +58,14 @@ services:
     user: "10001:10001"
     environment:
       THOTH_RENDERER_MODE: probe
-      THOTH_RENDERER_INTERNAL_CREDENTIAL: ${THOTH_RENDERER_INTERNAL_CREDENTIAL:?set THOTH_RENDERER_INTERNAL_CREDENTIAL}
+      THOTH_RENDERER_SANDBOX_CREDENTIAL: ${THOTH_RENDERER_SANDBOX_CREDENTIAL:?set THOTH_RENDERER_SANDBOX_CREDENTIAL}
       THOTH_RENDERER_PORT: "8080"
     healthcheck:
       test:
         - CMD-SHELL
         - >-
           bun --eval "const response = await fetch('http://127.0.0.1:8080/health',
-          { headers: { Authorization: 'Bearer ' + process.env.THOTH_RENDERER_INTERNAL_CREDENTIAL } });
+          { headers: { Authorization: 'Bearer ' + process.env.THOTH_RENDERER_SANDBOX_CREDENTIAL } });
           if (response.status !== 200) { process.exit(1); }"
       interval: 10s
       timeout: 5s
@@ -74,16 +75,19 @@ services:
     tmpfs: ["/tmp:uid=10001,gid=10001,mode=0700,size=2g"]
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    pids_limit: 256
+    pids_limit: 1024  # measured: a probe render peaks near 420 threads; 256 fails posix_spawn (EAGAIN)
     mem_limit: 3g
     cpus: "2"
     restart: unless-stopped
     networks: [renderer-internal]
 
 # No egress: `internal: true` gives these containers no route out and no external DNS.
-# api is the only peer. The renderers hold the internal credential (the production
-# renderer calls api's /internal routes with it, which api checks) and no creator API
-# key, database or provider secret.
+# api is the only peer. Two secrets, never shared:
+#   THOTH_RENDERER_INTERNAL_CREDENTIAL: api and remotion-renderer. It opens api's
+#     /internal/render-jobs routes (bundle, assets, output, events) and the renderer.
+#   THOTH_RENDERER_SANDBOX_CREDENTIAL: api and remotion-renderer-sandbox. It opens only
+#     the sandbox's /check and /probe, and reaches nothing in api.
+# Neither renderer holds a creator API key, database or provider secret.
 networks:
   renderer-internal:
     internal: true
