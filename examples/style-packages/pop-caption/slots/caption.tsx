@@ -37,9 +37,9 @@ export default function PopCaption({ words, text, canvas, lane }: CaptionSlotPro
               key={index}
               style={{
                 display: "inline-block",
-                marginRight: "0.34em",
+                margin: "0 0.22em",
                 color: active ? "#ffd400" : "#ffffff",
-                transform: `scale(${active ? 1 + 0.18 * pop : 1})`,
+                transform: `scale(${active ? 1 + 0.12 * pop : 1})`,
               }}
             >
               {word.text}
