@@ -2,9 +2,10 @@ import { afterEach, expect, jest, test } from "bun:test";
 import { act, cleanup, screen } from "@testing-library/react";
 
 import type { EditDocumentV2 } from "@/api/control-plane";
+import { TemplatesRequestError } from "@/api/templates-skills";
 import { render } from "@/test-render";
 import { isConnect, type ParentToFrame } from "./previewFrameProtocol";
-import { previewSlotModules, READY_TIMEOUT_MS, StylePreviewFrame, type StyleSlotsClient } from "./StylePreviewFrame";
+import { BUSY_RETRY_MS, previewSlotModules, READY_TIMEOUT_MS, StylePreviewFrame, type StyleSlotsClient } from "./StylePreviewFrame";
 import type { PlayerTimelineRef } from "./usePlayerTimeline";
 
 afterEach(cleanup);
@@ -267,14 +268,54 @@ test("the applied revision is sent, and only its gated preview js reaches the fr
   expect(await previewSlotModules({ template_id: "style_c", revision: 2 }, refused)).toBe("unavailable");
 });
 
-test("a check this page cannot run keeps the Player unless approved slots are known to exist", async () => {
-  // A read-only token cannot run the check. With approved slots in sight the preview says so;
-  // without, the Player shows, and no module code runs either way.
-  const scope = new Error("insufficient_scope");
+test("a check that fails makes the preview unavailable, unless the applied revision is the latest and approves nothing", async () => {
+  // A read-only token cannot run the check; no module code runs either way.
+  const scope = new TemplatesRequestError(403, "insufficient_scope");
   expect(
     await previewSlotModules({ template_id: "style_c", revision: 2 }, styles({ revision: 3, slots: { caption: APPROVED } }, scope)),
   ).toBe("unavailable");
-  expect(await previewSlotModules({ template_id: "style_c", revision: 2 }, styles({ revision: 3, slots: {} }, scope))).toBeNull();
+  // The draft applied revision 2, which approved the caption; the latest (3) approves nothing.
+  // The render still draws revision 2's module, so the built-in look would be a silent lie.
+  expect(await previewSlotModules({ template_id: "style_c", revision: 2 }, styles({ revision: 3, slots: {} }, scope))).toBe("unavailable");
+  expect(await previewSlotModules({ template_id: "style_c", revision: 2 }, styles(null, scope))).toBe("unavailable");
+});
+
+test("a busy sandbox is asked again with backoff, up to three more times", async () => {
+  const busy = new TemplatesRequestError(429, "style_probe_busy");
+  let calls = 0;
+  const client: StyleSlotsClient = {
+    getTemplate: async () => ({ revision: 3, slots: {} }) as never,
+    checkRevision: async () => {
+      calls += 1;
+      if (calls < 3) throw busy;
+      return { caption: { ok: true, preview_js: JS } } as never;
+    },
+  };
+  const style = { template_id: "style_c", revision: 2 };
+  expect(await previewSlotModules(style, client, { retryMs: [0, 0, 0] })).toEqual({ caption: JS });
+  expect(calls).toBe(3);
+
+  calls = -10; // busy for good: one call and three retries, then unavailable
+  expect(await previewSlotModules(style, client, { retryMs: [0, 0, 0] })).toBe("unavailable");
+  expect(calls).toBe(-6);
+  expect(BUSY_RETRY_MS).toEqual([2_000, 4_000, 8_000]);
+});
+
+test("an unmount stops the busy retries", async () => {
+  const busy = new TemplatesRequestError(429, "style_probe_busy");
+  const unmounted = new AbortController();
+  let calls = 0;
+  const client: StyleSlotsClient = {
+    getTemplate: async () => ({ revision: 3, slots: {} }) as never,
+    checkRevision: async () => {
+      calls += 1;
+      unmounted.abort();
+      throw busy;
+    },
+  };
+  const style = { template_id: "style_c", revision: 2 };
+  expect(await previewSlotModules(style, client, { signal: unmounted.signal, retryMs: [60_000] })).toBe("unavailable");
+  expect(calls).toBe(1);
 });
 
 test("a slot that fell back in the frame shows a short note naming it", async () => {

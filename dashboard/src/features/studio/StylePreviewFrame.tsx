@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { EditDocument, EditDocumentV2 } from "@/api/control-plane";
-import type { SlotCheck, TemplatesClient } from "@/api/templates-skills";
+import { TemplatesRequestError, type SlotCheck, type TemplatesClient } from "@/api/templates-skills";
 import { useLocale } from "@/lib/locale";
 import type { PreviewSources } from "./AdvancedTimelineComposition";
 import { safePreviewSource } from "./preview";
@@ -30,17 +30,44 @@ type AppliedStyle = { template_id: string; revision: number };
 /** null: no approved slot, so today's in-page Player already shows what a render draws. */
 export type SlotPreview = SlotModulesJs | "unavailable" | null;
 
+/** Waits before each retry of a busy sandbox: a probe holds it for 12 s or more. */
+export const BUSY_RETRY_MS: readonly number[] = [2_000, 4_000, 8_000];
+
+/** The pinned check, retried while the sandbox answers 429 busy, until `signal` aborts. */
+async function checkWhenFree(
+  style: AppliedStyle,
+  styles: StyleSlotsClient,
+  { signal, retryMs = BUSY_RETRY_MS }: { signal?: AbortSignal; retryMs?: readonly number[] },
+): Promise<Record<string, SlotCheck>> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await styles.checkRevision(style.template_id, style.revision);
+    } catch (error) {
+      const busy = error instanceof TemplatesRequestError && error.status === 429;
+      if (!busy || attempt >= retryMs.length || signal?.aborted) throw error;
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, retryMs[attempt]);
+        signal?.addEventListener("abort", () => (clearTimeout(timer), resolve()), { once: true });
+      });
+      if (signal?.aborted) throw error;
+    }
+  }
+}
+
 /**
  * The gated preview js of the approved slots of the revision the draft applied: exactly the
  * modules a render of this draft carries (Ruling N).
  *
- * When the latest revision is the applied one and approves nothing, no check runs (built-ins A
- * and B). When the check cannot run here, say with a read-only token, the preview is unavailable
- * if approved slots are known to exist and otherwise keeps the Player, which runs no module code.
+ * null (the in-page Player, which runs no module code) only when nothing is known to be
+ * approved: the latest revision is the applied one and approves nothing (built-ins A and B, no
+ * check runs), or the check answered no modules. Any other failed check, say a read-only token
+ * or a sandbox still busy after the retries, makes the preview unavailable: an earlier applied
+ * revision may carry approved modules the render draws.
  */
 export async function previewSlotModules(
   style: AppliedStyle | null | undefined,
   styles: StyleSlotsClient,
+  options: { signal?: AbortSignal; retryMs?: readonly number[] } = {},
 ): Promise<SlotPreview> {
   if (!style) return null;
   const latest = await styles.getTemplate(style.template_id).catch(() => null);
@@ -48,10 +75,10 @@ export async function previewSlotModules(
   if (latest?.revision === style.revision && !approvedInSight) return null;
   let checks: Record<string, SlotCheck>;
   try {
-    checks = await styles.checkRevision(style.template_id, style.revision);
+    checks = await checkWhenFree(style, styles, options);
   } catch (error) {
     console.warn("style_preview_unavailable", error instanceof Error ? error.message : error);
-    return approvedInSight ? "unavailable" : null;
+    return "unavailable";
   }
   const entries = Object.entries(checks);
   if (entries.length === 0) return null;
@@ -72,13 +99,11 @@ export function useSlotModules(document: EditDocument | null, styles: StyleSlots
   const [result, setResult] = useState<{ key: string; value: SlotPreview }>({ key: "", value: null });
   useEffect(() => {
     if (!templateId || revision === undefined) return;
-    let active = true;
-    void previewSlotModules({ template_id: templateId, revision }, styles).then(
-      (value) => active && setResult({ key: `${templateId}@${revision}`, value }),
+    const unmounted = new AbortController();
+    void previewSlotModules({ template_id: templateId, revision }, styles, { signal: unmounted.signal }).then(
+      (value) => !unmounted.signal.aborted && setResult({ key: `${templateId}@${revision}`, value }),
     );
-    return () => {
-      active = false;
-    };
+    return () => unmounted.abort();
   }, [templateId, revision, styles]);
   return result.key === key ? result.value : null;
 }
