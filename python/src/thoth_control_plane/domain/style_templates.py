@@ -7,6 +7,8 @@ two built-in templates; their values follow the editor readings of the reference
 
 from __future__ import annotations
 
+import hashlib
+from datetime import datetime
 from typing import Annotated, Literal
 
 from pydantic import Field, model_validator
@@ -96,6 +98,42 @@ class NarrationRules(StrictModel):
     delivery: DeliveryRules = Field(default_factory=DeliveryRules)
 
 
+SlotName = Literal["caption", "heading", "emphasis", "transition", "background"]
+SlotStatus = Literal["draft", "probed", "approved", "failed"]
+MAX_SLOT_BYTES = 20_000
+MAX_PACKAGE_BYTES = 80_000
+
+
+def module_sha256(source: str) -> str:
+    return hashlib.sha256(source.encode("utf-8")).hexdigest()
+
+
+class ProbeEvidence(StrictModel):
+    clip_location: str
+    still_locations: Annotated[tuple[str, ...], Field(strict=False)]
+    rendered_at: Annotated[datetime, Field(strict=False)]
+    notes: str = ""
+
+
+class SlotModule(StrictModel):
+    """A hand-written Remotion module for one slot; real renders use it only once approved."""
+
+    source: str
+    sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    #: Set by the service only; a request body carries the source alone.
+    status: SlotStatus = "draft"
+    probe: ProbeEvidence | None = None
+    gate_errors: Annotated[tuple[str, ...], Field(strict=False)] = ()
+
+    @model_validator(mode="after")
+    def _source_matches(self) -> SlotModule:
+        if len(self.source.encode("utf-8")) > MAX_SLOT_BYTES:
+            raise ValueError("slot_too_large")
+        if module_sha256(self.source) != self.sha256:
+            raise ValueError("slot_hash_mismatch")
+        return self
+
+
 class StyleTemplate(StrictModel):
     template_id: OpaqueId
     name: Annotated[str, Field(min_length=1, max_length=120)]
@@ -110,12 +148,27 @@ class StyleTemplate(StrictModel):
     source_gallery_id: str | None = None
     source_gallery_version: int | None = None
     creator_credit: str | None = None
+    slots: dict[SlotName, SlotModule] = Field(default_factory=dict)
+    rules: Annotated[str, Field(max_length=12_000)] = ""
+    created_by: Literal["harness", "operator_path", "user"] = "user"
 
     @model_validator(mode="after")
     def _every_beat(self) -> StyleTemplate:
         if set(self.beats) != set(BEAT_ORDER):
             raise ValueError("a style template sets a look for every Story beat")
         return self
+
+    @model_validator(mode="after")
+    def _slots_fit(self) -> StyleTemplate:
+        if self.slots and self.origin == "built_in":
+            raise ValueError("built_in_style")
+        if sum(len(m.source.encode("utf-8")) for m in self.slots.values()) > MAX_PACKAGE_BYTES:
+            raise ValueError("style_package_too_large")
+        return self
+
+
+def approved_modules(template: StyleTemplate) -> dict[SlotName, SlotModule]:
+    return {name: m for name, m in template.slots.items() if m.status == "approved"}
 
 
 _STARTER_A = (

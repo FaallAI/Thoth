@@ -119,6 +119,9 @@ class GalleryService:
             )
             if template is None:
                 raise GalleryNotFound()
+            if template.slots:
+                # A style with code is never published (style harness, phase 1).
+                raise GalleryRefused("style_has_code")
             return template.revision, GallerySnapshot(
                 slug=slugify(template.name) or "template",
                 name=template.name,

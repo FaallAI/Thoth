@@ -37,8 +37,11 @@ from thoth_control_plane.domain.style_templates import (
     CaptionRules,
     CutRules,
     NarrationRules,
+    SlotModule,
+    SlotName,
     StyleOrigin,
     StyleTemplate,
+    module_sha256,
 )
 
 logger = logging.getLogger(__name__)
@@ -200,7 +203,7 @@ class StyleService:
 # workspace's own ones are edited revision by revision and archived.
 
 #: The fields a person edits; the id, revision, origin and gallery source are the server's.
-TEMPLATE_FIELDS = ("name", "description", "beats", "cuts", "captions", "narration")
+TEMPLATE_FIELDS = ("name", "description", "beats", "cuts", "captions", "narration", "rules")
 
 
 class StyleTemplateView(StyleTemplate):
@@ -208,9 +211,17 @@ class StyleTemplateView(StyleTemplate):
     editable: bool = False
 
 
+class SlotSource(StrictModel):
+    """A slot in a request: the source only. Status and probe belong to the service."""
+
+    source: str
+
+
 class StyleTemplateBody(StrictModel):
     name: Annotated[str, Field(min_length=1, max_length=120)]
     description: Annotated[str, Field(max_length=400)] = ""
+    rules: Annotated[str, Field(max_length=12_000)] = ""
+    slots: dict[SlotName, SlotSource] = Field(default_factory=dict)
     beats: dict[BeatId, BeatLook]
     cuts: CutRules
     captions: CaptionRules
@@ -241,11 +252,29 @@ def view(template: StyleTemplate) -> StyleTemplateView:
     return StyleTemplateView(**dict(template), editable=template.origin != "built_in")
 
 
-def build_template(template_id: str, revision: int, origin: str, body: Any, **extra: Any) -> Any:
-    """A template from a person's fields; ValidationError when it is not a whole template."""
+def build_template(
+    template_id: str,
+    revision: int,
+    origin: str,
+    body: Any,
+    base_slots: dict[SlotName, SlotModule] | None = None,
+    **extra: Any,
+) -> Any:
+    """A template from a person's fields; ValidationError when it is not a whole template.
+
+    A slot whose source is the base revision's keeps that approval; any other is a draft.
+    """
     fields = {name: getattr(body, name) for name in TEMPLATE_FIELDS}
+    base_slots = base_slots or {}
+    slots: dict[SlotName, SlotModule] = {}
+    for name, slot in body.slots.items():
+        sha = module_sha256(slot.source)
+        kept = base_slots.get(name)
+        if kept is None or kept.sha256 != sha:
+            kept = SlotModule(source=slot.source, sha256=sha)
+        slots[name] = kept
     return StyleTemplate(
-        template_id=template_id, revision=revision, origin=origin, **fields, **extra
+        template_id=template_id, revision=revision, origin=origin, slots=slots, **fields, **extra
     )
 
 
@@ -316,6 +345,8 @@ class StyleTemplateService:
             source_gallery_id=current.source_gallery_id,
             source_gallery_version=current.source_gallery_version,
             creator_credit=current.creator_credit,
+            created_by=current.created_by,
+            base_slots=current.slots,
         )
         return await self._save(workspace_id, template, body.base_revision)
 
