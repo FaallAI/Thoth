@@ -16,6 +16,7 @@
     "noEmit": true,
     "paths": {
       "@thoth/style-modules": ["./src/style-modules-none.ts"],
+      "@thoth/style-sdk": ["../style-sdk/src/index.ts"],
       "remotion": ["../../dashboard/node_modules/remotion"],
       "@remotion/media": ["../../dashboard/node_modules/@remotion/media"],
       // Types first, runtime second: a type-checker stops at the declarations
