@@ -28,7 +28,18 @@ _SEGMENT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 #: `sfx/` holds the shared SFX library that projects copy from; `library/` each workspace's own.
 #: `previews/` holds each video's Player proxy (spec 2026-11-18); the upload sweep skips it.
 _PREFIXES = frozenset(
-    {"reports", "uploads", "renders", "work", "archive", "glance", "sfx", "library", "previews"}
+    {
+        "reports",
+        "uploads",
+        "renders",
+        "work",
+        "archive",
+        "glance",
+        "sfx",
+        "library",
+        "previews",
+        "style-probes",
+    }
 )
 _CHUNK = 1024 * 1024
 

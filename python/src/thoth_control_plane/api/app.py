@@ -140,6 +140,10 @@ from thoth_control_plane.infrastructure.studio_review_repository import (
 from thoth_control_plane.infrastructure.style_generate_gateway import (
     TemporalStyleGenerateGateway,
 )
+from thoth_control_plane.infrastructure.style_sandbox_gateway import (
+    HttpStyleSandboxGateway,
+    UnavailableStyleSandboxGateway,
+)
 from thoth_control_plane.infrastructure.temporal_gateway import TemporalWorkflowGateway
 from thoth_control_plane.infrastructure.usage_store import UsageStore
 from thoth_control_plane.infrastructure.workflow_run_store import (
@@ -490,6 +494,15 @@ def create_app(
     app.state.studio_review_service = StudioReviewService(studio_review_repository)
     app.state.studio_import_service = StudioImportService(studio_import_repository)
     app.state.style_templates = style_templates
+    app.state.style_sandbox_gateway = (
+        HttpStyleSandboxGateway(
+            base_url=str(settings.THOTH_RENDERER_SANDBOX_URL),
+            credential=settings.THOTH_RENDERER_INTERNAL_CREDENTIAL,
+        )
+        if settings.THOTH_RENDERER_SANDBOX_URL is not None
+        and settings.THOTH_RENDERER_INTERNAL_CREDENTIAL is not None
+        else UnavailableStyleSandboxGateway()
+    )
     app.state.skill_store = _skill_store(settings)
     app.state.gallery_store = _gallery_store(settings)
     # Prompt to template waits for the lifespan's Temporal client (spec 2026-11-29, 4.2).

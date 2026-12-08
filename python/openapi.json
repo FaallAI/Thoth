@@ -1397,6 +1397,32 @@
         "title": "CaptionWord",
         "type": "object"
       },
+      "CheckSlotsRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "modules": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "enum": [
+                "caption",
+                "heading",
+                "emphasis",
+                "transition",
+                "background"
+              ]
+            },
+            "title": "Modules",
+            "type": "object"
+          }
+        },
+        "required": [
+          "modules"
+        ],
+        "title": "CheckSlotsRequest",
+        "type": "object"
+      },
       "CheckoutRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1981,6 +2007,28 @@
             ],
             "title": "Origin",
             "type": "string"
+          },
+          "rules": {
+            "default": "",
+            "maxLength": 12000,
+            "title": "Rules",
+            "type": "string"
+          },
+          "slots": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SlotSource"
+            },
+            "propertyNames": {
+              "enum": [
+                "caption",
+                "heading",
+                "emphasis",
+                "transition",
+                "background"
+              ]
+            },
+            "title": "Slots",
+            "type": "object"
           }
         },
         "required": [
@@ -3289,6 +3337,30 @@
           "created_at"
         ],
         "title": "GalleryPublishRequest",
+        "type": "object"
+      },
+      "GateError": {
+        "additionalProperties": false,
+        "properties": {
+          "line": {
+            "default": 0,
+            "title": "Line",
+            "type": "integer"
+          },
+          "message": {
+            "default": "",
+            "title": "Message",
+            "type": "string"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule"
+        ],
+        "title": "GateError",
         "type": "object"
       },
       "GlancePeaks": {
@@ -4820,6 +4892,39 @@
           "usd_per_unit"
         ],
         "title": "PriceView",
+        "type": "object"
+      },
+      "ProbeEvidence": {
+        "additionalProperties": false,
+        "properties": {
+          "clip_location": {
+            "title": "Clip Location",
+            "type": "string"
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
+          },
+          "rendered_at": {
+            "format": "date-time",
+            "title": "Rendered At",
+            "type": "string"
+          },
+          "still_locations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Still Locations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "clip_location",
+          "still_locations",
+          "rendered_at"
+        ],
+        "title": "ProbeEvidence",
         "type": "object"
       },
       "Project": {
@@ -8453,6 +8558,110 @@
         "title": "SlipClip",
         "type": "object"
       },
+      "SlotCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/GateError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "preview_js": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Js"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "title": "SlotCheck",
+        "type": "object"
+      },
+      "SlotModule": {
+        "additionalProperties": false,
+        "description": "A hand-written Remotion module for one slot; real renders use it only once approved.",
+        "properties": {
+          "gate_errors": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Gate Errors",
+            "type": "array"
+          },
+          "probe": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProbeEvidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Sha256",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "default": "draft",
+            "enum": [
+              "draft",
+              "probed",
+              "approved",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "sha256"
+        ],
+        "title": "SlotModule",
+        "type": "object"
+      },
+      "SlotSource": {
+        "additionalProperties": false,
+        "description": "A slot in a request: the source only. Status and probe belong to the service.",
+        "properties": {
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "SlotSource",
+        "type": "object"
+      },
       "SourceAccount": {
         "additionalProperties": false,
         "properties": {
@@ -10560,6 +10769,16 @@
       "StyleTemplate": {
         "additionalProperties": false,
         "properties": {
+          "authored_by": {
+            "default": "user",
+            "enum": [
+              "harness",
+              "operator_path",
+              "user"
+            ],
+            "title": "Authored By",
+            "type": "string"
+          },
           "beats": {
             "additionalProperties": {
               "$ref": "#/components/schemas/BeatLook"
@@ -10625,6 +10844,28 @@
             "title": "Revision",
             "type": "integer"
           },
+          "rules": {
+            "default": "",
+            "maxLength": 12000,
+            "title": "Rules",
+            "type": "string"
+          },
+          "slots": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SlotModule"
+            },
+            "propertyNames": {
+              "enum": [
+                "caption",
+                "heading",
+                "emphasis",
+                "transition",
+                "background"
+              ]
+            },
+            "title": "Slots",
+            "type": "object"
+          },
           "source_gallery_id": {
             "anyOf": [
               {
@@ -10668,6 +10909,16 @@
       "StyleTemplateView": {
         "additionalProperties": false,
         "properties": {
+          "authored_by": {
+            "default": "user",
+            "enum": [
+              "harness",
+              "operator_path",
+              "user"
+            ],
+            "title": "Authored By",
+            "type": "string"
+          },
           "beats": {
             "additionalProperties": {
               "$ref": "#/components/schemas/BeatLook"
@@ -10737,6 +10988,28 @@
             "exclusiveMinimum": 0.0,
             "title": "Revision",
             "type": "integer"
+          },
+          "rules": {
+            "default": "",
+            "maxLength": 12000,
+            "title": "Rules",
+            "type": "string"
+          },
+          "slots": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SlotModule"
+            },
+            "propertyNames": {
+              "enum": [
+                "caption",
+                "heading",
+                "emphasis",
+                "transition",
+                "background"
+              ]
+            },
+            "title": "Slots",
+            "type": "object"
           },
           "source_gallery_id": {
             "anyOf": [
@@ -11901,6 +12174,28 @@
           },
           "narration": {
             "$ref": "#/components/schemas/NarrationRules"
+          },
+          "rules": {
+            "default": "",
+            "maxLength": 12000,
+            "title": "Rules",
+            "type": "string"
+          },
+          "slots": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SlotSource"
+            },
+            "propertyNames": {
+              "enum": [
+                "caption",
+                "heading",
+                "emphasis",
+                "transition",
+                "background"
+              ]
+            },
+            "title": "Slots",
+            "type": "object"
           }
         },
         "required": [
@@ -21618,6 +21913,92 @@
         "summary": "Update Template"
       }
     },
+    "/api/v1/styles/{template_id}/check": {
+      "post": {
+        "description": "Run the static gate over the given sources; nothing is saved.",
+        "operationId": "check_slots_api_v1_styles__template_id__check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,127}$",
+              "title": "Template Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckSlotsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/SlotCheck"
+                  },
+                  "propertyNames": {
+                    "enum": [
+                      "caption",
+                      "heading",
+                      "emphasis",
+                      "transition",
+                      "background"
+                    ]
+                  },
+                  "title": "Response Check Slots Api V1 Styles  Template Id  Check Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "The sandbox is taken (style_probe_busy)"
+          },
+          "503": {
+            "description": "No sandbox (style_probe_unavailable)"
+          }
+        },
+        "summary": "Check Slots"
+      }
+    },
     "/api/v1/styles/{template_id}/duplicate": {
       "post": {
         "operationId": "duplicate_template_api_v1_styles__template_id__duplicate_post",
@@ -21672,6 +22053,244 @@
           }
         },
         "summary": "Duplicate Template"
+      }
+    },
+    "/api/v1/styles/{template_id}/slots/{slot}/approve": {
+      "post": {
+        "operationId": "approve_slot_api_v1_styles__template_id__slots__slot__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,127}$",
+              "title": "Template Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "slot",
+            "required": true,
+            "schema": {
+              "enum": [
+                "caption",
+                "heading",
+                "emphasis",
+                "transition",
+                "background"
+              ],
+              "title": "Slot",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StyleTemplateView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Slot"
+      }
+    },
+    "/api/v1/styles/{template_id}/slots/{slot}/probe": {
+      "post": {
+        "description": "Render the revision's modules in the sandbox; saves a revision with the outcome.",
+        "operationId": "probe_slot_api_v1_styles__template_id__slots__slot__probe_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,127}$",
+              "title": "Template Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "slot",
+            "required": true,
+            "schema": {
+              "enum": [
+                "caption",
+                "heading",
+                "emphasis",
+                "transition",
+                "background"
+              ],
+              "title": "Slot",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StyleTemplateView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "The sandbox is taken (style_probe_busy)"
+          },
+          "503": {
+            "description": "No sandbox (style_probe_unavailable)"
+          }
+        },
+        "summary": "Probe Slot"
+      }
+    },
+    "/api/v1/styles/{template_id}/slots/{slot}/probe/{name}": {
+      "get": {
+        "description": "A clip or still the slot's probe stored; the caller's own workspace only.",
+        "operationId": "probe_evidence_api_v1_styles__template_id__slots__slot__probe__name__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,127}$",
+              "title": "Template Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "slot",
+            "required": true,
+            "schema": {
+              "enum": [
+                "caption",
+                "heading",
+                "emphasis",
+                "transition",
+                "background"
+              ],
+              "title": "Slot",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "enum": [
+                "clip.mp4",
+                "still-0.png",
+                "still-1.png",
+                "still-2.png",
+                "still-3.png",
+                "still-4.png"
+              ],
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {},
+              "video/mp4": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Probe Evidence"
       }
     },
     "/api/v1/usage": {

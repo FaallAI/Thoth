@@ -1,0 +1,228 @@
+"""Probe, check and approve a style's slot modules (style harness, phase 1, task 6)."""
+
+from __future__ import annotations
+
+import base64
+
+import pytest
+
+from tests.application.test_style_slot_service import WS, body
+from thoth_control_plane.application.styles import (
+    StyleNotFound,
+    StyleTemplateRefused,
+    StyleTemplateService,
+)
+from thoth_control_plane.domain.style_templates import module_sha256
+from thoth_control_plane.infrastructure.media_store import LocalMediaStore
+from thoth_control_plane.infrastructure.style_sandbox_gateway import (
+    StyleProbeBusy,
+    StyleProbeUnavailable,
+    UnavailableStyleSandboxGateway,
+)
+from thoth_control_plane.infrastructure.style_template_repository import (
+    MemoryStyleTemplateRepository,
+)
+
+SOURCE = "export const A = 1;"
+PNG = base64.b64encode(b"png").decode()
+
+
+class Sandbox:
+    def __init__(self, answer=None, error: Exception | None = None) -> None:
+        self.answer, self.error, self.calls = answer, error, []
+
+    async def check(self, modules):
+        self.calls.append(("check", modules))
+        return {
+            slot: {"ok": True, "sha256": module_sha256(s), "previewJs": "js"}
+            for slot, s in modules.items()
+        }
+
+    async def probe(self, modules):
+        self.calls.append(("probe", modules))
+        if self.error:
+            raise self.error
+        return self.answer or {
+            "ok": True,
+            "sha256": {slot: module_sha256(s) for slot, s in modules.items()},
+            "clip_mp4_base64": base64.b64encode(b"mp4").decode(),
+            "stills_png_base64": [PNG] * 5,
+        }
+
+
+@pytest.fixture
+def repo() -> MemoryStyleTemplateRepository:
+    return MemoryStyleTemplateRepository()
+
+
+@pytest.fixture
+def media(tmp_path) -> LocalMediaStore:
+    return LocalMediaStore(tmp_path)
+
+
+def make(repo, media, sandbox) -> StyleTemplateService:
+    return StyleTemplateService(repo, sandbox, media)
+
+
+async def created(service) -> str:
+    return (await service.create(WS, body())).template_id
+
+
+async def test_probe_marks_probed_and_stores_evidence(repo, media) -> None:
+    sandbox = Sandbox()
+    service = make(repo, media, sandbox)
+    template_id = await created(service)
+    saved = await service.probe_slot(WS, template_id, "caption")
+    slot = saved.slots["caption"]
+    assert (saved.revision, slot.status) == (2, "probed")
+    sha = module_sha256(SOURCE)
+    assert slot.probe.clip_location == f"style-probes/{WS}/{sha}/clip.mp4"
+    assert slot.probe.still_locations[4] == f"style-probes/{WS}/{sha}/still-4.png"
+    assert media.size(slot.probe.clip_location) == 3
+    assert sandbox.calls == [("probe", {"caption": SOURCE})]
+
+
+async def test_probe_gate_failure_marks_failed_with_errors(repo, media) -> None:
+    gate = {
+        "caption": {"ok": False, "errors": [{"rule": "no_fetch", "line": 3, "message": "fetch"}]}
+    }
+    service = make(repo, media, Sandbox({"ok": False, "gate": gate}))
+    template_id = await created(service)
+    saved = await service.probe_slot(WS, template_id, "caption")
+    slot = saved.slots["caption"]
+    assert (slot.status, slot.probe) == ("failed", None)
+    assert "no_fetch" in slot.gate_errors[0]
+
+
+@pytest.mark.parametrize("code", ["probe_timeout", "probe_render_failed"])
+async def test_probe_render_failure_marks_failed_with_the_code(repo, media, code) -> None:
+    service = make(repo, media, Sandbox({"ok": False, "error": code}))
+    template_id = await created(service)
+    slot = (await service.probe_slot(WS, template_id, "caption")).slots["caption"]
+    assert (slot.status, slot.gate_errors) == ("failed", (code,))
+
+
+async def test_busy_and_unavailable_map_to_their_errors(repo, media) -> None:
+    service = make(repo, media, Sandbox(error=StyleProbeBusy()))
+    template_id = await created(service)
+    with pytest.raises(StyleProbeBusy):
+        await service.probe_slot(WS, template_id, "caption")
+    with pytest.raises(StyleProbeUnavailable):
+        await make(repo, media, UnavailableStyleSandboxGateway()).probe_slot(
+            WS, template_id, "caption"
+        )
+
+
+async def test_approve_requires_probed(repo, media) -> None:
+    service = make(repo, media, Sandbox())
+    template_id = await created(service)
+    with pytest.raises(StyleTemplateRefused) as refused:
+        await service.approve_slot(WS, template_id, "caption")
+    assert (refused.value.code, refused.value.status) == ("slot_not_probed", 409)
+    await service.probe_slot(WS, template_id, "caption")
+    approved = await service.approve_slot(WS, template_id, "caption")
+    assert (approved.revision, approved.slots["caption"].status) == (3, "approved")
+
+
+async def test_approve_refuses_evidence_of_another_source(repo, media) -> None:
+    service = make(repo, media, Sandbox())
+    template_id = await created(service)
+    await service.probe_slot(WS, template_id, "caption")
+    latest = await repo.get(template_id, WS)
+    slot = latest.slots["caption"]
+    stale = slot.probe.model_copy(
+        update={"clip_location": f"style-probes/{WS}/{'0' * 64}/clip.mp4"}
+    )
+    forged = slot.model_copy(update={"probe": stale})
+    await repo.save(WS, latest.model_copy(update={"slots": {"caption": forged}}), latest.revision)
+    with pytest.raises(StyleTemplateRefused, match="slot_not_probed"):
+        await service.approve_slot(WS, template_id, "caption")
+
+
+async def test_approve_is_per_workspace(repo, media) -> None:
+    service = make(repo, media, Sandbox())
+    template_id = await created(service)
+    await service.probe_slot(WS, template_id, "caption")
+    with pytest.raises(StyleNotFound):
+        await service.approve_slot("ws_b", template_id, "caption")
+    with pytest.raises(StyleNotFound):
+        await service.probe_slot("ws_b", template_id, "caption")
+
+
+async def test_built_in_and_missing_slot_are_refused(repo, media) -> None:
+    service = make(repo, media, Sandbox())
+    with pytest.raises(StyleTemplateRefused, match="built_in_style"):
+        await service.probe_slot(WS, "style_a", "caption")
+    template_id = await created(service)
+    with pytest.raises(StyleTemplateRefused, match="slot_not_found"):
+        await service.probe_slot(WS, template_id, "heading")
+
+
+async def test_check_sends_the_given_modules_and_saves_nothing(repo, media) -> None:
+    sandbox = Sandbox()
+    service = make(repo, media, sandbox)
+    template_id = await created(service)
+    answer = await service.check_slots(WS, template_id, {"caption": "export const Z = 2;"})
+    assert answer["caption"].ok and answer["caption"].preview_js == "js"
+    assert (await repo.get(template_id, WS)).revision == 1
+
+
+async def test_check_names_the_size_codes(repo, media) -> None:
+    service = make(repo, media, Sandbox())
+    template_id = await created(service)
+    with pytest.raises(StyleTemplateRefused, match="slot_too_large"):
+        await service.check_slots(WS, template_id, {"caption": "x" * 20_001})
+    big = {s: "x" * 20_000 for s in ("caption", "heading", "emphasis", "transition", "background")}
+    with pytest.raises(StyleTemplateRefused, match="style_package_too_large"):
+        await service.check_slots(WS, template_id, big)
+
+
+async def test_evidence_location_is_workspace_scoped_and_fixed(repo, media) -> None:
+    service = make(repo, media, Sandbox())
+    template_id = await created(service)
+    await service.probe_slot(WS, template_id, "caption")
+    sha = module_sha256(SOURCE)
+    assert await service.evidence_location(WS, template_id, "caption", "still-2.png") == (
+        f"style-probes/{WS}/{sha}/still-2.png"
+    )
+    with pytest.raises(StyleNotFound):
+        await service.evidence_location("ws_b", template_id, "caption", "still-2.png")
+    with pytest.raises(StyleNotFound):
+        await service.evidence_location(WS, template_id, "caption", "../../etc/passwd")
+
+
+@pytest.mark.parametrize(
+    ("status", "error"),
+    [(429, StyleProbeBusy), (500, StyleProbeUnavailable), (404, StyleProbeUnavailable)],
+)
+async def test_http_gateway_maps_failures(status, error) -> None:
+    import httpx
+
+    from thoth_control_plane.infrastructure.style_sandbox_gateway import HttpStyleSandboxGateway
+
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers["authorization"])
+        return httpx.Response(status, json={"code": "x"})
+
+    gateway = HttpStyleSandboxGateway(
+        base_url="http://sandbox:1", credential="s3cret", transport=httpx.MockTransport(handler)
+    )
+    with pytest.raises(error):
+        await gateway.probe({"caption": SOURCE})
+    assert seen == ["Bearer s3cret"]
+
+
+async def test_http_gateway_returns_the_probe_answer() -> None:
+    import httpx
+
+    from thoth_control_plane.infrastructure.style_sandbox_gateway import HttpStyleSandboxGateway
+
+    transport = httpx.MockTransport(
+        lambda r: httpx.Response(200, json={"ok": False, "error": "probe_timeout"})
+    )
+    gateway = HttpStyleSandboxGateway(
+        base_url="http://sandbox:1", credential="k", transport=transport
+    )
+    assert await gateway.probe({"caption": SOURCE}) == {"ok": False, "error": "probe_timeout"}

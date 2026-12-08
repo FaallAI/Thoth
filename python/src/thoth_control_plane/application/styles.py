@@ -7,8 +7,13 @@ paid for; a refusal to start it leaves the look applied and says why.
 
 from __future__ import annotations
 
+import asyncio
+import base64
 import logging
+import tempfile
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Annotated, Any, Literal, Protocol
 from uuid import uuid4
 
@@ -33,10 +38,13 @@ from thoth_control_plane.domain.narration import BeatId, NarrationState
 from thoth_control_plane.domain.style_apply import style_operations
 from thoth_control_plane.domain.style_templates import (
     BUILT_IN_STYLES,
+    MAX_PACKAGE_BYTES,
+    MAX_SLOT_BYTES,
     BeatLook,
     CaptionRules,
     CutRules,
     NarrationRules,
+    ProbeEvidence,
     SlotModule,
     SlotName,
     StyleOrigin,
@@ -278,9 +286,45 @@ def build_template(
     )
 
 
+class CheckSlotsRequest(StrictModel):
+    modules: dict[SlotName, str]
+
+
+class GateError(StrictModel):
+    rule: str
+    line: int = 0
+    message: str = ""
+
+
+class SlotCheck(StrictModel):
+    ok: bool
+    errors: list[GateError] | None = None
+    preview_js: str | None = None
+
+
+#: The only evidence names a route may serve: the clip and the five stills a probe stores.
+PROBE_STILLS = 5
+EvidenceName = Literal[
+    "clip.mp4", "still-0.png", "still-1.png", "still-2.png", "still-3.png", "still-4.png"
+]
+
+
+def _gate_errors(result: Any) -> tuple[str, ...]:
+    return tuple(
+        f"{e.get('rule', 'gate')} (line {e.get('line', 0)}): {e.get('message', '')}"
+        for e in result.get("errors", [])
+    )
+
+
 class StyleTemplateService:
-    def __init__(self, templates: Any) -> None:
+    def __init__(self, templates: Any, sandbox: Any = None, media: Any = None) -> None:
+        from thoth_control_plane.infrastructure.style_sandbox_gateway import (
+            UnavailableStyleSandboxGateway,
+        )
+
         self._templates = templates
+        self._sandbox = sandbox or UnavailableStyleSandboxGateway()
+        self._media = media
 
     async def list(self, workspace_id: str) -> list[StyleTemplateView]:
         return [view(t) for t in await self._templates.list_for(workspace_id)]
@@ -354,3 +398,141 @@ class StyleTemplateService:
         await self._own(workspace_id, template_id)
         await self._templates.archive(workspace_id, template_id)
         logger.info("style template archived template=%s", template_id)
+
+    # The probe, check and approval of slot modules (style harness, phase 1, task 6).
+
+    async def _with_slot(
+        self, workspace_id: str, template_id: str, slot: SlotName
+    ) -> tuple[StyleTemplate, SlotModule]:
+        template = await self._own(workspace_id, template_id)
+        if slot not in template.slots:
+            raise StyleTemplateRefused("slot_not_found", 404)
+        return template, template.slots[slot]
+
+    async def _save_slots(
+        self, workspace_id: str, template: StyleTemplate, changes: dict[SlotName, SlotModule]
+    ) -> StyleTemplateView:
+        slots = {**template.slots, **changes}
+        revised = template.model_copy(update={"slots": slots, "revision": template.revision + 1})
+        return await self._save(workspace_id, revised, template.revision)
+
+    async def check_slots(
+        self, workspace_id: str, template_id: str, modules: dict[SlotName, str]
+    ) -> dict[str, SlotCheck]:
+        """The gate over the given sources; nothing is saved."""
+        await self._own(workspace_id, template_id)
+        sizes = [len(source.encode("utf-8")) for source in modules.values()]
+        if any(size > MAX_SLOT_BYTES for size in sizes):
+            raise StyleTemplateRefused("slot_too_large")
+        if sum(sizes) > MAX_PACKAGE_BYTES:
+            raise StyleTemplateRefused("style_package_too_large")
+        answer = await self._sandbox.check(dict(modules))
+        return {
+            name: SlotCheck(
+                ok=bool(result.get("ok")),
+                errors=result.get("errors"),
+                preview_js=result.get("previewJs"),
+            )
+            for name, result in answer.items()
+        }
+
+    async def probe_slot(
+        self, workspace_id: str, template_id: str, slot: SlotName
+    ) -> StyleTemplateView:
+        """Render the revision's modules together in the sandbox and record the outcome."""
+        template, module = await self._with_slot(workspace_id, template_id, slot)
+        logger.info("style probe start template=%s slot=%s", template_id, slot)
+        try:
+            answer = await self._sandbox.probe({n: m.source for n, m in template.slots.items()})
+        except Exception as error:
+            logger.warning("style probe %s template=%s", type(error).__name__, template_id)
+            raise
+        changes: dict[SlotName, SlotModule] = {}
+        if answer.get("ok"):
+            evidence = await self._store_evidence(workspace_id, module.sha256, answer)
+            changes[slot] = module.model_copy(
+                update={"status": "probed", "probe": evidence, "gate_errors": ()}
+            )
+        elif "gate" in answer:
+            for name, result in answer["gate"].items():
+                if name in template.slots and not result.get("ok"):
+                    changes[name] = template.slots[name].model_copy(
+                        update={
+                            "status": "failed",
+                            "probe": None,
+                            "gate_errors": _gate_errors(result),
+                        }
+                    )
+        else:  # probe_timeout, probe_render_failed
+            code = str(answer.get("error", "probe_render_failed"))
+            changes[slot] = module.model_copy(
+                update={"status": "failed", "probe": None, "gate_errors": (code,)}
+            )
+        logger.info(
+            "style probe end template=%s slot=%s outcome=%s",
+            template_id,
+            slot,
+            changes[slot].status if slot in changes else "unchanged",
+        )
+        return await self._save_slots(workspace_id, template, changes)
+
+    async def _store_evidence(
+        self, workspace_id: str, sha256: str, answer: dict[str, Any]
+    ) -> ProbeEvidence:
+        from thoth_control_plane.infrastructure.style_sandbox_gateway import StyleProbeUnavailable
+
+        prefix = f"style-probes/{workspace_id}/{sha256}"
+        try:
+            files = {"clip.mp4": base64.b64decode(answer["clip_mp4_base64"], validate=True)}
+            stills = answer["stills_png_base64"]
+            if len(stills) != PROBE_STILLS:
+                raise ValueError("stills")
+            for n, still in enumerate(stills):
+                files[f"still-{n}.png"] = base64.b64decode(still, validate=True)
+        except (KeyError, TypeError, ValueError) as error:
+            raise StyleProbeUnavailable() from error
+
+        def store() -> None:
+            with tempfile.TemporaryDirectory() as directory:
+                for name, content in files.items():
+                    path = Path(directory) / name
+                    path.write_bytes(content)
+                    self._media.put_file(f"{prefix}/{name}", path)
+
+        await asyncio.to_thread(store)
+        return ProbeEvidence(
+            clip_location=f"{prefix}/clip.mp4",
+            still_locations=tuple(f"{prefix}/still-{n}.png" for n in range(PROBE_STILLS)),
+            rendered_at=datetime.now(UTC),
+        )
+
+    async def approve_slot(
+        self, workspace_id: str, template_id: str, slot: SlotName
+    ) -> StyleTemplateView:
+        template, module = await self._with_slot(workspace_id, template_id, slot)
+        # The evidence lives under the module's own hash, so another source's evidence fails here.
+        if (
+            module.status != "probed"
+            or module.probe is None
+            or f"/{module.sha256}/" not in module.probe.clip_location
+        ):
+            raise StyleTemplateRefused("slot_not_probed", 409)
+        logger.info("style slot approved template=%s slot=%s", template_id, slot)
+        return await self._save_slots(
+            workspace_id, template, {slot: module.model_copy(update={"status": "approved"})}
+        )
+
+    async def evidence_location(
+        self, workspace_id: str, template_id: str, slot: SlotName, name: str
+    ) -> str:
+        _, module = await self._with_slot(workspace_id, template_id, slot)
+        probe = module.probe
+        if probe is None:
+            raise StyleNotFound()
+        known = {
+            "clip.mp4": probe.clip_location,
+            **{f"still-{n}.png": loc for n, loc in enumerate(probe.still_locations)},
+        }
+        if name not in known:
+            raise StyleNotFound()
+        return known[name]

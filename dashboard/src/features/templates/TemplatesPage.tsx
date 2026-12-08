@@ -87,8 +87,10 @@ function codeOf(error: unknown): string | null {
 // --- templates --------------------------------------------------------------------------------
 
 function bodyOf(template: StyleTemplateView): StyleTemplateBody {
-  const { name, description, beats, cuts, captions, narration } = template;
-  return { name, description, beats, cuts, captions, narration, origin: template.origin === "prompt" ? "prompt" : "custom" };
+  const { name, description, rules, beats, cuts, captions, narration } = template;
+  // A slot goes back as its source alone; its status and probe belong to the server.
+  const slots = Object.fromEntries(Object.entries(template.slots ?? {}).map(([slot, module]) => [slot, { source: module.source }]));
+  return { name, description, rules, slots, beats, cuts, captions, narration, origin: template.origin === "prompt" ? "prompt" : "custom" };
 }
 
 function TemplatesTab({ client, projects, projectId }: { client: TemplatesClient; projects: Props["projects"]; projectId: string | null }) {

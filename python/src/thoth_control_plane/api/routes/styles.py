@@ -3,6 +3,7 @@ and prompt to template (spec 2026-11-29)."""
 
 from __future__ import annotations
 
+import asyncio
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response, status
@@ -10,6 +11,7 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
 from thoth_control_plane.api.dependencies import current_actor, current_principal
+from thoth_control_plane.api.ranged import ranged_response
 from thoth_control_plane.api.routes.edit_documents import _refused, _revision_conflict
 from thoth_control_plane.application.edit_documents import (
     EditDocumentNotFound,
@@ -29,7 +31,10 @@ from thoth_control_plane.application.style_generator import (
 from thoth_control_plane.application.styles import (
     AppliedStyleResult,
     ApplyStyleRequest,
+    CheckSlotsRequest,
     CreateStyleTemplateRequest,
+    EvidenceName,
+    SlotCheck,
     StyleNotFound,
     StyleRefused,
     StyleService,
@@ -43,6 +48,12 @@ from thoth_control_plane.auth.models import Principal
 from thoth_control_plane.domain import Actor, EditDocument
 from thoth_control_plane.domain.edit_document_v2 import DocumentRevisionConflictBody
 from thoth_control_plane.domain.style_generate import StyleGenerateRequest
+from thoth_control_plane.domain.style_templates import SlotName
+from thoth_control_plane.infrastructure.media_store import MediaStoreUnavailable, MediaUnavailable
+from thoth_control_plane.infrastructure.style_sandbox_gateway import (
+    StyleProbeBusy,
+    StyleProbeUnavailable,
+)
 
 router = APIRouter()
 
@@ -147,7 +158,12 @@ Writer = Annotated[Actor, Depends(current_actor)]
 
 
 def get_template_service(request: Request) -> StyleTemplateService:
-    return StyleTemplateService(request.app.state.style_templates)
+    state = request.app.state
+    return StyleTemplateService(
+        state.style_templates,
+        getattr(state, "style_sandbox_gateway", None),
+        getattr(state, "media_store", None),
+    )
 
 
 def get_style_generator(request: Request) -> StyleGeneratorService:
@@ -175,6 +191,8 @@ TEMPLATE_ERRORS: tuple[tuple[type[Exception], int, str], ...] = (
         "style_generate_not_configured",
     ),
     (StyleGenerateInvalidOutput, status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_provider_output"),
+    (StyleProbeBusy, status.HTTP_429_TOO_MANY_REQUESTS, "style_probe_busy"),
+    (StyleProbeUnavailable, status.HTTP_503_SERVICE_UNAVAILABLE, "style_probe_unavailable"),
     (StyleGenerateUnavailable, status.HTTP_503_SERVICE_UNAVAILABLE, "style_generate_unavailable"),
 )
 
@@ -253,3 +271,80 @@ async def archive_template(
     """Archive every revision; drafts that use the template keep narrating with it."""
     await _template_answer(templates.archive(principal.workspace_id, template_id))
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# The probe: slot modules are gated and rendered in the sandbox, then a person approves them.
+
+PROBE_ERRORS = {
+    status.HTTP_429_TOO_MANY_REQUESTS: {"description": "The sandbox is taken (style_probe_busy)"},
+    status.HTTP_503_SERVICE_UNAVAILABLE: {"description": "No sandbox (style_probe_unavailable)"},
+}
+
+
+@router.post(
+    "/styles/{template_id}/check",
+    response_model=dict[SlotName, SlotCheck],
+    responses=PROBE_ERRORS,
+)
+async def check_slots(
+    template_id: TemplateId,
+    body: CheckSlotsRequest,
+    _: Writer,
+    principal: Caller,
+    templates: Templates,
+) -> dict[str, SlotCheck]:
+    """Run the static gate over the given sources; nothing is saved."""
+    return await _template_answer(
+        templates.check_slots(principal.workspace_id, template_id, body.modules)
+    )
+
+
+@router.post(
+    "/styles/{template_id}/slots/{slot}/probe",
+    response_model=StyleTemplateView,
+    responses=PROBE_ERRORS,
+)
+async def probe_slot(
+    template_id: TemplateId, slot: SlotName, _: Writer, principal: Caller, templates: Templates
+) -> StyleTemplateView:
+    """Render the revision's modules in the sandbox; saves a revision with the outcome."""
+    return await _template_answer(templates.probe_slot(principal.workspace_id, template_id, slot))
+
+
+@router.post("/styles/{template_id}/slots/{slot}/approve", response_model=StyleTemplateView)
+async def approve_slot(
+    template_id: TemplateId, slot: SlotName, _: Writer, principal: Caller, templates: Templates
+) -> StyleTemplateView:
+    return await _template_answer(templates.approve_slot(principal.workspace_id, template_id, slot))
+
+
+@router.get(
+    "/styles/{template_id}/slots/{slot}/probe/{name}",
+    response_class=Response,
+    responses={status.HTTP_200_OK: {"content": {"video/mp4": {}, "image/png": {}}}},
+)
+async def probe_evidence(
+    request: Request,
+    template_id: TemplateId,
+    slot: SlotName,
+    name: EvidenceName,
+    principal: Caller,
+    templates: Templates,
+) -> Response:
+    """A clip or still the slot's probe stored; the caller's own workspace only."""
+    location = await _template_answer(
+        templates.evidence_location(principal.workspace_id, template_id, slot, name)
+    )
+    media = request.app.state.media_store
+    try:
+        size = await asyncio.to_thread(media.size, location)
+    except MediaUnavailable as error:
+        raise _coded(status.HTTP_404_NOT_FOUND, "style_not_found") from error
+    except MediaStoreUnavailable as error:
+        raise _coded(status.HTTP_503_SERVICE_UNAVAILABLE, "media_store_unavailable") from error
+    return ranged_response(
+        size=size,
+        read=lambda start, end: media.open_range(location, start, end),
+        media_type="video/mp4" if name.endswith(".mp4") else "image/png",
+        range_header=request.headers.get("range"),
+    )

@@ -91,6 +91,8 @@ class Settings(BaseSettings):
     THOTH_PROMPT_PROVIDER_SECRETS: dict[SafeIdentifier, SecretStr] = Field(default_factory=dict)
     THOTH_RENDERER_INTERNAL_URL: AnyHttpUrl | None = None
     THOTH_RENDERER_INTERNAL_CREDENTIAL: SecretStr | None = None
+    # The style probe: the renderer image in probe mode, on a network with no egress.
+    THOTH_RENDERER_SANDBOX_URL: AnyHttpUrl | None = None
     THOTH_RENDER_MAX_SECONDS: Annotated[int, Field(ge=60, le=7200)] = 900
     THOTH_RENDERER_VERSION: str = "remotion-4.0.548"
     THOTH_RENDER_PRESET_ID: Literal["standard_vertical_mp4_v1"] = "standard_vertical_mp4_v1"
