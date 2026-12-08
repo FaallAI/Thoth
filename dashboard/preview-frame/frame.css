@@ -1,0 +1,24 @@
+/* The frame's CSP has no 'unsafe-inline' for <style>, so the rules Remotion's Player would inject
+   (remotion makeDefaultPreviewCSS, scoped to the Player) ship here as a file from 'self'. */
+html,
+body,
+#root {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+}
+
+.__remotion-player * {
+  box-sizing: border-box;
+}
+
+.__remotion-player *:-webkit-full-screen {
+  width: 100%;
+  height: 100%;
+}
+
+.__remotion-player .__remotion_objectfitcontain {
+  object-fit: contain;
+}

@@ -5,4 +5,5 @@
 !deploy/web/Caddyfile
 **/node_modules
 dashboard/dist
+dashboard/dist-frame
 **/.env*

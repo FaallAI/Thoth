@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && vite build --config vite.frame.config.ts",
+    "build:frame": "vite build --config vite.frame.config.ts",
     "lint": "oxlint",
     "test": "bun test",
     "generate:control-plane-types": "node --import ./scripts/typescript6.mjs node_modules/openapi-typescript/bin/cli.js ../python/openapi.json -o src/api/generated/control-plane.ts",

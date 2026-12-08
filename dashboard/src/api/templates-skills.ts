@@ -5,6 +5,7 @@ type Schemas = components["schemas"];
 export type StyleTemplateView = Schemas["StyleTemplateView"];
 export type StyleTemplateBody = Schemas["CreateStyleTemplateRequest"];
 export type StyleGenerateResult = Schemas["StyleGenerateResult"];
+export type SlotCheck = Schemas["SlotCheck"];
 export type WorkspaceSkill = Schemas["WorkspaceSkill"];
 export type SkillView = Schemas["SkillView"];
 export type SkillCreate = Schemas["SkillCreate"];
@@ -49,6 +50,10 @@ export function createTemplatesClient(doFetch: Fetch = (input, init) => fetch(in
 
   return {
     listTemplates: () => call<StyleTemplateView[]>("/api/v1/styles"),
+    getTemplate: (templateId: string) => call<StyleTemplateView>(`/api/v1/styles/${id(templateId)}`),
+    /** The static gate over the given sources (write scope); nothing is saved. */
+    checkSlots: (templateId: string, modules: Record<string, string>) =>
+      call<Record<string, SlotCheck>>(`/api/v1/styles/${id(templateId)}/check`, "POST", { modules }),
     createTemplate: (body: StyleTemplateBody) => call<StyleTemplateView>("/api/v1/styles", "POST", body),
     duplicateTemplate: (templateId: string) => call<StyleTemplateView>(`/api/v1/styles/${id(templateId)}/duplicate`, "POST"),
     updateTemplate: (templateId: string, body: StyleTemplateBody & { base_revision: number }) => {

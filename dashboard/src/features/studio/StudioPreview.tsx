@@ -4,9 +4,13 @@ import { useCallback, useEffect, useState, type ComponentProps, type ReactNode }
 import { Maximize, Minimize, Pause, Play, Volume2, VolumeX } from "lucide-react";
 
 import type { ControlPlaneClient, EditDocument } from "@/api/control-plane";
+import { templatesClient } from "@/api/templates-skills";
 import type { PreviewSources } from "./AdvancedTimelineComposition";
 import { canvasRatio } from "./PreviewControls";
 import { getPlayerConfig, previewComposition } from "./preview";
+import type { SlotModulesJs } from "./previewFrameProtocol";
+import { FrameUnavailable, StylePreviewFrame, useSlotModules, type StyleSlotsClient } from "./StylePreviewFrame";
+import { isTimelineDocument } from "./timeline_domain";
 import type { PlayerTimelineRef } from "./usePlayerTimeline";
 
 type Props = {
@@ -29,6 +33,8 @@ type Props = {
   controls?: boolean;
   /** Replaces the hint line under an embedded preview. */
   footer?: ReactNode;
+  /** Reads and gates the applied style's slots; a style with approved slots previews in a frame. */
+  styles?: StyleSlotsClient;
 };
 
 export function StudioPreview({
@@ -45,6 +51,7 @@ export function StudioPreview({
   playbackRate = 1,
   controls = true,
   footer,
+  styles = templatesClient,
 }: Props) {
   const { t } = useLocale();
   const [loadedDocument, setLoadedDocument] = useState<EditDocument | null>(null);
@@ -66,6 +73,8 @@ export function StudioPreview({
   }, [attempt, client, document, documentId, projectId]);
 
   const currentDocument = document ?? loadedDocument;
+  // Model-written slot modules never run in this page: such a style previews in an isolated frame.
+  const slots = useSlotModules(currentDocument, styles);
 
   // Videos premount only while playing: at a cut the Player would otherwise pause to load the next
   // one, voice included, and a premount on a held frame shifted its pixels (stage1/CI, 2026-11-12).
@@ -109,13 +118,28 @@ export function StudioPreview({
           width: `min(100cqw, calc(100cqh * ${currentDocument.canvas.width} / ${currentDocument.canvas.height}))`,
         }}
       >
-        {player()}
+        {slots === null ? player() : slotFrame(slots)}
         {overlay}
       </div>
     </div>
   ) : (
     <p className="text-sm text-muted-foreground">{t("studio.preview.loading")}</p>
   );
+
+  function slotFrame(modules: SlotModulesJs | "unavailable") {
+    if (!currentDocument || !isTimelineDocument(currentDocument)) return null;
+    if (modules === "unavailable") return <FrameUnavailable />;
+    return (
+      <StylePreviewFrame
+        document={currentDocument}
+        modules={modules}
+        previewSources={previewSources}
+        controls={controls}
+        onPlayer={onPlayer}
+        onPreviewUnavailable={onPreviewUnavailable}
+      />
+    );
+  }
 
   function player() {
     if (!currentDocument) return null;

@@ -18,9 +18,19 @@ const PREVIEW_SOURCE =
  */
 const RENDER_SOURCE = /^\/public\/[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 
+/**
+ * An object URL the isolated style preview frame minted (plan 2026-12-08, Task 8). The frame is
+ * sandboxed without `allow-same-origin`, so its origin is opaque and its object URLs read
+ * `blob:null/<uuid>`. They name bytes the dashboard handed the frame and never leave the browser;
+ * no other page mints one, so in the dashboard or a render page such a URL loads nothing.
+ */
+const FRAME_SOURCE = /^blob:null\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
 export function safePreviewSource(source: string | undefined): string | undefined {
   if (!source) {
     return undefined;
   }
-  return PREVIEW_SOURCE.test(source) || RENDER_SOURCE.test(source) ? source : undefined;
+  return PREVIEW_SOURCE.test(source) || RENDER_SOURCE.test(source) || FRAME_SOURCE.test(source)
+    ? source
+    : undefined;
 }
