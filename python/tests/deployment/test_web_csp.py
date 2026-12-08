@@ -20,7 +20,7 @@ DASHBOARD_CSP = (
 FRAME_CSP = (
     "default-src 'none'; script-src 'self' blob:; style-src 'self'; "
     "img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; "
-    "connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; "
+    "connect-src blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; "
     "form-action 'none'; frame-ancestors {$THOTH_SITE_ORIGIN:http://localhost:8088}"
 )
 
@@ -63,10 +63,12 @@ def test_the_dashboard_policy_only_gains_the_preview_frame() -> None:
     assert 'X-Frame-Options "DENY"' in DASHBOARD
 
 
-def test_frame_csp_blocks_connections_and_embeds_only_in_the_dashboard() -> None:
+def test_frame_csp_blocks_the_network_and_embeds_only_in_the_dashboard() -> None:
     assert _csp(FRAME) == FRAME_CSP
     directives = _directives(_csp(FRAME))
-    assert directives["connect-src"] == ["'none'"]
+    # Ruling M: only the frame's own object URLs, so @remotion/media decodes as renders do; no
+    # http(s), ws(s) or data: ever.
+    assert directives["connect-src"] == ["blob:"]
     assert directives["default-src"] == ["'none'"]
     assert directives["frame-ancestors"] == ["{$THOTH_SITE_ORIGIN:http://localhost:8088}"]
     for words in directives.values():

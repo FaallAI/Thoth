@@ -21,6 +21,7 @@ import {
   timelineComposition,
   type EditDocumentV2,
   type PreviewSources,
+  type SlotName,
   type StyleModules,
 } from "@thoth/remotion-composition";
 
@@ -46,9 +47,24 @@ function post(message: FrameToParent) {
 
 type SlottedProps = ComponentProps<typeof AdvancedTimelineComposition> & { modules: StyleModules };
 
+/** Slots already reported for the modules on screen: a failed caption fails again at every cue. */
+let reported = new Set<SlotName>();
+
+function slotFellBack(slot: SlotName) {
+  if (reported.has(slot)) return;
+  reported.add(slot);
+  // A fixed code and the slot's name only: the module's own error text never leaves the frame.
+  post({ kind: "slot_failed", slot, code: "render_threw" });
+}
+
+function sameModules(left: StyleModules, right: StyleModules): boolean {
+  const keys = Object.keys(left) as SlotName[];
+  return keys.length === Object.keys(right).length && keys.every((slot) => left[slot] === right[slot]);
+}
+
 function SlottedComposition({ modules, ...props }: SlottedProps) {
   return (
-    <StyleSlotsProvider modules={modules}>
+    <StyleSlotsProvider modules={modules} onSlotFailed={slotFellBack}>
       <AdvancedTimelineComposition {...props} />
     </StyleSlotsProvider>
   );
@@ -89,8 +105,11 @@ function Frame() {
     };
     const load = async (message: Extract<ParentToFrame, { kind: "load" }>) => {
       const { modules, failed } = await loadSlotModules(message.modules, DEPS, loadBlobScript);
-      for (const slot of failed) post({ kind: "slot_failed", slot });
-      setScene({ document: message.document, modules, controls: message.controls });
+      for (const slot of failed) post({ kind: "slot_failed", slot, code: "module_invalid" });
+      setScene((previous) => {
+        if (!previous || !sameModules(previous.modules, modules)) reported = new Set();
+        return { document: message.document, modules, controls: message.controls };
+      });
     };
     window.addEventListener("message", onMessage);
     post({ kind: "ready" });

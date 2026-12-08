@@ -121,3 +121,44 @@ async def test_check_answers_snake_case(gateway, monkeypatch, tmp_path) -> None:
         )
     assert answer.status_code == 200
     assert answer.json()["caption"]["preview_js"] == "js"
+
+
+async def test_check_on_a_revision_gates_that_revisions_approved_slots(
+    gateway, monkeypatch, tmp_path
+) -> None:
+    """Task 8, Ruling N: Studio previews the revision a draft applied, as the render draws it."""
+    sandbox = Sandbox()
+    async with build(monkeypatch, tmp_path, gateway, sandbox) as api:
+        path = await made(api)
+        await api.post(f"{path}/slots/caption/probe", headers=A)
+        pinned = (await api.post(f"{path}/slots/caption/approve", headers=A)).json()["revision"]
+        # A later edit changes the caption, so revision N+1 holds a different, unapproved slot.
+        edit = template_body(
+            slots={"caption": {"source": "export const B = 2;"}}, base_revision=pinned
+        )
+        edited = await api.put(path, json=edit, headers=A)
+        assert edited.json()["revision"] == pinned + 1, edited.text
+        sandbox.calls.clear()
+
+        def check(revision: int, url: str = path, headers=A, body=None):  # type: ignore[no-untyped-def]
+            return api.post(
+                f"{url}/check", params={"revision": revision}, json=body or {}, headers=headers
+            )
+
+        on_pinned = await check(pinned)
+        on_latest = await check(pinned + 1)
+        unknown = await check(99)
+        built_in = await check(1, url=f"{STYLES}/style_a")
+        other = await check(pinned, headers=B)
+        mixed = await check(pinned, body={"modules": {"caption": "x"}})
+        reader = await check(pinned, headers=READER)
+    assert on_pinned.status_code == 200, on_pinned.text
+    assert on_pinned.json()["caption"]["preview_js"] == "js"
+    # The pinned revision's approved source, never the later edit's.
+    assert sandbox.calls == [("check", {"caption": "export const A = 1;"})]
+    assert (on_latest.status_code, on_latest.json()) == (200, {})  # nothing approved: no gate run
+    assert (unknown.status_code, code(unknown)) == (404, "style_not_found")
+    assert (built_in.status_code, code(built_in)) == (422, "built_in_style")
+    assert other.status_code == 404
+    assert (mixed.status_code, code(mixed)) == (422, "check_revision_takes_no_modules")
+    assert reader.status_code == 403

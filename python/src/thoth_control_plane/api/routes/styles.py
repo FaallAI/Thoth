@@ -6,7 +6,7 @@ from __future__ import annotations
 import asyncio
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
@@ -293,10 +293,15 @@ async def check_slots(
     _: Writer,
     principal: Caller,
     templates: Templates,
+    revision: Annotated[int | None, Query(ge=1)] = None,
 ) -> dict[str, SlotCheck]:
-    """Run the static gate over the given sources; nothing is saved."""
+    """Run the static gate over the given sources; nothing is saved.
+
+    With `revision`, the body names no modules and the gate runs over that revision's approved
+    slots: what a render of a draft that applied it carries (Studio's preview, task 8).
+    """
     return await _template_answer(
-        templates.check_slots(principal.workspace_id, template_id, body.modules)
+        templates.check_slots(principal.workspace_id, template_id, body.modules, revision)
     )
 
 

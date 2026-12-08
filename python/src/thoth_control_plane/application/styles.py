@@ -50,6 +50,7 @@ from thoth_control_plane.domain.style_templates import (
     SlotName,
     StyleOrigin,
     StyleTemplate,
+    approved_modules,
     module_sha256,
 )
 
@@ -288,7 +289,8 @@ def build_template(
 
 
 class CheckSlotsRequest(StrictModel):
-    modules: dict[SlotName, str]
+    #: Empty when the check names a revision: the server then gates that revision's own slots.
+    modules: dict[SlotName, str] = Field(default_factory=dict)
 
 
 class GateError(StrictModel):
@@ -420,10 +422,30 @@ class StyleTemplateService:
         return await self._save(workspace_id, revised, template.revision)
 
     async def check_slots(
-        self, workspace_id: str, template_id: str, modules: dict[SlotName, str]
+        self,
+        workspace_id: str,
+        template_id: str,
+        modules: dict[SlotName, str],
+        revision: int | None = None,
     ) -> dict[str, SlotCheck]:
-        """The gate over the given sources; nothing is saved."""
-        await self._own(workspace_id, template_id)
+        """The gate over the given sources; nothing is saved.
+
+        With a revision, the gate runs over that revision's approved slots instead: the modules a
+        render of a draft that applied it carries, so Studio's preview draws what the render draws.
+        """
+        if revision is None:
+            await self._own(workspace_id, template_id)
+        else:
+            if modules:
+                raise StyleTemplateRefused("check_revision_takes_no_modules")
+            if template_id in BUILT_IN_STYLES:
+                raise StyleTemplateRefused("built_in_style")
+            pinned = await self._templates.get_revision(template_id, workspace_id, revision)
+            if pinned is None:
+                raise StyleNotFound()
+            modules = {name: slot.source for name, slot in approved_modules(pinned).items()}
+            if not modules:
+                return {}
         sizes = [len(source.encode("utf-8")) for source in modules.values()]
         if any(size > MAX_SLOT_BYTES for size in sizes):
             raise StyleTemplateRefused("slot_too_large")

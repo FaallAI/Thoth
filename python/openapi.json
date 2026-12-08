@@ -1417,9 +1417,6 @@
             "type": "object"
           }
         },
-        "required": [
-          "modules"
-        ],
         "title": "CheckSlotsRequest",
         "type": "object"
       },
@@ -21915,7 +21912,7 @@
     },
     "/api/v1/styles/{template_id}/check": {
       "post": {
-        "description": "Run the static gate over the given sources; nothing is saved.",
+        "description": "Run the static gate over the given sources; nothing is saved.\n\nWith `revision`, the body names no modules and the gate runs over that revision's approved\nslots: what a render of a draft that applied it carries (Studio's preview, task 8).",
         "operationId": "check_slots_api_v1_styles__template_id__check_post",
         "parameters": [
           {
@@ -21926,6 +21923,23 @@
               "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,127}$",
               "title": "Template Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Revision"
             }
           },
           {

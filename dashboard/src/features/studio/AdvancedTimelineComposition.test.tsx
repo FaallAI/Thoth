@@ -1254,6 +1254,25 @@ test("a throwing caption module falls back to the built-in cue", () => {
   error.mockRestore();
 });
 
+test("a slot that falls back is reported to the provider's listener, with its name only", () => {
+  // Task 8: the isolated preview frame tells Studio a slot fell back; the render passes no listener.
+  const error = spyOn(console, "error").mockImplementation(() => undefined);
+  const warn = spyOn(console, "warn").mockImplementation(() => undefined);
+  const failed: unknown[][] = [];
+  const Broken = () => {
+    throw new Error("module failed with a long message that must never travel");
+  };
+  render(
+    <StyleSlotsProvider modules={{ caption: Broken }} onSlotFailed={(...args: unknown[]) => failed.push(args)}>
+      <AdvancedTimelineComposition document={captionDocument("boxed")} previewSources={TYPED_SOURCES} />
+    </StyleSlotsProvider>,
+  );
+  expect(screen.getByTestId("caption-cue").textContent).toBe("Kok bisa ya? Siapa yang merintahin?");
+  expect(failed).toEqual([["caption"]]);
+  warn.mockRestore();
+  error.mockRestore();
+});
+
 /** Two video clips meeting on frame 30: a hard cut. */
 function cutDocument() {
   const document = typedTimelineDocument();

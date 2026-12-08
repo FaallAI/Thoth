@@ -1827,6 +1827,9 @@ export interface paths {
         /**
          * Check Slots
          * @description Run the static gate over the given sources; nothing is saved.
+         *
+         *     With `revision`, the body names no modules and the gate runs over that revision's approved
+         *     slots: what a render of a draft that applied it carries (Studio's preview, task 8).
          */
         post: operations["check_slots_api_v1_styles__template_id__check_post"];
         delete?: never;
@@ -2689,7 +2692,7 @@ export interface components {
         /** CheckSlotsRequest */
         CheckSlotsRequest: {
             /** Modules */
-            modules: {
+            modules?: {
                 [key: string]: string;
             };
         };
@@ -11402,7 +11405,9 @@ export interface operations {
     };
     check_slots_api_v1_styles__template_id__check_post: {
         parameters: {
-            query?: never;
+            query?: {
+                revision?: number | null;
+            };
             header?: {
                 Authorization?: string | null;
             };

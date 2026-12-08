@@ -24,11 +24,15 @@ export type ParentToFrame =
   | { kind: "play" }
   | { kind: "pause" };
 
+/** Why a slot fell back to its built-in look: a fixed code, never the module's own words. */
+export const SLOT_FAILURES = ["module_invalid", "render_threw"] as const;
+export type SlotFailure = (typeof SLOT_FAILURES)[number];
+
 export type FrameToParent =
   | { kind: "ready" }
   | { kind: "frame"; frame: number }
   | { kind: "playing"; playing: boolean }
-  | { kind: "slot_failed"; slot: SlotName };
+  | { kind: "slot_failed"; slot: SlotName; code: SlotFailure };
 
 /** Far above what the gate emits for a 20 000-byte module, far below a page's worth of memory. */
 const MODULE_JS_MAX = 200_000;
@@ -98,7 +102,11 @@ export function isFrameToParent(value: unknown): value is FrameToParent {
     case "playing":
       return exactly(value, ["kind", "playing"]) && typeof value.playing === "boolean";
     case "slot_failed":
-      return exactly(value, ["kind", "slot"]) && slotName(value.slot);
+      return (
+        exactly(value, ["kind", "slot", "code"]) &&
+        slotName(value.slot) &&
+        (SLOT_FAILURES as readonly unknown[]).includes(value.code)
+      );
     default:
       return false;
   }

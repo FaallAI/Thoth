@@ -153,13 +153,21 @@ test("a frame that navigates away is never sent anything again", async () => {
   expect(screen.getByText("This style's live preview is unavailable here.")).toBeTruthy();
 });
 
-function styles(template: unknown, checks: unknown = {}): StyleSlotsClient & { checked: unknown[] } {
-  const checked: unknown[] = [];
+const APPROVED = { source: "caption source", status: "approved", sha256: "a", gate_errors: [] };
+const JS = '"use strict";\n__exports.default = function C() {};';
+
+/** A templates client: the latest revision as read, and what the pinned check answers. */
+function styles(
+  latest: unknown,
+  checks: unknown = {},
+): StyleSlotsClient & { checked: [string, number][] } {
+  const checked: [string, number][] = [];
   return {
     checked,
-    getTemplate: async () => template as never,
-    checkSlots: async (_id, modules) => {
-      checked.push(modules);
+    getTemplate: async () => latest as never,
+    checkRevision: async (templateId, revision) => {
+      checked.push([templateId, revision]);
+      if (checks instanceof Error) throw checks;
       return checks as never;
     },
   };
@@ -168,39 +176,46 @@ function styles(template: unknown, checks: unknown = {}): StyleSlotsClient & { c
 test("StudioPreview keeps the in-page Player for a style without slots", async () => {
   // null means: no frame, today's Player.
   expect(await previewSlotModules(undefined, styles({}))).toBeNull();
-  expect(await previewSlotModules({ template_id: "style_a", revision: 1 }, styles({ slots: {} }))).toBeNull();
-  expect(await previewSlotModules({ template_id: "style_a", revision: 1 }, styles({}))).toBeNull();
-  // Slots that are not approved never reach a render, so the Player already shows the render.
-  const unapproved = styles({ slots: { caption: { source: "x", status: "probed", sha256: "a", gate_errors: [] } } });
+  // The latest revision is the applied one and approves nothing (built-ins A and B): no check runs.
+  const builtIn = styles({ revision: 1, slots: {} });
+  expect(await previewSlotModules({ template_id: "style_a", revision: 1 }, builtIn)).toBeNull();
+  expect(builtIn.checked).toEqual([]);
+  const unapproved = styles({ revision: 2, slots: { caption: { ...APPROVED, status: "probed" } } });
   expect(await previewSlotModules({ template_id: "style_c", revision: 2 }, unapproved)).toBeNull();
   expect(unapproved.checked).toEqual([]);
+  // An applied revision with nothing approved answers an empty check: the Player again.
+  expect(await previewSlotModules({ template_id: "style_c", revision: 2 }, styles({ revision: 3, slots: {} }, {}))).toBeNull();
 });
 
-test("approved slots are gated by the API and only their preview js reaches the frame", async () => {
-  const client = styles(
-    {
-      slots: {
-        caption: { source: "caption source", status: "approved", sha256: "a", gate_errors: [] },
-        heading: { source: "heading draft", status: "draft", sha256: "b", gate_errors: [] },
-      },
-    },
-    { caption: { ok: true, preview_js: '"use strict";\n__exports.default = function C() {};' } },
-  );
-  const modules = await previewSlotModules({ template_id: "style_c", revision: 2 }, client);
-  expect(client.checked).toEqual([{ caption: "caption source" }]);
-  expect(modules).toEqual({ caption: '"use strict";\n__exports.default = function C() {};' });
+test("the applied revision is sent, and only its gated preview js reaches the frame", async () => {
+  // The latest revision (3) is not the one the draft applied (2): the check names revision 2.
+  const client = styles({ revision: 3, slots: {} }, { caption: { ok: true, preview_js: JS } });
+  expect(await previewSlotModules({ template_id: "style_c", revision: 2 }, client)).toEqual({ caption: JS });
+  expect(client.checked).toEqual([["style_c", 2]]);
 
   const refused = styles(
-    { slots: { caption: { source: "x", status: "approved", sha256: "a", gate_errors: [] } } },
+    { revision: 2, slots: { caption: APPROVED } },
     { caption: { ok: false, errors: [{ rule: "forbidden_global", line: 1, message: "no" }] } },
   );
   expect(await previewSlotModules({ template_id: "style_c", revision: 2 }, refused)).toBe("unavailable");
+});
 
-  const failing: StyleSlotsClient = {
-    getTemplate: async () => ({ slots: { caption: { source: "x", status: "approved", sha256: "a", gate_errors: [] } } }) as never,
-    checkSlots: async () => {
-      throw new Error("insufficient_scope");
-    },
-  };
-  expect(await previewSlotModules({ template_id: "style_c", revision: 2 }, failing)).toBe("unavailable");
+test("a check this page cannot run keeps the Player unless approved slots are known to exist", async () => {
+  // A read-only token cannot run the check. With approved slots in sight the preview says so;
+  // without, the Player shows, and no module code runs either way.
+  const scope = new Error("insufficient_scope");
+  expect(
+    await previewSlotModules({ template_id: "style_c", revision: 2 }, styles({ revision: 3, slots: { caption: APPROVED } }, scope)),
+  ).toBe("unavailable");
+  expect(await previewSlotModules({ template_id: "style_c", revision: 2 }, styles({ revision: 3, slots: {} }, scope))).toBeNull();
+});
+
+test("a slot that fell back in the frame shows a short note naming it", async () => {
+  const { iframe } = await mount();
+  spyPosts(iframe);
+  await fromFrame(iframe.contentWindow, { kind: "slot_failed", slot: "caption", code: "render_threw" });
+  await fromFrame(iframe.contentWindow, { kind: "slot_failed", slot: "caption", code: "render_threw" });
+  expect(screen.getAllByRole("status").map((note) => note.textContent)).toEqual([
+    "A style slot fell back to its built-in look: caption",
+  ]);
 });

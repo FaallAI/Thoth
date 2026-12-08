@@ -10,59 +10,54 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { EditDocument, EditDocumentV2 } from "@/api/control-plane";
-import type { TemplatesClient } from "@/api/templates-skills";
+import type { SlotCheck, TemplatesClient } from "@/api/templates-skills";
 import { useLocale } from "@/lib/locale";
 import type { PreviewSources } from "./AdvancedTimelineComposition";
 import { safePreviewSource } from "./preview";
 import { FRAME_SANDBOX, isFrameToParent, type ParentToFrame, type SlotModulesJs } from "./previewFrameProtocol";
+import type { SlotName } from "@thoth/remotion-composition";
 import { isTimelineDocument } from "./timeline_domain";
 import type { PlayerTimelineRef } from "./usePlayerTimeline";
 
 /** Where the frame is served (THOTH_PREVIEW_FRAME_ORIGIN at build); unset means no live preview. */
 export const PREVIEW_FRAME_ORIGIN = String(import.meta.env.VITE_PREVIEW_FRAME_ORIGIN ?? "").replace(/\/$/, "");
 
-export type StyleSlotsClient = Pick<TemplatesClient, "getTemplate" | "checkSlots">;
+export type StyleSlotsClient = Pick<TemplatesClient, "getTemplate" | "checkRevision">;
 type AppliedStyle = { template_id: string; revision: number };
 /** null: no approved slot, so today's in-page Player already shows what a render draws. */
 export type SlotPreview = SlotModulesJs | "unavailable" | null;
 
 /**
- * The gated preview js of the applied style's approved slots: the only slots a render carries.
+ * The gated preview js of the approved slots of the revision the draft applied: exactly the
+ * modules a render of this draft carries (Ruling N).
  *
- * A template that cannot be read keeps the Player (no module code runs there, and that is all this
- * page could show anyway). Approved slots that cannot be gated here, say with a read-only token,
- * make the preview unavailable rather than quietly drawing a look the render would not.
+ * When the latest revision is the applied one and approves nothing, no check runs (built-ins A
+ * and B). When the check cannot run here, say with a read-only token, the preview is unavailable
+ * if approved slots are known to exist and otherwise keeps the Player, which runs no module code.
  */
 export async function previewSlotModules(
   style: AppliedStyle | null | undefined,
   styles: StyleSlotsClient,
 ): Promise<SlotPreview> {
   if (!style) return null;
-  let approved: Record<string, string>;
+  const latest = await styles.getTemplate(style.template_id).catch(() => null);
+  const approvedInSight = Object.values(latest?.slots ?? {}).some((slot) => slot.status === "approved");
+  if (latest?.revision === style.revision && !approvedInSight) return null;
+  let checks: Record<string, SlotCheck>;
   try {
-    const template = await styles.getTemplate(style.template_id);
-    approved = Object.fromEntries(
-      Object.entries(template.slots ?? {})
-        .filter(([, slot]) => slot.status === "approved")
-        .map(([name, slot]) => [name, slot.source]),
-    );
-  } catch {
-    return null;
-  }
-  if (Object.keys(approved).length === 0) return null;
-  try {
-    const checks = await styles.checkSlots(style.template_id, approved);
-    const modules: Record<string, string> = {};
-    for (const name of Object.keys(approved)) {
-      const check = checks[name];
-      if (!check?.ok || typeof check.preview_js !== "string") return "unavailable";
-      modules[name] = check.preview_js;
-    }
-    return modules as SlotModulesJs;
+    checks = await styles.checkRevision(style.template_id, style.revision);
   } catch (error) {
     console.warn("style_preview_unavailable", error instanceof Error ? error.message : error);
-    return "unavailable";
+    return approvedInSight ? "unavailable" : null;
   }
+  const entries = Object.entries(checks);
+  if (entries.length === 0) return null;
+  const modules: Record<string, string> = {};
+  for (const [name, check] of entries) {
+    if (!check?.ok || typeof check.preview_js !== "string") return "unavailable";
+    modules[name] = check.preview_js;
+  }
+  return modules as SlotModulesJs;
 }
 
 /** The applied style's slot preview, null until it is known: the Player shows meanwhile. */
@@ -172,6 +167,8 @@ export function StylePreviewFrame({
   const dead = useRef(false);
   const [gone, setGone] = useState(false);
   const [ready, setReady] = useState(0);
+  // Slots the frame said fell back, for the modules they came from; new modules start clean.
+  const [fellBack, setFellBack] = useState<{ modules: SlotModulesJs; slots: SlotName[] }>({ modules, slots: [] });
 
   const send = useCallback((message: ParentToFrame) => {
     if (!dead.current) iframe.current?.contentWindow?.postMessage(message, "*");
@@ -195,11 +192,17 @@ export function StylePreviewFrame({
       if (message.kind === "ready") setReady((count) => count + 1);
       else if (message.kind === "frame") player.reached(Math.min(message.frame, lastFrame));
       else if (message.kind === "playing") player.playing(message.playing);
-      else console.warn("style_slot_failed", message.slot);
+      else {
+        console.warn("style_slot_failed", message.slot, message.code);
+        setFellBack((previous) => {
+          const slots = previous.modules === modules ? previous.slots : [];
+          return slots.includes(message.slot) ? previous : { modules, slots: [...slots, message.slot] };
+        });
+      }
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [player, lastFrame]);
+  }, [player, lastFrame, modules]);
 
   // ponytail: whole files in memory per asset (video included); stream ranges if drafts grow large.
   const fetched = useRef(new Map<string, Promise<Blob>>());
@@ -243,24 +246,32 @@ export function StylePreviewFrame({
   }, [ready, document, modules, controls, send]);
 
   if (!frameOrigin || gone) return <FrameUnavailable />;
+  const notes = fellBack.modules === modules ? fellBack.slots : [];
   return (
-    <iframe
-      ref={iframe}
-      title={t("studio.preview.frameTitle")}
-      src={`${frameOrigin}/`}
-      sandbox={FRAME_SANDBOX}
-      // Sound when Studio's own Play is pressed: the click activates this page, not the frame.
-      allow="autoplay"
-      referrerPolicy="no-referrer"
-      onLoad={() => {
-        loads.current += 1;
-        if (loads.current > 1) {
-          dead.current = true;
-          setGone(true);
-        }
-      }}
-      className="block border-0"
-      style={{ width: "100%", height: "100%" }}
-    />
+    <div className="relative h-full w-full">
+      <iframe
+        ref={iframe}
+        title={t("studio.preview.frameTitle")}
+        src={`${frameOrigin}/`}
+        sandbox={FRAME_SANDBOX}
+        // Sound when Studio's own Play is pressed: the click activates this page, not the frame.
+        allow="autoplay"
+        referrerPolicy="no-referrer"
+        onLoad={() => {
+          loads.current += 1;
+          if (loads.current > 1) {
+            dead.current = true;
+            setGone(true);
+          }
+        }}
+        className="block border-0"
+        style={{ width: "100%", height: "100%" }}
+      />
+      {notes.length > 0 ? (
+        <p role="status" className="absolute bottom-2 left-2 rounded bg-black/75 px-2 py-1 text-xs text-white">
+          {t("studio.preview.slotFellBack", { slots: notes.join(", ") })}
+        </p>
+      ) : null}
+    </div>
   );
 }

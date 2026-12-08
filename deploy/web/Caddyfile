@@ -44,13 +44,15 @@
 # The isolated style preview frame (plan 2026-12-08, Task 8). It runs model-written slot modules,
 # so this policy is the containment: no network, no eval or inline script (modules load as blob:
 # scripts), media only as bytes the dashboard hands over, and only the dashboard may embed it.
+# connect-src blob: lets @remotion/media read those bytes back with fetch(), the path renders use
+# (blur fill, frame-exact seeks). A blob: URL names bytes this frame already holds: no network.
 # Studio embeds it with sandbox="allow-scripts" (no allow-same-origin), so its origin is opaque.
 # No style-src 'unsafe-inline': React and Remotion set styles through the CSSOM, which CSP does not
 # govern; the one <style> the Player injects ships as frame.css instead.
 :8089 {
 	encode zstd gzip
 	header {
-		Content-Security-Policy "default-src 'none'; script-src 'self' blob:; style-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors {$THOTH_SITE_ORIGIN:http://localhost:8088}"
+		Content-Security-Policy "default-src 'none'; script-src 'self' blob:; style-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors {$THOTH_SITE_ORIGIN:http://localhost:8088}"
 		# An opaque-origin document loads its module script and fonts in CORS mode. Every file here
 		# is the public static build, so any origin may read it.
 		Access-Control-Allow-Origin "*"

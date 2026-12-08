@@ -24,7 +24,8 @@ test("protocol guards accept exactly the documented messages", () => {
     { kind: "ready" },
     { kind: "frame", frame: 12 },
     { kind: "playing", playing: false },
-    { kind: "slot_failed", slot: "transition" },
+    { kind: "slot_failed", slot: "transition", code: "render_threw" },
+    { kind: "slot_failed", slot: "caption", code: "module_invalid" },
   ]) {
     expect(isFrameToParent(message)).toBe(true);
   }
@@ -74,7 +75,10 @@ test("protocol guards reject unknown kinds and wrong shapes", () => {
     { kind: "frame", frame: -3 },
     { kind: "frame", frame: Number.POSITIVE_INFINITY },
     { kind: "playing", playing: "true" },
-    { kind: "slot_failed", slot: "footer" },
+    { kind: "slot_failed", slot: "footer", code: "render_threw" },
+    { kind: "slot_failed", slot: "transition" },
+    { kind: "slot_failed", slot: "transition", code: "Error: boom at Caption (blob:null/…)" },
+    { kind: "slot_failed", slot: "transition", code: "render_threw", stack: "…" },
     { kind: "slot_failed", slot: "__proto__" },
   ];
   for (const message of hostileToParent) expect(isFrameToParent(message)).toBe(false);
