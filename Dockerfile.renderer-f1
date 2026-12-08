@@ -63,6 +63,8 @@ RUN bun install --frozen-lockfile \
     && ln -s /opt/thoth/renderer/node_modules /opt/thoth/node_modules
 
 COPY --chown=thoth:thoth packages/remotion-composition/src/ /opt/thoth/packages/remotion-composition/src/
+# The slot types and Remotion primitives a style's modules import (plan 2026-12-08).
+COPY --chown=thoth:thoth packages/style-sdk/src/ /opt/thoth/packages/style-sdk/src/
 # The tracked release capsule: the document, its synthetic assets, and the
 # frames this image is asked to capture.
 COPY --chown=thoth:thoth packages/remotion-composition/releases/ /opt/thoth/packages/remotion-composition/releases/

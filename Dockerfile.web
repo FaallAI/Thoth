@@ -3,6 +3,7 @@
 FROM oven/bun:1.4.5 AS build
 WORKDIR /src
 COPY packages/remotion-composition packages/remotion-composition
+COPY packages/style-sdk packages/style-sdk
 COPY dashboard/package.json dashboard/bun.lock dashboard/
 RUN cd dashboard && bun install --frozen-lockfile
 COPY dashboard dashboard

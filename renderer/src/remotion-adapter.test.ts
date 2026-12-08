@@ -73,6 +73,9 @@ describe("the server render adapter", () => {
     expect(overridden.resolve.alias["@thoth/remotion-composition"]).toContain(
       "remotion-composition",
     );
+    // A bundle with no style staged draws no style modules.
+    expect(overridden.resolve.alias["@thoth/style-modules"]).toEndWith("style-modules-none.ts");
+    expect(overridden.resolve.alias["@thoth/style-sdk"]).toContain("style-sdk");
     expect(overridden.resolve.modules.some((entry) => entry.includes("node_modules"))).toBe(true);
   });
 });

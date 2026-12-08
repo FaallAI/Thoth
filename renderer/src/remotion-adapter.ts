@@ -101,6 +101,9 @@ export type ResolvedBundlerConfig = Record<string, unknown> & {
 };
 
 const COMPOSITION_SOURCE = resolve(import.meta.dir, "../../packages/remotion-composition/src");
+const STYLE_SDK_SOURCE = resolve(import.meta.dir, "../../packages/style-sdk/src");
+/** What `@thoth/style-modules` is when no style was staged: no modules at all. */
+const NO_STYLE_MODULES = resolve(COMPOSITION_SOURCE, "style-modules-none.ts");
 const SERVICE_MODULES = resolve(import.meta.dir, "../node_modules");
 
 /**
@@ -119,7 +122,12 @@ export function rendererWebpackOverride(config: BundlerConfig): ResolvedBundlerC
     ...config,
     resolve: {
       ...existing,
-      alias: { ...(existing.alias ?? {}), "@thoth/remotion-composition": COMPOSITION_SOURCE },
+      alias: {
+        ...(existing.alias ?? {}),
+        "@thoth/remotion-composition": COMPOSITION_SOURCE,
+        "@thoth/style-sdk": STYLE_SDK_SOURCE,
+        "@thoth/style-modules": NO_STYLE_MODULES,
+      },
       modules: [...(existing.modules ?? []), SERVICE_MODULES, "node_modules"],
     },
   };

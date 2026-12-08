@@ -1,0 +1,25 @@
+{
+  // Source only, like the composition: Remotion and React come from the surface that builds it.
+  "compilerOptions": {
+    "target": "es2023",
+    "lib": ["ES2023", "DOM"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "moduleDetection": "force",
+    "jsx": "react-jsx",
+    "strict": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "paths": {
+      "remotion": ["../../dashboard/node_modules/remotion"],
+      "react": ["../../dashboard/node_modules/@types/react", "../../dashboard/node_modules/react"],
+      "react/*": [
+        "../../dashboard/node_modules/@types/react/*",
+        "../../dashboard/node_modules/react/*"
+      ]
+    }
+  },
+  "include": ["src"]
+}

@@ -1,6 +1,7 @@
 *
 !dashboard
 !packages/remotion-composition
+!packages/style-sdk
 !deploy/web/Caddyfile
 **/node_modules
 dashboard/dist

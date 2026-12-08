@@ -83,12 +83,12 @@ jobs:
           changed="$(git diff --name-only "$base" "$HEAD_SHA")"
           parity="false"
           smoke="false"
-          if printf '%s\n' "$changed" | grep -Eq '^(packages/remotion-composition/|renderer/|Dockerfile\.renderer-f1|\.github/workflows/container-image\.yml)'; then
+          if printf '%s\n' "$changed" | grep -Eq '^(packages/remotion-composition/|packages/style-sdk/|renderer/|Dockerfile\.renderer-f1|\.github/workflows/container-image\.yml)'; then
             parity="true"
           fi
           # A dependency bump changes the image's browsers (patchright, camoufox): the smoke's
           # launch check must run (the 2026-10-23 refresh shipped a driver without its browser).
-          if printf '%s\n' "$changed" | grep -Eq '^(Dockerfile|compose\.|docker/|deploy/|python/migrations/|python/uv\.lock|python/pyproject\.toml|renderer/|packages/remotion-composition/|\.github/workflows/container-image\.yml)'; then
+          if printf '%s\n' "$changed" | grep -Eq '^(Dockerfile|compose\.|docker/|deploy/|python/migrations/|python/uv\.lock|python/pyproject\.toml|renderer/|packages/remotion-composition/|packages/style-sdk/|\.github/workflows/container-image\.yml)'; then
             smoke="true"
           fi
           echo "parity_needed=$parity" >> "$GITHUB_OUTPUT"

@@ -1,6 +1,7 @@
 import { Video } from "@remotion/media";
 import { AbsoluteFill, Audio, Freeze, Img, Sequence, useCurrentFrame } from "remotion";
 import { Fragment, useCallback, useRef, type CSSProperties, type ReactNode } from "react";
+import { TRANSITION_WINDOW_FRAMES } from "../../style-sdk/src";
 
 import type { EditDocumentV2, TimelineClip } from "./timeline";
 import { blurBoxes } from "./blur";
@@ -10,6 +11,7 @@ import { speedPercent } from "./speed";
 import { visibleLanes } from "./timeline";
 import { safePreviewSource } from "./media";
 import { COMPOSITION_FONT_FAMILY, useCompositionFonts } from "./fonts";
+import { Slotted, useSlot } from "./style-slots";
 import {
   ARROW_SIZE,
   HIGHLIGHT,
@@ -302,6 +304,7 @@ export function AdvancedTimelineComposition({
     // A heading in the middle keeps it: kinetic words step down to the low lane meanwhile.
     middles: spans((clip) => !PLACED_SLOTS.has(clip.style_slot) && !isCredit(clip)),
   };
+  const cuts = hardCuts(lanes.flatMap(({ clips }) => clips));
   return (
     <AbsoluteFill style={CANVAS}>
       {/* Lanes are editor rows, so a hidden track still has one; the composition drops it. */}
@@ -329,6 +332,7 @@ export function AdvancedTimelineComposition({
                   previewSources,
                   onPreviewUnavailable,
                   cover,
+                  cuts.get(clip.clip_id) ?? NO_CUT,
                 )}
               </Sequence>
             )),
@@ -345,6 +349,7 @@ function renderClip(
   sources: PreviewSources,
   onPreviewUnavailable: ((assetId: string) => void) | undefined,
   cover: Cover,
+  cut: Cut,
 ): ReactNode {
   switch (clip.kind) {
     case "text":
@@ -366,28 +371,40 @@ function renderClip(
       if (HEADING_PLACES.has(clip.style_slot)) {
         const top = clip.style_slot === "title_top";
         return (
-          <AbsoluteFill
-            data-testid={`heading-${clip.style_slot}`}
-            style={{
-              ...PLACED_TEXT,
-              justifyContent: top ? "flex-start" : "flex-end",
-              ...(top
-                ? { paddingTop: canvas.height * HEADING_TOP_SAFE }
-                : { paddingBottom: canvas.height * HEADING_LOWER_SAFE }),
-            }}
-          >
-            <div style={HEADING_SCRIM}>
-              <h1 style={PLACED_HEADING}>{clip.heading}</h1>
-              {clip.body && <p style={{ ...BODY, maxWidth: "100%", margin: 0 }}>{clip.body}</p>}
-            </div>
-          </AbsoluteFill>
+          <Slotted
+            name="heading"
+            props={{ heading: clip.heading, body: clip.body, place: clip.style_slot, canvas }}
+            fallback={
+              <AbsoluteFill
+                data-testid={`heading-${clip.style_slot}`}
+                style={{
+                  ...PLACED_TEXT,
+                  justifyContent: top ? "flex-start" : "flex-end",
+                  ...(top
+                    ? { paddingTop: canvas.height * HEADING_TOP_SAFE }
+                    : { paddingBottom: canvas.height * HEADING_LOWER_SAFE }),
+                }}
+              >
+                <div style={HEADING_SCRIM}>
+                  <h1 style={PLACED_HEADING}>{clip.heading}</h1>
+                  {clip.body && <p style={{ ...BODY, maxWidth: "100%", margin: 0 }}>{clip.body}</p>}
+                </div>
+              </AbsoluteFill>
+            }
+          />
         );
       }
       return (
-        <AbsoluteFill style={TEXT_CLIP}>
-          <h1 style={HEADING}>{clip.heading}</h1>
-          {clip.body && <p style={BODY}>{clip.body}</p>}
-        </AbsoluteFill>
+        <Slotted
+          name="heading"
+          props={{ heading: clip.heading, body: clip.body, place: null, canvas }}
+          fallback={
+            <AbsoluteFill style={TEXT_CLIP}>
+              <h1 style={HEADING}>{clip.heading}</h1>
+              {clip.body && <p style={BODY}>{clip.body}</p>}
+            </AbsoluteFill>
+          }
+        />
       );
     case "overlay": {
       const accent = trustedStyle(clip.parameters?.accent_slot, OVERLAY_ACCENTS, {
@@ -403,7 +420,7 @@ function renderClip(
       return (
         <CaptionLane start={clip.from_frame} cover={cover} low={low} middle={style.name === "kinetic" ? middle : null}>
           {/* Cue frames are relative to the caption clip, so they nest inside it. */}
-          {clip.cues.map((cue, index) => (
+          {(lane) => clip.cues.map((cue, index) => (
             <Sequence
               key={`${clip.clip_id}_cue_${index}`}
               name={`${clip.clip_id}_cue_${index}`}
@@ -413,15 +430,28 @@ function renderClip(
               // cue, and the cue's box would run the canvas's height from the top left.
               layout="none"
             >
-              {style.name === "kinetic" && cue.words && cue.words.length > 0 ? (
-                <KineticCue words={cue.words} style={style.style} />
-              ) : style.name === "word_highlight" && cue.words && cue.words.length > 0 ? (
-                <WordHighlightCue words={cue.words} style={style.style} />
-              ) : (
-                <p data-testid="caption-cue" data-caption-style={style.name} style={style.style}>
-                  {cue.text}
-                </p>
-              )}
+              <Slotted
+                name="caption"
+                props={{
+                  words: cue.words ?? [],
+                  text: cue.text,
+                  cueFrom: cue.from_frame,
+                  cueDuration: cue.duration_in_frames,
+                  canvas: { width: canvas.width, height: canvas.height },
+                  lane,
+                }}
+                fallback={
+                  style.name === "kinetic" && cue.words && cue.words.length > 0 ? (
+                    <KineticCue words={cue.words} style={style.style} />
+                  ) : style.name === "word_highlight" && cue.words && cue.words.length > 0 ? (
+                    <WordHighlightCue words={cue.words} style={style.style} />
+                  ) : (
+                    <p data-testid="caption-cue" data-caption-style={style.name} style={style.style}>
+                      {cue.text}
+                    </p>
+                  )
+                }
+              />
             </Sequence>
           ))}
         </CaptionLane>
@@ -452,7 +482,8 @@ function renderClip(
       const held =
         remaining !== null && remaining > 0 ? <HeldClip lastFrame={remaining - 1}>{drawn}</HeldClip> : drawn;
       // Outside the hold, so a held last frame still fades out on time; no fade draws as before.
-      return hasFades(clip) ? <FadingClip clip={clip}>{held}</FadingClip> : held;
+      const faded = hasFades(clip) ? <FadingClip clip={clip}>{held}</FadingClip> : held;
+      return cut.in || cut.out ? <CutWindow cut={cut} duration={clip.duration_in_frames}>{faded}</CutWindow> : faded;
     }
     case "audio": {
       const source = resolve(clip.asset_id, sources, onPreviewUnavailable);
@@ -475,6 +506,45 @@ function renderClip(
   }
 }
 
+/** Whether a video clip starts on the end of another (`in`) or ends where another starts (`out`). */
+type Cut = { readonly in: boolean; readonly out: boolean };
+const NO_CUT: Cut = { in: false, out: false };
+
+/** The hard cuts of a document: a video clip ends on the very frame another begins (a style's transition slot). */
+function hardCuts(clips: readonly TimelineClip[]): Map<string, Cut> {
+  const videos = clips.filter((clip): clip is VideoClip => clip.kind === "video" && !clip.hidden);
+  const starts = new Set(videos.map((clip) => clip.from_frame));
+  const ends = new Set(videos.map((clip) => clip.from_frame + clip.duration_in_frames));
+  return new Map(
+    videos.map((clip) => [
+      clip.clip_id,
+      { in: ends.has(clip.from_frame), out: starts.has(clip.from_frame + clip.duration_in_frames) },
+    ]),
+  );
+}
+
+/**
+ * Draws a style's transition module around the clip's last or first frames at a hard cut. Without
+ * a module the clip draws as it always did; the clip's timing is never touched.
+ */
+function CutWindow({ cut, duration, children }: { cut: Cut; duration: number; children: ReactNode }) {
+  const Transition = useSlot("transition");
+  const frame = useCurrentFrame();
+  if (!Transition) return <>{children}</>;
+  const size = TRANSITION_WINDOW_FRAMES;
+  const last = duration - size;
+  const side = cut.out && frame >= last ? "out" : cut.in && frame < size ? "in" : null;
+  if (!side) return <>{children}</>;
+  const progress = (side === "out" ? frame - last : frame) / (size - 1);
+  return (
+    <Slotted
+      name="transition"
+      props={{ progress: Math.min(1, Math.max(0, progress)), side, windowFrames: size, children }}
+      fallback={children}
+    />
+  );
+}
+
 /**
  * A caption clip's lane, drawn only while no narrator card covers the frame. Kinetic words take
  * the middle (`middle`) unless a heading holds it; every other style keeps the low lane.
@@ -490,7 +560,7 @@ function CaptionLane({
   cover: Cover;
   low: CSSProperties;
   middle: CSSProperties | null;
-  children: ReactNode;
+  children: (lane: "low" | "middle") => ReactNode;
 }) {
   const frame = start + useCurrentFrame();
   const during = (spans: readonly Span[]) => spans.some(([from, to]) => frame >= from && frame < to);
@@ -498,7 +568,7 @@ function CaptionLane({
   const centred = middle !== null && !during(cover.middles);
   return (
     <AbsoluteFill data-testid="caption-lane" data-lane={centred ? "middle" : "low"} style={centred ? middle : low}>
-      {children}
+      {children(centred ? "middle" : "low")}
     </AbsoluteFill>
   );
 }
@@ -623,6 +693,7 @@ function VideoClipView({
   motion: MotionState;
   onPreviewUnavailable?: ((assetId: string) => void) | undefined;
 }): ReactNode {
+  const backgroundModule = useSlot("background");
   const blurCanvas = useRef<HTMLCanvasElement | null>(null);
   const drawBlur = useCallback((image: CanvasImageSource) => drawCover(blurCanvas.current, image), []);
   const kind = refs.get(clip.asset_id)?.kind;
@@ -758,31 +829,45 @@ function VideoClipView({
   const emphasis = clip.emphasis;
   const layers = (
     <>
-      {blurFill}
+      <Slotted
+        name="background"
+        props={{ canvas, mediaBox: pixelBox(emphasisBox(clip.position, content, motion), canvas) }}
+        fallback={blurFill}
+      />
       {frame}
       {dim}
       {marks}
     </>
   );
-  if (!emphasis?.highlight && !emphasis?.arrow) return blurFill || dim || marks ? layers : frame;
+  if (!emphasis?.highlight && !emphasis?.arrow) return blurFill || dim || marks || backgroundModule ? layers : frame;
   const box = emphasisBox(clip.position, content, motion);
   return (
     <>
       {layers}
       {emphasis.highlight ? (
-        <div
-          data-testid="clip-highlight"
-          style={{
-            position: "absolute",
-            left: percent(box.left),
-            top: percent(box.top),
-            width: percent(box.width),
-            height: percent(box.height),
-            outline: `${HIGHLIGHT.width}px solid ${HIGHLIGHT.color}`,
-          }}
+        <Slotted
+          name="emphasis"
+          props={{ box: pixelBox(box, canvas), kind: "highlight", canvas }}
+          fallback={
+            <div
+              data-testid="clip-highlight"
+              style={{
+                position: "absolute",
+                left: percent(box.left),
+                top: percent(box.top),
+                width: percent(box.width),
+                height: percent(box.height),
+                outline: `${HIGHLIGHT.width}px solid ${HIGHLIGHT.color}`,
+              }}
+            />
+          }
         />
       ) : null}
       {emphasis.arrow ? (
+        <Slotted
+          name="emphasis"
+          props={{ box: pixelBox(box, canvas), kind: "arrow", canvas }}
+          fallback={
         // A fixed arrow pointing down at the top edge, centred on the media; a card with no
         // room above it gets the arrow below, pointing up, so it never leaves the canvas.
         <svg
@@ -802,9 +887,24 @@ function VideoClipView({
         >
           <path d="M48 0h24v70h28L60 120 20 70h28z" />
         </svg>
+          }
+        />
       ) : null}
     </>
   );
+}
+
+/** A canvas-fraction box as the canvas pixels a slot module draws in. */
+function pixelBox(
+  box: { left: number; top: number; width: number; height: number },
+  canvas: { width: number; height: number },
+) {
+  return {
+    x: box.left * canvas.width,
+    y: box.top * canvas.height,
+    width: box.width * canvas.width,
+    height: box.height * canvas.height,
+  };
 }
 
 const MARK_COLORS: Record<string, string> = { accent: "#ffd23f", alert: "#ff3b30" };
