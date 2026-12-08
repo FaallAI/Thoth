@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this changelog.
 
 ## 2026-12-09 - Style harness foundation (phase 1)
 
-**Why:** the operator approved the style harness spec on 2026-12-08 ("ya setuju"). Phase 1 lets a style carry hand-written Remotion slot modules (caption, heading, emphasis, transition, background) that are gated, probed in a sandbox and approved before any render uses them. Built and verified offline on `feat/style-harness-foundation` (27 commits over master f6fc3561), not pushed.
+**Why:** the operator approved the style harness spec on 2026-12-08 ("ya setuju"). Phase 1 lets a style carry hand-written Remotion slot modules (caption, heading, emphasis, transition, background) that are gated, probed in a sandbox and approved before any render uses them. Built and verified offline on `feat/style-harness-foundation` (36 commits over master f6fc3561), not pushed.
 
 **What changed:**
 - **Slots:** a style template carries `slots`, `rules` and `authored_by`. A module has a status (draft, probed, approved, failed) and a sha256; a changed source resets it to draft. `@thoth/style-sdk` is the only surface a module imports, and the composition draws each slot in one fixed place.
@@ -24,28 +24,33 @@ All notable changes to this project will be documented in this changelog.
 
 **Residual risk (the operator must accept or reject it):** a hostile but approved slot module can send the current draft and its media out of the preview frame, through WebRTC and possibly DNS prefetch. The navigation route is blocked by the dashboard's `frame-src`. No credentials and no other projects are exposed. The mitigations are the static gate, the sandbox probe and the operator's approval.
 
+**Residual risk 2 (Ruling P; the operator must accept or reject it):** render and probe pages run model-written code that can reach every api route and both renderers over the internal network, unauthenticated. No reachable route holds a credential today. The spec's "Chromium may reach only the bundle's own origin" was not built in phase 1.
+
 **Offline proof (no stack, no paid call; ruling B, the full-stack run is the operator's gate):**
 - **Gate:** both pop-caption slots pass `checkModule` with the type check on.
-- **Probe:** a throwaway renderer image (`--network none`, `--read-only`, tmpfs `/tmp`, `--cap-drop ALL`, `no-new-privileges`, 1024 pids, 3 GB) probed both slots in about 10.7 s each, returning 5 stills and a clip. The stills show the yellow pop word and the white flash at the cut. The container and the image were removed. Evidence: `D:/thoth-tmp/style-harness-proof/<slot>/`.
-- **Hash:** one changed character in a copy of `caption.tsx` changes the module sha256 (`b0afbf0d...` to `b41cadde...`), so a re-probe is needed. The approval reset itself is covered by Task 1's tests.
+- **Probe:** a throwaway renderer image (`--network none`, `--read-only`, tmpfs `/tmp`, `--cap-drop ALL`, `no-new-privileges`, 1024 pids, 3 GB) probed both slots in about 10.7 s each, returning 5 stills and a clip. The stills show the yellow pop word and the white flash at the cut. The container and the image were removed. Evidence: `D:/thoth-tmp/style-harness-proof/<slot>/`. The transition evidence predates the one-tree fix (`transition.tsx` now always renders the wrapper, scale(1) and a transparent overlay at rest, so the clip never remounts); that change was not re-probed.
+- **Hash:** one changed character in a copy of `caption.tsx` changes the module sha256 (`0f24e666...` to `32262063...`), so a re-probe is needed. The approval reset itself is covered by Task 1's tests.
 - **Goldens:** `f1_verify3.sh` on `vertical_text_story-v1`, `story_mode-v1` and `effects-v1`: all pass, 0 changed pixels, nothing promoted.
 
 **Verification:**
-- `make test`: 5719 passed, 259 skipped. `make lint`: all checks passed, 661 files formatted.
-- Renderer: `bun test` 379 pass, 5 skip, 0 fail; `typecheck` clean.
-- Dashboard: `bun test` 2100 pass, 0 fail; `tsc -b` clean; build ok.
+- `make test`: 5722 passed, 259 skipped. `make lint`: all checks passed, 661 files formatted.
+- Renderer: `bun test` 380 pass, 5 skip, 0 fail; `typecheck` clean.
+- Dashboard: `bun test` 2103 pass, 0 fail; `tsc -b` clean; build ok.
 
-**Rollback:** before restoring an image older than this branch, archive every style template that has slots. Older images use `extra=forbid` and fail on `slots`, `rules` and `authored_by`. The deploy's rollback script must do this first.
+**Rollback:**
+- **Data first.** Before restoring an image older than this branch, run `scripts/ops/style-package-rollback.sql` against the editor database (usage in its header). Older images use `extra=forbid` and fail on `slots`, `rules` and `authored_by`, archived rows included. The script copies the affected rows into `style_templates_package_backup` and `gallery_items_package_backup`, then strips the three keys from template bodies and published gallery `style_template` payloads, in one transaction. Slot code survives only in the backup; its header shows how to re-import it after rolling forward. Templates without code are written without those keys, so they need nothing.
+- **Network.** `remotion-renderer` moved from `stage1-private` to `renderer-internal` (`internal: true`, no egress), and api is now on both networks. Rolling back the compose files restores the renderer's egress; an image-only rollback does not change the network.
 
 **Next steps:**
 - Push and open the PR, each its own gate. Then CI, merge and deploy, each its own gate.
 - **Deploy gate:**
   - add `THOTH_RENDERER_SANDBOX_CREDENTIAL` (distinct from the internal credential) to `.env.stage1.local`;
   - the sandbox runs only under `--profile style-sandbox` and `deploy-stage1.sh` passes no profile, so start it with the profile and check that `--remove-orphans` does not remove it;
-  - the frame site publishes 127.0.0.1:8089 with its origins baked in at build, so the e2e audit must browse a dashboard origin that matches `frame-ancestors`.
+  - the frame settings are `THOTH_SITE_ORIGIN` (default `http://localhost:8088`), `THOTH_PREVIEW_FRAME_ORIGIN` (default `http://127.0.0.1:8089`) and `THOTH_PREVIEW_FRAME_PORT` (default 8089). Caddy reads the two origins at run time, and `Dockerfile.web` also bakes them into the web image as build args. The CI image is built with the defaults, so a dashboard on any other origin (a real domain, or `http://127.0.0.1:8088`) needs a web image rebuilt with matching values, or the preview shows as unavailable. The e2e audit must browse a dashboard origin that matches `frame-ancestors`;
+  - the production renderer's network move (see Rollback).
 - **e2e isolation audit** of the preview frame (navigation, RTCPeerConnection, fetch and cookie), read only, through the e2e MCP server.
 - **Live acceptance (the real Step 1), the operator's gate:** `thoth-control styles probe examples/style-packages/pop-caption` against a running stack (both slots `probed`), approve both in the UI, apply the style to a throwaway draft and render a real job, then compare it with style B through ffprobe (duration and frame count); change one character of `caption.tsx`, re-probe and confirm the old approval is gone.
-- Accept or reject the residual risk above.
+- Accept or reject both residual risks above.
 - **Phase 2 (prompt harness) is next**, then phase 3 (reverse path). Draft prompt-editing stays parked until after phase 3.
 
 ## 2026-12-07 - Deploy record: master f6fc3561
