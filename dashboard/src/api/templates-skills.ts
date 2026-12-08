@@ -54,9 +54,6 @@ export function createTemplatesClient(doFetch: Fetch = (input, init) => fetch(in
   return {
     listTemplates: () => call<StyleTemplateView[]>("/api/v1/styles"),
     getTemplate: (templateId: string) => call<StyleTemplateView>(`/api/v1/styles/${id(templateId)}`),
-    /** The static gate over the given sources (write scope); nothing is saved. */
-    checkSlots: (templateId: string, modules: Record<string, string>) =>
-      call<Record<string, SlotCheck>>(`/api/v1/styles/${id(templateId)}/check`, "POST", { modules }),
     /** The gate over one revision's approved slots: what a render of a draft that applied it carries. */
     checkRevision: (templateId: string, revision: number) =>
       call<Record<string, SlotCheck>>(`/api/v1/styles/${id(templateId)}/check?revision=${revision}`, "POST", {}),

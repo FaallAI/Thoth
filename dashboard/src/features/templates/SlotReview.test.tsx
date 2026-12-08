@@ -68,6 +68,15 @@ test("probe failure lists gate errors with rule and line", async () => {
   expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
 });
 
+test("an approved slot says that probing again withdraws its approval", async () => {
+  const hint = "Probing again withdraws this approval for new revisions.";
+  await open(view({ status: "approved", probe: PROBE }));
+  expect(screen.getByText(hint)).toBeTruthy();
+  cleanup();
+  await open(view({ status: "probed", probe: PROBE }));
+  expect(screen.queryByText(hint)).toBeNull();
+});
+
 test("read scope sees status and evidence but no probe or approve", async () => {
   const { client } = await open(view({ status: "probed", probe: PROBE }), api(), false);
   expect(screen.getByText("Probed")).toBeTruthy();

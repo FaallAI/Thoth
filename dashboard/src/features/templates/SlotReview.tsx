@@ -73,6 +73,7 @@ function Slot({ id, slot, module, client, canWrite, onChanged }: {
           <Button disabled={busy !== null} onClick={() => void run("approve")}>{t("templates.slots.approve")}</Button>
         )}
       </div>
+      {canWrite && module.status === "approved" && <p className="text-xs text-muted-ink">{t("templates.slots.reprobeHint")}</p>}
       {busy === "probe" && <p role="status" className="text-sm text-muted-ink">{t("templates.slots.probeWait")}</p>}
       {error && <p role="status" className="text-sm text-copper">{t(error)}</p>}
       {module.status === "failed" && module.gate_errors.length > 0 && (
