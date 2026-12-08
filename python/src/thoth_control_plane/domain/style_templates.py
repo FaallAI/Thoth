@@ -150,7 +150,7 @@ class StyleTemplate(StrictModel):
     creator_credit: str | None = None
     slots: dict[SlotName, SlotModule] = Field(default_factory=dict)
     rules: Annotated[str, Field(max_length=12_000)] = ""
-    created_by: Literal["harness", "operator_path", "user"] = "user"
+    authored_by: Literal["harness", "operator_path", "user"] = "user"
 
     @model_validator(mode="after")
     def _every_beat(self) -> StyleTemplate:

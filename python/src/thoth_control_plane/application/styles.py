@@ -345,7 +345,7 @@ class StyleTemplateService:
             source_gallery_id=current.source_gallery_id,
             source_gallery_version=current.source_gallery_version,
             creator_credit=current.creator_credit,
-            created_by=current.created_by,
+            authored_by=current.authored_by,
             base_slots=current.slots,
         )
         return await self._save(workspace_id, template, body.base_revision)

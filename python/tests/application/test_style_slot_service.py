@@ -30,7 +30,7 @@ from thoth_control_plane.infrastructure.style_template_repository import (
 WS = "ws_a"
 BASE = BUILT_IN_STYLES["style_a"].model_dump(
     exclude={"template_id", "revision", "origin", "source_gallery_id", "source_gallery_version"}
-    | {"creator_credit", "created_by", "slots"}
+    | {"creator_credit", "authored_by", "slots"}
 )
 
 
@@ -90,7 +90,7 @@ async def test_duplicate_resets_every_slot_to_draft(service, repo) -> None:
     template_id = await approved_template(service, repo)
     copy = await service.duplicate(WS, template_id)
     assert copy.slots["caption"].status == "draft"
-    assert copy.created_by == "user"
+    assert copy.authored_by == "user"
 
 
 async def test_built_in_cannot_be_edited_into_having_slots(service) -> None:

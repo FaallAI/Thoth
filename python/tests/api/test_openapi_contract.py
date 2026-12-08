@@ -167,10 +167,8 @@ def test_schema_never_publishes_a_secret_value(schema, forbidden: str) -> None:
 def test_no_published_schema_declares_a_server_side_field(schema) -> None:
     published = {
         name
-        for schema_name, definition in schema["components"]["schemas"].items()
+        for definition in schema["components"]["schemas"].values()
         for name in definition.get("properties", {})
-        # A style template says who made it (harness, operator path or user): a public fact.
-        if not (name == "created_by" and schema_name.startswith("StyleTemplate"))
     }
 
     assert published & FORBIDDEN_NAMES == set()
