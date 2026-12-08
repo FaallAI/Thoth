@@ -48,7 +48,7 @@ All notable changes to this project will be documented in this changelog.
 - Accept or reject the residual risk above.
 - **Phase 2 (prompt harness) is next**, then phase 3 (reverse path). Draft prompt-editing stays parked until after phase 3.
 
-## 2026-12-08 - Deploy record: master f6fc3561
+## 2026-12-07 - Deploy record: master f6fc3561
 
 **Deploy record (master f6fc3561):** stage1 runs thoth `sha256:617cf55e1eac`, renderer `sha256:17a77a096e95` and web `sha256:00921f60f6fe`. Schema is 0038 (no migration).
 - **Rollback:** `rollback-to-12b316ce.sh`.
