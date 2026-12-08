@@ -17,6 +17,9 @@ services:
       THOTH_RENDERER_INTERNAL_URL: http://remotion-renderer:8080
       THOTH_RENDERER_INTERNAL_CREDENTIAL: ${THOTH_RENDERER_INTERNAL_CREDENTIAL:?set THOTH_RENDERER_INTERNAL_CREDENTIAL}
       THOTH_RENDERER_VERSION: ${THOTH_RENDERER_VERSION:-remotion-4.0.548}
+      THOTH_RENDERER_SANDBOX_URL: http://remotion-renderer-sandbox:8080
+    # Merged with the base stack's stage1-private: api is the only service on both.
+    networks: [renderer-internal]
 
   # The isolated render stack. It holds a browser, an encoder, and one
   # composition, and is reachable only from the control plane on this network.
@@ -45,4 +48,42 @@ services:
       retries: 12
       start_period: 20s
     restart: unless-stopped
-    networks: [stage1-private]
+    networks: [renderer-internal]
+
+  # The style probe: the same image in probe mode, where untrusted slot code runs. It
+  # checks and renders a slot for the control plane and holds nothing else.
+  remotion-renderer-sandbox:
+    image: ${THOTH_RENDERER_IMAGE:?set digest-qualified THOTH_RENDERER_IMAGE}
+    user: "10001:10001"
+    environment:
+      THOTH_RENDERER_MODE: probe
+      THOTH_RENDERER_INTERNAL_CREDENTIAL: ${THOTH_RENDERER_INTERNAL_CREDENTIAL:?set THOTH_RENDERER_INTERNAL_CREDENTIAL}
+      THOTH_RENDERER_PORT: "8080"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          bun --eval "const response = await fetch('http://127.0.0.1:8080/health',
+          { headers: { Authorization: 'Bearer ' + process.env.THOTH_RENDERER_INTERNAL_CREDENTIAL } });
+          if (response.status !== 200) { process.exit(1); }"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    read_only: true
+    tmpfs: ["/tmp:uid=10001,gid=10001,mode=0700,size=2g"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 256
+    mem_limit: 3g
+    cpus: "2"
+    restart: unless-stopped
+    networks: [renderer-internal]
+
+# No egress: `internal: true` gives these containers no route out and no external DNS.
+# api is the only peer. The renderers hold the internal credential (the production
+# renderer calls api's /internal routes with it, which api checks) and no creator API
+# key, database or provider secret.
+networks:
+  renderer-internal:
+    internal: true

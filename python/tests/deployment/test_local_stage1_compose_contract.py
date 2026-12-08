@@ -362,7 +362,12 @@ def test_renderer_overlay_turns_rendering_on_for_both_sides_at_once() -> None:
     api = _service_block(overlay, "api")
     renderer = _service_block(overlay, "remotion-renderer")
 
-    assert re.findall(r"(?m)^  [a-z][a-z0-9-]*:$", overlay) == ["  api:", "  remotion-renderer:"]
+    assert re.findall(r"(?m)^  [a-z][a-z0-9-]*:$", overlay) == [
+        "  api:",
+        "  remotion-renderer:",
+        "  remotion-renderer-sandbox:",
+        "  renderer-internal:",  # the network declared under networks:
+    ]
     assert "THOTH_RENDERER_INTERNAL_URL: http://remotion-renderer:8080" in api
     assert (
         "THOTH_RENDERER_INTERNAL_CREDENTIAL: "
@@ -384,8 +389,8 @@ def test_enabling_only_one_half_of_the_renderer_pair_fails_closed() -> None:
     """
     overlay = _repo_text(RENDERER_OVERLAY)
 
-    assert overlay.count("${THOTH_RENDERER_IMAGE:?") == 1
-    assert overlay.count("${THOTH_RENDERER_INTERNAL_CREDENTIAL:?") == 2
+    assert overlay.count("${THOTH_RENDERER_IMAGE:?") == 2
+    assert overlay.count("${THOTH_RENDERER_INTERNAL_CREDENTIAL:?") == 3
     assert "THOTH_RENDERER_INTERNAL_URL: ${" not in overlay
     # A default would let half a pair through as a working-looking stack.
     assert set(re.findall(r"\$\{([A-Z_]+):-", overlay)) == {"THOTH_RENDERER_VERSION"}
@@ -397,7 +402,7 @@ def test_renderer_runs_unprivileged_on_a_digest_and_the_private_network_only() -
 
     assert "${THOTH_RENDERER_IMAGE:?set digest-qualified THOTH_RENDERER_IMAGE}" in renderer
     assert 'user: "10001:10001"' in renderer
-    assert "networks: [stage1-private]" in renderer
+    assert "networks: [renderer-internal]" in renderer
     # A render is a browser and an encoder: nothing about it needs a host port,
     # the daemon that started it, or a relaxed sandbox.
     assert "ports:" not in renderer
