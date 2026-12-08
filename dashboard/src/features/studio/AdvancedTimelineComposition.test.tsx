@@ -1271,7 +1271,7 @@ const slotTransition: StyleModules = {
   ),
 };
 
-test("transition wraps only the window around a hard cut", () => {
+test("transition animates only the window around a hard cut and rests elsewhere", () => {
   const document = cutDocument();
   const seen = (frame: number) => {
     currentFrame.value = frame;
@@ -1284,13 +1284,14 @@ test("transition wraps only the window around a hard cut", () => {
     unmount();
     return wrapped;
   };
-  // Frames are clip-relative: the outgoing clip's last 8 are 22..29, the incoming clip's first 8 are 0..7.
-  expect(seen(21)).toEqual([]);
-  expect(seen(22)).toEqual([["out", 0]]);
-  expect(seen(29)).toEqual([["out", 1]]);
-  expect(seen(0)).toEqual([["in", 0]]);
-  expect(seen(7)).toEqual([["in", 1]]);
-  expect(seen(8)).toEqual([]);
+  // Frames are clip-relative: clip_a is out over 22..29, clip_b is in over 0..7. Outside, a module
+  // rests where it is invisible: out at 0 before its window, in at 1 after it.
+  expect(seen(21)).toEqual([["out", 0], ["in", 1]]);
+  expect(seen(22)).toEqual([["out", 0], ["in", 1]]);
+  expect(seen(29)).toEqual([["out", 1], ["in", 1]]);
+  expect(seen(0)).toEqual([["out", 0], ["in", 0]]);
+  expect(seen(7)).toEqual([["out", 0], ["in", 1]]);
+  expect(seen(8)).toEqual([["out", 0], ["in", 1]]);
   // A module never moves a clip: the sequences carry the document's own timing.
   currentFrame.value = 0;
   render(
@@ -1304,6 +1305,24 @@ test("transition wraps only the window around a hard cut", () => {
   };
   expect(timing("clip_a")).toEqual(["0", "30"]);
   expect(timing("clip_b")).toEqual(["30", "30"]);
+});
+
+test("the media never remounts when a transition window opens or closes", () => {
+  const document = cutDocument();
+  const tree = () => (
+    <StyleSlotsProvider modules={slotTransition}>
+      <AdvancedTimelineComposition document={document} previewSources={TYPED_SOURCES} />
+    </StyleSlotsProvider>
+  );
+  currentFrame.value = 21;
+  const view = render(tree());
+  const mounted = mediaProps.mounts;
+  expect(mounted).toBeGreaterThan(0);
+  for (const frame of [22, 29, 30, 37, 38, 3, 8]) {
+    currentFrame.value = frame;
+    view.rerender(tree());
+  }
+  expect(mediaProps.mounts).toBe(mounted);
 });
 
 test("a clip that is not on a hard cut gets no transition", () => {

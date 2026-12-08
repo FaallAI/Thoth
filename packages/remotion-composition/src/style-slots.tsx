@@ -19,21 +19,22 @@ export function useSlot<K extends keyof StyleModules>(name: K): StyleModules[K] 
   return useContext(StyleSlotsContext)[name];
 }
 
+/** Slots already reported, so one broken module warns once per process, not once per frame. */
+const WARNED = new Set<SlotName>();
+
 /** Draws `fallback` after its children throw, and says so once. */
 export class SlotBoundary extends Component<
   { name: SlotName; fallback: ReactNode; children: ReactNode },
   { failed: boolean }
 > {
   override state = { failed: false };
-  private warned = false;
-
   static getDerivedStateFromError() {
     return { failed: true };
   }
 
   override componentDidCatch() {
-    if (this.warned) return;
-    this.warned = true;
+    if (WARNED.has(this.props.name)) return;
+    WARNED.add(this.props.name);
     console.warn("style_slot_failed", this.props.name);
   }
 

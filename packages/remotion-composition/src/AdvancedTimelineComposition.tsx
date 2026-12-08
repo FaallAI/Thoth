@@ -524,8 +524,8 @@ function hardCuts(clips: readonly TimelineClip[]): Map<string, Cut> {
 }
 
 /**
- * Draws a style's transition module around the clip's last or first frames at a hard cut. Without
- * a module the clip draws as it always did; the clip's timing is never touched.
+ * Draws a style's transition module around a clip that meets a hard cut, animating over its last or
+ * first 8 frames. Without a module the clip draws as it always did; the clip's timing is never touched.
  */
 function CutWindow({ cut, duration, children }: { cut: Cut; duration: number; children: ReactNode }) {
   const Transition = useSlot("transition");
@@ -533,9 +533,10 @@ function CutWindow({ cut, duration, children }: { cut: Cut; duration: number; ch
   if (!Transition) return <>{children}</>;
   const size = TRANSITION_WINDOW_FRAMES;
   const last = duration - size;
-  const side = cut.out && frame >= last ? "out" : cut.in && frame < size ? "in" : null;
-  if (!side) return <>{children}</>;
-  const progress = (side === "out" ? frame - last : frame) / (size - 1);
+  // The module stays mounted for the whole clip, so the media inside it never remounts at a window
+  // edge; outside the windows it rests at its neutral progress (in: 1, out: 0).
+  const side = cut.out && frame >= last ? "out" : cut.in ? "in" : "out";
+  const progress = side === "out" ? Math.max(0, frame - last) / (size - 1) : Math.min(frame, size - 1) / (size - 1);
   return (
     <Slotted
       name="transition"
