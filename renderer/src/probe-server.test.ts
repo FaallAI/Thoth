@@ -176,7 +176,9 @@ describe("the probe surface", () => {
       { modules: { caption: CAPTION }, extra: true },
       { modules: { caption: CAPTION }, sha256: { caption: sha256(CAPTION) } },
       { modules: { subtitle: CAPTION } },
-      { modules: { __proto__: CAPTION } },
+      // Raw JSON, so `__proto__` arrives as an own key rather than a prototype.
+      `{"modules":{"__proto__":${JSON.stringify(CAPTION)}}}`,
+      `{"modules":{"caption":${JSON.stringify(CAPTION)}},"__proto__":{}}`,
       { modules: { caption: 42 } },
       { modules: { caption: "x".repeat(20_001) } },
       {
@@ -290,6 +292,86 @@ describe("the probe surface", () => {
     release();
     expect((await (await first).json()).ok).toBe(true);
     expect(requests).toHaveLength(1);
+  });
+
+  test("a check waits its turn too: one request at a time, whichever route", async () => {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { engine, requests } = fakeEngine({ gate });
+    let checks = 0;
+    let releaseCheck = () => {};
+    const checking = new Promise<void>((resolve) => {
+      releaseCheck = resolve;
+    });
+    const handle = createProbeHandler({
+      credential: CREDENTIAL,
+      engine,
+      check: async (modules) => {
+        checks += 1;
+        // The probe's own gate passes at once; a /check holds until released.
+        if (checks > 1) await checking;
+        return fastCheck(modules);
+      },
+    });
+
+    const probing = handle(post("/probe", { modules: { caption: CAPTION } }));
+    while (requests.length === 0) await Bun.sleep(5);
+    const duringProbe = await handle(post("/check", { modules: { caption: CAPTION } }));
+    expect(duringProbe.status).toBe(429);
+    expect(await duringProbe.json()).toEqual({ code: "probe_busy" });
+    release();
+    expect((await (await probing).json()).ok).toBe(true);
+
+    const first = handle(post("/check", { modules: { caption: CAPTION } }));
+    while (checks < 2) await Bun.sleep(5);
+    for (const path of ["/check", "/probe"]) {
+      const response = await handle(post(path, { modules: { caption: CAPTION } }));
+      expect(response.status).toBe(429);
+    }
+    releaseCheck();
+    expect((await first).status).toBe(200);
+    expect(requests).toHaveLength(1);
+  });
+
+  test("a gate that throws answers a fixed code, and its detail stays on the server", async () => {
+    const logged: string[] = [];
+    const { engine, requests } = fakeEngine();
+    const handle = createProbeHandler({
+      credential: CREDENTIAL,
+      engine,
+      check: async () => {
+        throw new Error("EMFILE: too many open files, open '/opt/thoth/renderer/src/style-gate.ts'");
+      },
+      log: (code, error) => logged.push(`${code} ${String(error)}`),
+    });
+    for (const [path, code] of [
+      ["/check", "probe_check_failed"],
+      ["/probe", "probe_gate_failed"],
+    ] as const) {
+      const response = await handle(post(path, { modules: { caption: CAPTION } }));
+      expect(response.status).toBe(500);
+      expect(response.headers.get("Content-Type")).toBe("application/json");
+      const text = await response.text();
+      expect(JSON.parse(text)).toEqual({ ok: false, error: code });
+      expect(text).not.toContain("/opt/");
+      expect(text).not.toContain("EMFILE");
+    }
+    expect(logged).toHaveLength(2);
+    expect(logged[0]).toStartWith("probe_check_failed Error: EMFILE");
+    expect(logged[1]).toStartWith("probe_gate_failed Error: EMFILE");
+    // The second answered 500, not 429: a failed check gives its slot back.
+    expect(requests).toHaveLength(0);
+  });
+
+  test("neither server ever serves Bun's development error page", async () => {
+    // That page carries source and paths; both servers must opt out of it explicitly.
+    for (const file of ["probe-server.ts", "server.ts"]) {
+      const source = await Bun.file(new URL(`./${file}`, import.meta.url)).text();
+      const serve = source.slice(source.indexOf("Bun.serve({"));
+      expect(serve.slice(0, serve.indexOf("});"))).toContain("development: false");
+    }
   });
 
   test("probe mode serves no render dispatch routes", async () => {

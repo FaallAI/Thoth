@@ -51,7 +51,11 @@ export type ProbeDeps = {
   /** The gate; the default runs it with the type check. */
   readonly check?: Check;
   readonly wallSeconds?: number;
+  /** Where a failure's detail goes: the server's own stream, never a reply. */
+  readonly log?: (code: ProbeFailure, error: unknown) => void;
 };
+
+export type ProbeFailure = "probe_check_failed" | "probe_gate_failed" | "probe_render_failed";
 
 const INVALID = { code: "probe_request_invalid" } as const;
 
@@ -85,6 +89,7 @@ async function parseModules(request: Request): Promise<Modules | null> {
 export function createProbeHandler(deps: ProbeDeps): (request: Request) => Promise<Response> {
   const check: Check = deps.check ?? ((modules) => checkPackage(modules));
   const wallMs = (deps.wallSeconds ?? PROBE_WALL_SECONDS) * 1000;
+  const log = deps.log ?? ((code: ProbeFailure, error: unknown) => console.error(`probe_degraded ${code}`, error));
   let busy = false;
 
   /** Stage the modules, render the fixture, and read back what it drew; the directory always goes. */
@@ -136,7 +141,13 @@ export function createProbeHandler(deps: ProbeDeps): (request: Request) => Promi
 
   /** Answers at the wall limit; the slot stays taken until the render has really stopped. */
   async function probe(modules: Modules, release: (after: Promise<unknown>) => void): Promise<Response> {
-    const gate = await check(modules as Record<string, string>);
+    let gate: Record<string, GateResult>;
+    try {
+      gate = await check(modules as Record<string, string>);
+    } catch (error) {
+      log("probe_gate_failed", error);
+      return json(500, { ok: false, error: "probe_gate_failed" });
+    }
     if (Object.values(gate).some((result) => !result.ok)) return json(200, { ok: false, gate });
     const sha256 = Object.fromEntries(
       Object.entries(gate).map(([slot, result]) => [slot, (result as { sha256: string }).sha256]),
@@ -179,18 +190,22 @@ export function createProbeHandler(deps: ProbeDeps): (request: Request) => Promi
       return json(404, { code: "renderer_route_unknown" });
     }
 
-    if (pathname === "/check") {
-      const modules = await parseModules(request);
-      return modules ? json(200, await check(modules as Record<string, string>)) : json(422, INVALID);
-    }
-
-    // Taken before the first await, so two requests can never both pass this line.
+    // One request at a time, checks included, so concurrent type checks cannot pile up. Taken
+    // before the first await, so two requests can never both pass this line.
     if (busy) return json(429, { code: "probe_busy" });
     busy = true;
     let rendering = false;
     try {
       const modules = await parseModules(request);
       if (!modules) return json(422, INVALID);
+      if (pathname === "/check") {
+        try {
+          return json(200, await check(modules as Record<string, string>));
+        } catch (error) {
+          log("probe_check_failed", error);
+          return json(500, { ok: false, error: "probe_check_failed" });
+        }
+      }
       return await probe(modules, (stopped) => {
         // From here the render owns the slot, and frees it when it has really stopped.
         rendering = true;
@@ -198,7 +213,8 @@ export function createProbeHandler(deps: ProbeDeps): (request: Request) => Promi
           busy = false;
         });
       });
-    } catch {
+    } catch (error) {
+      log("probe_render_failed", error);
       return json(200, { ok: false, error: "probe_render_failed" });
     } finally {
       if (!rendering) busy = false;
@@ -214,6 +230,8 @@ export function startProbeServer(config: ProbeConfig): void {
     maxRequestBodySize: PROBE_BODY_MAX_BYTES,
     // A probe answers only when it is done; Bun's default 10 s idle limit would cut it off.
     idleTimeout: 255,
+    // Never Bun's development error page, which carries source and paths.
+    development: false,
     fetch: createProbeHandler({ credential: config.credential, engine: createRemotionEngine() }),
   });
 }

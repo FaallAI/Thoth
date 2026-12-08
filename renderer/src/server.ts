@@ -638,6 +638,8 @@ if (import.meta.main && loadRendererMode(process.env) === "probe") {
     port: config.port,
     // The renderer is reachable only on the private network, never published.
     hostname: "0.0.0.0",
+    // Never Bun's development error page, which carries source and paths.
+    development: false,
     fetch: createFetchHandler(execution, config.credential),
   });
 }

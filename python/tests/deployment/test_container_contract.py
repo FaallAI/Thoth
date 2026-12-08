@@ -53,7 +53,7 @@ def test_dockerignore_excludes_sensitive_and_generated_inputs() -> None:
     negations = {pattern for pattern in patterns if pattern.startswith("!")}
     assert negations == {
         "!packages/remotion-composition/releases/**",
-        "!packages/remotion-composition/probes/**",
+        "!packages/remotion-composition/probes/*/assets/**",
         "!assets/sfx/**",
         "!assets/asset_catalog.json",
     }

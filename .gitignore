@@ -106,7 +106,7 @@ api_key.txt
 !packages/remotion-composition/releases/**
 
 # The style probe's fixture media (plan 2026-12-08, Task 5).
-!packages/remotion-composition/probes/**
+!packages/remotion-composition/probes/*/assets/**
 
 # Committed attribution frames: real repost/original frames the ORB matcher test reads.
 !python/tests/fixtures/attribution/frames/**

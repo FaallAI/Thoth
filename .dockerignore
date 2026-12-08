@@ -62,4 +62,4 @@ test
 !packages/remotion-composition/releases/**
 
 # The style probe renders its own small fixture, media included (plan 2026-12-08).
-!packages/remotion-composition/probes/**
+!packages/remotion-composition/probes/*/assets/**
