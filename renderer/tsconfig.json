@@ -26,5 +26,6 @@
       "react/*": ["./node_modules/@types/react/*"]
     }
   },
-  "include": ["src", "scripts", "../packages/remotion-composition/src/font-assets.d.ts"]
+  "include": ["src", "scripts", "../packages/remotion-composition/src/font-assets.d.ts"],
+  "exclude": ["src/style-gate-fixtures"]
 }
