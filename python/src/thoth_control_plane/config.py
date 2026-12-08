@@ -197,6 +197,7 @@ class Settings(BaseSettings):
         "THOTH_SMTP_FROM",
         "THOTH_XENDIT_SECRET_KEY",
         "THOTH_XENDIT_CALLBACK_TOKEN",
+        "THOTH_RENDERER_SANDBOX_CREDENTIAL",
         mode="before",
     )
     @classmethod

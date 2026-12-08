@@ -18,7 +18,7 @@ services:
       THOTH_RENDERER_INTERNAL_CREDENTIAL: ${THOTH_RENDERER_INTERNAL_CREDENTIAL:?set THOTH_RENDERER_INTERNAL_CREDENTIAL}
       THOTH_RENDERER_VERSION: ${THOTH_RENDERER_VERSION:-remotion-4.0.548}
       THOTH_RENDERER_SANDBOX_URL: http://remotion-renderer-sandbox:8080
-      THOTH_RENDERER_SANDBOX_CREDENTIAL: ${THOTH_RENDERER_SANDBOX_CREDENTIAL:?set THOTH_RENDERER_SANDBOX_CREDENTIAL}
+      THOTH_RENDERER_SANDBOX_CREDENTIAL: ${THOTH_RENDERER_SANDBOX_CREDENTIAL:-}
     # Merged with the base stack's stage1-private: api is the only service on both.
     networks: [renderer-internal]
 
@@ -54,11 +54,14 @@ services:
   # The style probe: the same image in probe mode, where untrusted slot code runs. It
   # checks and renders a slot for the control plane and holds nothing else.
   remotion-renderer-sandbox:
+    # Opt-in: `--profile style-sandbox`, once THOTH_RENDERER_SANDBOX_CREDENTIAL is set. Without it
+    # the stack starts as before and the style probe answers 503 (style_probe_unavailable).
+    profiles: [style-sandbox]
     image: ${THOTH_RENDERER_IMAGE:?set digest-qualified THOTH_RENDERER_IMAGE}
     user: "10001:10001"
     environment:
       THOTH_RENDERER_MODE: probe
-      THOTH_RENDERER_SANDBOX_CREDENTIAL: ${THOTH_RENDERER_SANDBOX_CREDENTIAL:?set THOTH_RENDERER_SANDBOX_CREDENTIAL}
+      THOTH_RENDERER_SANDBOX_CREDENTIAL: ${THOTH_RENDERER_SANDBOX_CREDENTIAL:-}
       THOTH_RENDERER_PORT: "8080"
     healthcheck:
       test:
@@ -86,7 +89,8 @@ services:
 #   THOTH_RENDERER_INTERNAL_CREDENTIAL: api and remotion-renderer. It opens api's
 #     /internal/render-jobs routes (bundle, assets, output, events) and the renderer.
 #   THOTH_RENDERER_SANDBOX_CREDENTIAL: api and remotion-renderer-sandbox. It opens only
-#     the sandbox's /check and /probe, and reaches nothing in api.
+#     the sandbox's /check and /probe, and reaches nothing in api. Optional: empty leaves
+#     the probe unavailable; the sandbox runs only under the style-sandbox profile.
 # Neither renderer holds a creator API key, database or provider secret.
 networks:
   renderer-internal:

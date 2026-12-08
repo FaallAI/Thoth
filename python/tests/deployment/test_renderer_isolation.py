@@ -35,7 +35,9 @@ def test_sandbox_is_hardened() -> None:
     # Its own secret: the internal credential opens api's /internal routes; probe never calls them.
     assert "THOTH_RENDERER_INTERNAL_CREDENTIAL" not in sandbox["environment"]
     assert "THOTH_RENDERER_INTERNAL_CREDENTIAL" not in str(sandbox["healthcheck"])
-    reference = "${THOTH_RENDERER_SANDBOX_CREDENTIAL:?set THOTH_RENDERER_SANDBOX_CREDENTIAL}"
+    # Optional: an installation without the secret still starts; the probe is just off.
+    reference = "${THOTH_RENDERER_SANDBOX_CREDENTIAL:-}"
+    assert sandbox["profiles"] == ["style-sandbox"]
     assert sandbox["environment"]["THOTH_RENDERER_SANDBOX_CREDENTIAL"] == reference
     assert _compose()["services"]["api"]["environment"]["THOTH_RENDERER_SANDBOX_CREDENTIAL"] == (
         reference
@@ -112,3 +114,21 @@ def test_the_sandbox_gateway_needs_its_own_credential(gateway) -> None:
 
     assert isinstance(built(), UnavailableStyleSandboxGateway)
     assert isinstance(built(THOTH_RENDERER_SANDBOX_CREDENTIAL="s" * 32), HttpStyleSandboxGateway)
+
+
+def test_an_empty_sandbox_credential_leaves_the_probe_off(gateway) -> None:
+    from thoth_control_plane.infrastructure.style_sandbox_gateway import (
+        UnavailableStyleSandboxGateway,
+    )
+
+    settings = Settings(
+        THOTH_CONTROL_PLANE_API_KEY="k",
+        THOTH_RENDERER_INTERNAL_CREDENTIAL="i" * 32,
+        THOTH_RENDERER_INTERNAL_URL="http://r:8080",
+        THOTH_RENDERER_SANDBOX_URL="http://s:8080",
+        THOTH_RENDERER_SANDBOX_CREDENTIAL="",
+    )
+    assert settings.THOTH_RENDERER_SANDBOX_CREDENTIAL is None
+    assert isinstance(
+        create_app(settings, gateway).state.style_sandbox_gateway, UnavailableStyleSandboxGateway
+    )

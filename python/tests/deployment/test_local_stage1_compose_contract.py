@@ -391,10 +391,14 @@ def test_enabling_only_one_half_of_the_renderer_pair_fails_closed() -> None:
 
     assert overlay.count("${THOTH_RENDERER_IMAGE:?") == 2
     assert overlay.count("${THOTH_RENDERER_INTERNAL_CREDENTIAL:?") == 2
-    assert overlay.count("${THOTH_RENDERER_SANDBOX_CREDENTIAL:?") == 2
+    assert overlay.count("${THOTH_RENDERER_SANDBOX_CREDENTIAL:-}") == 2
+    assert "${THOTH_RENDERER_SANDBOX_CREDENTIAL:?" not in overlay
     assert "THOTH_RENDERER_INTERNAL_URL: ${" not in overlay
     # A default would let half a pair through as a working-looking stack.
-    assert set(re.findall(r"\$\{([A-Z_]+):-", overlay)) == {"THOTH_RENDERER_VERSION"}
+    assert set(re.findall(r"\$\{([A-Z_]+):-", overlay)) == {
+        "THOTH_RENDERER_VERSION",
+        "THOTH_RENDERER_SANDBOX_CREDENTIAL",
+    }
 
 
 def test_renderer_runs_unprivileged_on_a_digest_and_the_private_network_only() -> None:
