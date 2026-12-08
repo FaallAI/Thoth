@@ -503,6 +503,121 @@ def _render(summary: dict[str, Any]) -> None:
     typer.echo(json.dumps(summary, indent=2, sort_keys=True, default=str))
 
 
+styles_app = typer.Typer(no_args_is_help=True)
+app.add_typer(styles_app, name="styles")
+
+
+def _styles_client(token: str) -> httpx.Client:
+    base_url = os.environ.get("THOTH_CONTROL_PLANE_URL", "http://localhost:8000").rstrip("/")
+    return httpx.Client(
+        base_url=f"{base_url}/api/v1", headers={"Authorization": f"Bearer {token}"}, timeout=300
+    )
+
+
+def _read_package(package_dir: Path) -> dict[str, Any]:
+    """The request body for a style package; only the three known inputs are read, no symlinks."""
+    from thoth_control_plane.application.styles import StyleTemplateBody
+    from thoth_control_plane.domain.style_templates import MAX_PACKAGE_BYTES, MAX_SLOT_BYTES
+
+    root = package_dir.resolve()
+
+    def read(path: Path) -> str:
+        if (
+            path.is_symlink()
+            or not path.is_file()
+            or path.resolve().parent
+            not in (
+                root,
+                root / "slots",
+            )
+        ):
+            raise typer.BadParameter(f"{path.name}: not a regular file inside the package")
+        return path.read_text(encoding="utf-8")
+
+    if not (root / "template.json").exists():
+        raise typer.BadParameter("template.json is missing")
+    try:
+        body = json.loads(read(root / "template.json"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as error:
+        raise typer.BadParameter(f"template.json: {error}") from None
+    if not isinstance(body, dict) or "slots" in body:
+        raise typer.BadParameter("template.json must be an object without slots")
+    slots: dict[str, dict[str, str]] = {}
+    slot_dir = root / "slots"
+    names = (
+        {p.name for p in slot_dir.iterdir()}
+        if slot_dir.is_dir() and not slot_dir.is_symlink()
+        else set()
+    )
+    allowed = {"caption", "heading", "emphasis", "transition", "background"}
+    for filename in sorted(names):
+        stem, _, ext = filename.rpartition(".")
+        if ext != "tsx" or stem not in allowed:
+            raise typer.BadParameter(f"slots/{filename}: not one of {sorted(allowed)}.tsx")
+        source = read(slot_dir / filename)
+        if len(source.encode("utf-8")) > MAX_SLOT_BYTES:
+            raise typer.BadParameter(f"slots/{filename}: over {MAX_SLOT_BYTES} bytes")
+        slots[stem] = {"source": source}
+    if sum(len(s["source"].encode("utf-8")) for s in slots.values()) > MAX_PACKAGE_BYTES:
+        raise typer.BadParameter(f"package is over {MAX_PACKAGE_BYTES} bytes")
+    if (root / "rules.md").exists():
+        body["rules"] = read(root / "rules.md")
+    body["slots"] = slots
+    try:
+        StyleTemplateBody.model_validate(body)
+    except ValidationError as error:
+        keys = ", ".join(".".join(str(p) for p in e["loc"]) for e in error.errors())
+        raise typer.BadParameter(f"template.json is not a valid style body: {keys}") from None
+    return body
+
+
+@styles_app.command("probe")
+def styles_probe(
+    package_dir: Path,
+    template_id: Annotated[str | None, typer.Option("--template-id")] = None,
+    workspace_token_env: Annotated[str, typer.Option("--workspace-token-env")] = "THOTH_TOKEN",
+) -> None:
+    """Save a style package, probe each of its slots and report; approval stays in the UI."""
+    body = _read_package(package_dir)
+    token = os.environ.get(workspace_token_env, "")
+    if not token:
+        raise typer.BadParameter(f"{workspace_token_env} must be set")
+    failed = False
+    with _styles_client(token) as client:
+
+        def call(method: str, path: str, **kwargs: Any) -> dict[str, Any]:
+            response = client.request(method, path, **kwargs)
+            if response.is_error:
+                try:
+                    detail = response.json().get("detail", "")
+                except ValueError:
+                    detail = ""
+                typer.echo(f"{method} {path}: HTTP {response.status_code} {detail}", err=True)
+                raise typer.Exit(1)
+            return response.json()
+
+        if template_id is None:
+            template = call("POST", "/styles", json=body)
+        else:
+            current = call("GET", f"/styles/{template_id}")
+            template = call(
+                "PUT",
+                f"/styles/{template_id}",
+                json={**body, "base_revision": current["revision"]},
+            )
+        template_id = template["template_id"]
+        for slot in body["slots"]:
+            template = call("POST", f"/styles/{template_id}/slots/{slot}/probe")
+            module = template["slots"][slot]
+            typer.echo(f"{slot}: {module['status']}")
+            for error in module.get("gate_errors", []):
+                typer.echo(f"  {error}")
+            failed = failed or module["status"] == "failed"
+    typer.echo(f"template: {template_id}")
+    if failed:
+        raise typer.Exit(1)
+
+
 @workflow_app.command("backfill")
 def workflows_backfill() -> None:
     """Create run rows for workflows that already have reports; idempotent; counts only."""
