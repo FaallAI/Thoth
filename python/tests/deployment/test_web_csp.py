@@ -68,6 +68,13 @@ def test_the_dashboard_policy_only_gains_the_preview_frame() -> None:
     assert 'X-Frame-Options "DENY"' in DASHBOARD
 
 
+def test_the_dashboard_frames_only_the_preview_frame_origin() -> None:
+    # The frame may navigate only where this allows, so a second origin widens what a hostile
+    # slot module can reach (the navigation residual). Keep it to the one frame origin.
+    frame_src = _directives(_csp(DASHBOARD))["frame-src"]
+    assert frame_src == ["{$THOTH_PREVIEW_FRAME_ORIGIN:http://127.0.0.1:8089}"]
+
+
 def test_frame_csp_blocks_the_network_and_embeds_only_in_the_dashboard() -> None:
     assert _csp(FRAME_HEADERS) == FRAME_CSP
     directives = _directives(_csp(FRAME_HEADERS))
