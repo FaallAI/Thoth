@@ -3441,6 +3441,233 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HarnessEstimate": {
+        "additionalProperties": false,
+        "properties": {
+          "default_cap_usd": {
+            "default": 5.0,
+            "title": "Default Cap Usd",
+            "type": "number"
+          },
+          "estimate_usd": {
+            "title": "Estimate Usd",
+            "type": "number"
+          },
+          "max_cap_usd": {
+            "default": 50.0,
+            "title": "Max Cap Usd",
+            "type": "number"
+          },
+          "min_cap_usd": {
+            "default": 0.5,
+            "title": "Min Cap Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "estimate_usd"
+        ],
+        "title": "HarnessEstimate",
+        "type": "object"
+      },
+      "HarnessEstimateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "base_template_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Template Id"
+          },
+          "kind": {
+            "enum": [
+              "create",
+              "edit"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "prompt": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Prompt",
+            "type": "string"
+          },
+          "provider_id": {
+            "title": "Provider Id",
+            "type": "string"
+          },
+          "template_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Id"
+          }
+        },
+        "required": [
+          "kind",
+          "prompt",
+          "provider_id",
+          "model_id"
+        ],
+        "title": "HarnessEstimateRequest",
+        "type": "object"
+      },
+      "HarnessEvent": {
+        "additionalProperties": false,
+        "description": "One line of a run's log.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "message",
+              "tool",
+              "check",
+              "probe",
+              "critique",
+              "saved",
+              "error",
+              "finish"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "kind"
+        ],
+        "title": "HarnessEvent",
+        "type": "object"
+      },
+      "HarnessModel": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "provider_id": {
+            "title": "Provider Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider_id",
+          "model_id",
+          "label"
+        ],
+        "title": "HarnessModel",
+        "type": "object"
+      },
+      "HarnessRunRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "base_template_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Template Id"
+          },
+          "cap_usd": {
+            "default": 5.0,
+            "maximum": 50.0,
+            "minimum": 0.5,
+            "title": "Cap Usd",
+            "type": "number"
+          },
+          "confirmed_estimate_usd": {
+            "minimum": 0.0,
+            "title": "Confirmed Estimate Usd",
+            "type": "number"
+          },
+          "kind": {
+            "enum": [
+              "create",
+              "edit"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "prompt": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Prompt",
+            "type": "string"
+          },
+          "provider_id": {
+            "title": "Provider Id",
+            "type": "string"
+          },
+          "template_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Id"
+          }
+        },
+        "required": [
+          "kind",
+          "prompt",
+          "provider_id",
+          "model_id",
+          "confirmed_estimate_usd"
+        ],
+        "title": "HarnessRunRequest",
+        "type": "object"
+      },
       "Inbox": {
         "additionalProperties": false,
         "properties": {
@@ -10684,6 +10911,155 @@
           "summary"
         ],
         "title": "StyleGenerateResult",
+        "type": "object"
+      },
+      "StyleHarnessRun": {
+        "additionalProperties": false,
+        "properties": {
+          "base_revision": {
+            "title": "Base Revision",
+            "type": "integer"
+          },
+          "cap_usd": {
+            "title": "Cap Usd",
+            "type": "number"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "estimate_usd": {
+            "title": "Estimate Usd",
+            "type": "number"
+          },
+          "events": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/HarnessEvent"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "failure_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Code"
+          },
+          "kind": {
+            "enum": [
+              "create",
+              "edit"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "preview": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "enum": [
+                "caption",
+                "heading",
+                "emphasis",
+                "transition",
+                "background"
+              ]
+            },
+            "title": "Preview",
+            "type": "object"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          },
+          "provider_id": {
+            "title": "Provider Id",
+            "type": "string"
+          },
+          "result_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Revision"
+          },
+          "rounds": {
+            "default": 0,
+            "title": "Rounds",
+            "type": "integer"
+          },
+          "run_id": {
+            "pattern": "^shr_[0-9a-f]{24}$",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "spent_usd": {
+            "default": 0,
+            "title": "Spent Usd",
+            "type": "number"
+          },
+          "status": {
+            "default": "running",
+            "enum": [
+              "running",
+              "finished",
+              "stopped_cap",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "default": "",
+            "title": "Summary",
+            "type": "string"
+          },
+          "template_id": {
+            "title": "Template Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "workspace_id": {
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "workspace_id",
+          "template_id",
+          "kind",
+          "prompt",
+          "base_revision",
+          "provider_id",
+          "model_id",
+          "cap_usd",
+          "estimate_usd",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "StyleHarnessRun",
         "type": "object"
       },
       "StylePreset": {
@@ -21743,6 +22119,278 @@
         "summary": "Generate Template"
       }
     },
+    "/api/v1/styles/harness/estimate": {
+      "post": {
+        "operationId": "harness_estimate_api_v1_styles_harness_estimate_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HarnessEstimateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HarnessEstimate"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Harness Estimate"
+      }
+    },
+    "/api/v1/styles/harness/models": {
+      "get": {
+        "operationId": "harness_models_api_v1_styles_harness_models_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HarnessModel"
+                  },
+                  "title": "Response Harness Models Api V1 Styles Harness Models Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Harness Models"
+      }
+    },
+    "/api/v1/styles/harness/runs": {
+      "post": {
+        "operationId": "harness_start_api_v1_styles_harness_runs_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HarnessRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StyleHarnessRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Harness Start"
+      }
+    },
+    "/api/v1/styles/harness/runs/{run_id}": {
+      "get": {
+        "operationId": "harness_run_api_v1_styles_harness_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StyleHarnessRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Harness Run"
+      }
+    },
+    "/api/v1/styles/harness/runs/{run_id}/cancel": {
+      "post": {
+        "operationId": "harness_cancel_api_v1_styles_harness_runs__run_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StyleHarnessRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Harness Cancel"
+      }
+    },
     "/api/v1/styles/{template_id}": {
       "delete": {
         "description": "Archive every revision; drafts that use the template keep narrating with it.",
@@ -22068,6 +22716,66 @@
           }
         },
         "summary": "Duplicate Template"
+      }
+    },
+    "/api/v1/styles/{template_id}/harness/runs": {
+      "get": {
+        "operationId": "harness_runs_api_v1_styles__template_id__harness_runs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,127}$",
+              "title": "Template Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StyleHarnessRun"
+                  },
+                  "title": "Response Harness Runs Api V1 Styles  Template Id  Harness Runs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Harness Runs"
       }
     },
     "/api/v1/styles/{template_id}/slots/{slot}/approve": {

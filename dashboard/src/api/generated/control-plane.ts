@@ -1793,6 +1793,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/styles/harness/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Harness Estimate */
+        post: operations["harness_estimate_api_v1_styles_harness_estimate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/styles/harness/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Harness Models */
+        get: operations["harness_models_api_v1_styles_harness_models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/styles/harness/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Harness Start */
+        post: operations["harness_start_api_v1_styles_harness_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/styles/harness/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Harness Run */
+        get: operations["harness_run_api_v1_styles_harness_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/styles/harness/runs/{run_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Harness Cancel */
+        post: operations["harness_cancel_api_v1_styles_harness_runs__run_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/styles/{template_id}": {
         parameters: {
             query?: never;
@@ -1849,6 +1934,23 @@ export interface paths {
         put?: never;
         /** Duplicate Template */
         post: operations["duplicate_template_api_v1_styles__template_id__duplicate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/styles/{template_id}/harness/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Harness Runs */
+        get: operations["harness_runs_api_v1_styles__template_id__harness_runs_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3386,6 +3488,101 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HarnessEstimate */
+        HarnessEstimate: {
+            /**
+             * Default Cap Usd
+             * @default 5
+             */
+            default_cap_usd: number;
+            /** Estimate Usd */
+            estimate_usd: number;
+            /**
+             * Max Cap Usd
+             * @default 50
+             */
+            max_cap_usd: number;
+            /**
+             * Min Cap Usd
+             * @default 0.5
+             */
+            min_cap_usd: number;
+        };
+        /** HarnessEstimateRequest */
+        HarnessEstimateRequest: {
+            /** Base Template Id */
+            base_template_id?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "create" | "edit";
+            /** Model Id */
+            model_id: string;
+            /** Prompt */
+            prompt: string;
+            /** Provider Id */
+            provider_id: string;
+            /** Template Id */
+            template_id?: string | null;
+        };
+        /**
+         * HarnessEvent
+         * @description One line of a run's log.
+         */
+        HarnessEvent: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "message" | "tool" | "check" | "probe" | "critique" | "saved" | "error" | "finish";
+            /** Revision */
+            revision?: number | null;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+        };
+        /** HarnessModel */
+        HarnessModel: {
+            /** Label */
+            label: string;
+            /** Model Id */
+            model_id: string;
+            /** Provider Id */
+            provider_id: string;
+        };
+        /** HarnessRunRequest */
+        HarnessRunRequest: {
+            /** Base Template Id */
+            base_template_id?: string | null;
+            /**
+             * Cap Usd
+             * @default 5
+             */
+            cap_usd: number;
+            /** Confirmed Estimate Usd */
+            confirmed_estimate_usd: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "create" | "edit";
+            /** Model Id */
+            model_id: string;
+            /** Prompt */
+            prompt: string;
+            /** Provider Id */
+            provider_id: string;
+            /** Template Id */
+            template_id?: string | null;
         };
         /** Inbox */
         Inbox: {
@@ -5877,6 +6074,76 @@ export interface components {
         StyleGenerateResult: {
             summary: components["schemas"]["StyleSummary"];
             template: components["schemas"]["StyleTemplate"];
+        };
+        /** StyleHarnessRun */
+        StyleHarnessRun: {
+            /** Base Revision */
+            base_revision: number;
+            /** Cap Usd */
+            cap_usd: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Estimate Usd */
+            estimate_usd: number;
+            /**
+             * Events
+             * @default []
+             */
+            events: components["schemas"]["HarnessEvent"][];
+            /** Failure Code */
+            failure_code?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "create" | "edit";
+            /** Model Id */
+            model_id: string;
+            /** Preview */
+            preview?: {
+                [key: string]: string;
+            };
+            /** Prompt */
+            prompt: string;
+            /** Provider Id */
+            provider_id: string;
+            /** Result Revision */
+            result_revision?: number | null;
+            /**
+             * Rounds
+             * @default 0
+             */
+            rounds: number;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Spent Usd
+             * @default 0
+             */
+            spent_usd: number;
+            /**
+             * Status
+             * @default running
+             * @enum {string}
+             */
+            status: "running" | "finished" | "stopped_cap" | "failed" | "cancelled";
+            /**
+             * Summary
+             * @default
+             */
+            summary: string;
+            /** Template Id */
+            template_id: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Workspace Id */
+            workspace_id: string;
         };
         /** StylePreset */
         StylePreset: {
@@ -11302,6 +11569,173 @@ export interface operations {
             };
         };
     };
+    harness_estimate_api_v1_styles_harness_estimate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HarnessEstimateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HarnessEstimate"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    harness_models_api_v1_styles_harness_models_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HarnessModel"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    harness_start_api_v1_styles_harness_runs_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HarnessRunRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StyleHarnessRun"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    harness_run_api_v1_styles_harness_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StyleHarnessRun"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    harness_cancel_api_v1_styles_harness_runs__run_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StyleHarnessRun"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_template_api_v1_styles__template_id__get: {
         parameters: {
             query?: never;
@@ -11478,6 +11912,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StyleTemplateView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    harness_runs_api_v1_styles__template_id__harness_runs_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StyleHarnessRun"][];
                 };
             };
             /** @description Validation Error */

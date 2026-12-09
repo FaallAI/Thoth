@@ -140,6 +140,7 @@ from thoth_control_plane.infrastructure.studio_review_repository import (
 from thoth_control_plane.infrastructure.style_generate_gateway import (
     TemporalStyleGenerateGateway,
 )
+from thoth_control_plane.infrastructure.style_harness_gateway import TemporalStyleHarnessGateway
 from thoth_control_plane.infrastructure.style_sandbox_gateway import build_style_sandbox_gateway
 from thoth_control_plane.infrastructure.temporal_gateway import TemporalWorkflowGateway
 from thoth_control_plane.infrastructure.usage_store import UsageStore
@@ -272,6 +273,19 @@ def _style_templates(settings: Settings) -> Any:
     if database is None:
         return MemoryStyleTemplateRepository()
     return PostgresStyleTemplateRepository(database.get_secret_value())
+
+
+def _style_harness_runs(settings: Settings) -> Any:
+    """Harness runs live in the editor database; in memory without one."""
+    from thoth_control_plane.infrastructure.style_harness_repository import (
+        InMemoryStyleHarnessRunRepository,
+        StyleHarnessRunRepository,
+    )
+
+    database = settings.THOTH_EDITOR_DATABASE_URL
+    if database is None:
+        return InMemoryStyleHarnessRunRepository()
+    return StyleHarnessRunRepository(database.get_secret_value())
 
 
 def _skill_store(settings: Settings) -> Any:
@@ -440,6 +454,7 @@ def create_app(
         )
         if isinstance(resolved_gateway, TemporalWorkflowGateway):
             app.state.style_generate_gateway = TemporalStyleGenerateGateway(resolved_gateway.client)
+            app.state.style_harness_gateway = TemporalStyleHarnessGateway(resolved_gateway.client)
         # One bounded pass first, so a job left active by a restart is closed
         # rather than resumed, then the same pass on a cancellable interval.
         with contextlib.suppress(Exception):
@@ -492,6 +507,8 @@ def create_app(
     app.state.studio_import_service = StudioImportService(studio_import_repository)
     app.state.style_templates = style_templates
     app.state.style_sandbox_gateway = build_style_sandbox_gateway(settings)
+    app.state.style_harness_runs = _style_harness_runs(settings)
+    app.state.style_harness_gateway = None  # the lifespan's Temporal client sets it
     app.state.skill_store = _skill_store(settings)
     app.state.gallery_store = _gallery_store(settings)
     # Prompt to template waits for the lifespan's Temporal client (spec 2026-11-29, 4.2).
