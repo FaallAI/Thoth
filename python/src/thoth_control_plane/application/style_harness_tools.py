@@ -27,6 +27,7 @@ from thoth_control_plane.application.styles import (
     StyleTemplateRefused,
     StyleTemplateService,
     UpdateStyleTemplateRequest,
+    build_template,
 )
 from thoth_control_plane.domain.style_harness import MAX_ROUNDS, HarnessEvent, StyleHarnessRun
 from thoth_control_plane.domain.style_templates import MAX_SLOT_BYTES, SlotName
@@ -231,6 +232,8 @@ class HarnessSession:
         except _Refused as refused:
             return _answer({"error": refused.code, "detail": refused.detail[:DETAIL_LIMIT]})
         except StyleTemplateRefused as refused:
+            if refused.code == "style_revision_conflict":
+                raise  # ends the run: the loop must not save again
             return _answer({"error": refused.code, "detail": ""})
 
     # Reading the skill library.
@@ -257,13 +260,7 @@ class HarnessSession:
         if bad:
             raise _Refused("field_not_writable", ", ".join(map(str, bad)))
         merged = merge_patch(self.working.model_dump(mode="json"), patch)
-        try:
-            self.working = StyleTemplateBody.model_validate(merged, strict=False)
-        except ValidationError as error:
-            detail = "; ".join(
-                f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in error.errors()
-            )
-            raise _Refused("invalid_patch", detail) from None
+        self.working = self._accepted(merged, "invalid_patch")
         self._wrote()
         return {"ok": True}
 
@@ -283,9 +280,23 @@ class HarnessSession:
             slots[slot] = SlotSource(source=self._sized(args["source"]))
         else:
             slots[slot] = SlotSource(source=self._sized(self._edited(slot, args["edits"])))
-        self.working = self.working.model_copy(update={"slots": slots})
+        merged = self.working.model_dump(mode="json")
+        merged["slots"] = {n: {"source": s.source} for n, s in slots.items()}
+        self.working = self._accepted(merged, "invalid_arguments")
         self._wrote()
         return {"ok": True, "bytes": len(slots[slot].source.encode()) if slot in slots else 0}
+
+    def _accepted(self, merged: dict[str, Any], code: str) -> StyleTemplateBody:
+        """The body only when the domain template built from it is whole too (every beat, size)."""
+        try:
+            body = StyleTemplateBody.model_validate(merged, strict=False)
+            build_template(self._run.template_id, self.revision, "custom", body)
+        except ValidationError as error:
+            detail = "; ".join(
+                f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in error.errors()
+            )
+            raise _Refused(code, detail) from None
+        return body
 
     @staticmethod
     def _sized(source: str) -> str:
@@ -340,8 +351,8 @@ class HarnessSession:
             raise _Refused("round_limit", f"at most {MAX_ROUNDS} probes; call finish")
         if not self._checked:
             raise _Refused("check_first", "run check and fix its errors before probe")
-        self._probes += 1
         await self.save()
+        self._probes += 1
         probed = await self._templates.probe_package(self._workspace_id, self._run.template_id)
         self.revision = probed.revision
         self._probed = all(m.status == "probed" for m in probed.slots.values())

@@ -240,11 +240,43 @@ async def test_probe_reports_failure_codes(session, service) -> None:
     assert (await run(session, "critique"))["error"] == "probe_first"
 
 
-async def test_probe_surfaces_a_revision_conflict(session, service) -> None:
+async def test_a_revision_conflict_propagates_after_one_save_attempt(session, service) -> None:
     await run(session, "write_template", patch={"name": "Neon"})
     await run(session, "check")
     service.conflict = True
-    assert (await run(session, "probe"))["error"] == "style_revision_conflict"
+    with pytest.raises(StyleTemplateRefused, match="style_revision_conflict"):
+        await session.call("probe", "{}")
+    assert session.dirty and session._probes == 0
+
+
+async def test_a_probe_failing_before_the_sandbox_uses_no_round(session, service) -> None:
+    await run(session, "check")
+    assert (await run(session, "probe"))["ok"]
+    assert session._probes == 1
+    await run(session, "write_template", patch={"name": "Other"})
+    assert (await run(session, "probe"))["error"] == "check_first"
+    assert session._probes == 1
+    await run(session, "write_template", patch={"name": "Neon"})
+    await run(session, "check")
+    service.conflict = True
+    with pytest.raises(StyleTemplateRefused):
+        await session.call("probe", "{}")
+    assert session._probes == 1
+
+
+async def test_removing_a_beat_is_an_invalid_patch_and_leaves_no_bad_copy(session) -> None:
+    before = session.working
+    answer = await run(session, "write_template", patch={"beats": {"hook": None}})
+    assert answer["error"] == "invalid_patch" and "beat" in answer["detail"]
+    assert session.working == before and not session.dirty
+
+
+async def test_a_package_over_the_size_cap_is_refused(session) -> None:
+    for slot in ("heading", "emphasis", "transition"):
+        await run(session, "write_slot", slot=slot, source="x" * 20_000)
+    answer = await run(session, "write_slot", slot="background", source="y" * 20_000)
+    assert answer["error"] == "invalid_arguments" and "style_package_too_large" in answer["detail"]
+    assert "background" not in session.working.slots
 
 
 async def test_critique_needs_a_probe_and_counts_rounds(session, critic, events) -> None:
