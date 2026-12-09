@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from temporalio import activity
@@ -30,8 +31,17 @@ async def _beat() -> None:
 
 
 class StyleHarnessActivities:
-    def __init__(self, *, templates: Any, runs: Any, provider: Any, usage: Any | None) -> None:
+    def __init__(
+        self,
+        *,
+        templates: Any,
+        runs: Any,
+        provider: Any,
+        usage: Any | None,
+        wait: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    ) -> None:
         self._templates = templates
+        self._wait = wait  # a busy sandbox's backoff; the background beat runs through it
         self._runs = runs
         self._provider = provider
         self._usage = usage
@@ -66,7 +76,12 @@ class StyleHarnessActivities:
             async with heartbeating(_beat):
                 try:
                     session = await HarnessSession.open(
-                        request.workspace_id, run, self._templates, critic, events.append
+                        request.workspace_id,
+                        run,
+                        self._templates,
+                        critic,
+                        events.append,
+                        wait=self._wait,
                     )
                 except asyncio.CancelledError:
                     await self._runs.update(run.run_id, status="cancelled")

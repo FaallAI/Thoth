@@ -424,3 +424,43 @@ def test_spend_adds_up() -> None:
     spend(0.5)
     assert spend.usd == 0.75
     assert math.isclose(Spend().usd, 0.0)
+
+
+# A busy sandbox (ruling 7).
+
+
+def patient_session(service, events, waits: list) -> HarnessSession:
+    async def wait(seconds: float) -> None:
+        waits.append(seconds)
+
+    working = body(StyleTemplateBody, "export const A = 1;")
+    return HarnessSession("ws_a", RUN, service, Critic(), events.append, working, 1, wait=wait)
+
+
+async def test_a_sandbox_busy_twice_is_waited_on_and_the_run_goes_on(service, runs, events):
+    from tests.application.test_style_harness_tools import Busy
+
+    service.check_slots = Busy(service.check_slots, 2)
+    waits: list = []
+    session = patient_session(service, events, waits)
+    chat = Chat([turn(("check", {})), turn(("finish", {"summary": "ok"}))])
+
+    done = await harness(session, chat, runs, events)
+
+    assert done.status == "finished" and done.failure_code is None
+    assert waits == [5, 10]
+    answers = tool_answers(chat.calls[1])
+    assert len(answers) == 1 and answers[0]["ok"] is True
+
+
+async def test_a_sandbox_busy_past_every_try_fails_after_a_save(service, runs, events):
+    from tests.application.test_style_harness_tools import Busy
+
+    service.check_slots = Busy(service.check_slots, 99)
+    session = patient_session(service, events, [])
+    chat = Chat([turn(("write_template", {"patch": {"name": "Neon"}}), ("check", {}))])
+
+    done = await harness(session, chat, runs, events)
+
+    assert (done.status, done.failure_code) == ("failed", "style_probe_unavailable")
+    assert len(service.saved) == 1 and service.saved[0].name == "Neon"

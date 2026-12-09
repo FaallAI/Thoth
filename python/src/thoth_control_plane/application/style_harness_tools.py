@@ -3,14 +3,16 @@
 The model edits a copy held in memory; nothing reaches the stored template until `probe` saves it.
 The session never writes the run row: it emits events and holds the state for the loop to persist.
 A tool answers JSON text, either its result or `{"error": code, "detail": ...}`, and never raises
-for bad arguments; a probe sandbox that is busy or down raises as the service does.
+for bad arguments; a sandbox that is down, or still busy after `BUSY_WAITS`, raises as the service
+does.
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Any, Protocol, get_args
 
@@ -31,11 +33,15 @@ from thoth_control_plane.application.styles import (
 )
 from thoth_control_plane.domain.style_harness import MAX_ROUNDS, HarnessEvent, StyleHarnessRun
 from thoth_control_plane.domain.style_templates import MAX_SLOT_BYTES, SlotName
+from thoth_control_plane.infrastructure.style_sandbox_gateway import StyleProbeBusy
 
 logger = logging.getLogger(__name__)
 
 WRITABLE = ("name", "description", "rules", "beats", "cuts", "captions", "narration")
 DETAIL_LIMIT = 2_000
+#: Seconds between tries while the one-request sandbox serves another run or a page's probe
+#: (ruling 7): about 3 minutes, then the busy error ends the run.
+BUSY_WAITS = (5, 10, 20, 40, 60, 60)
 
 
 class Critic(Protocol):
@@ -161,12 +167,15 @@ class HarnessSession:
         on_event: Callable[[HarnessEvent], None],
         working: StyleTemplateBody,
         revision: int,
+        *,
+        wait: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ) -> None:
         self._workspace_id = workspace_id
         self._run = run  # read only: template_id, prompt, kind, workspace
         self._templates = templates
         self._critic = critic
         self._on_event = on_event
+        self._wait = wait
         self.working = working
         self.revision = revision
         self.preview: dict[SlotName, str] = {}
@@ -186,6 +195,8 @@ class HarnessSession:
         templates: StyleTemplateService,
         critic: Critic,
         on_event: Callable[[HarnessEvent], None],
+        *,
+        wait: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ) -> HarnessSession:
         """A session on the run's template as stored now."""
         stored = await templates.get(workspace_id, run.template_id)
@@ -196,7 +207,9 @@ class HarnessSession:
             },
             strict=False,
         )
-        return cls(workspace_id, run, templates, critic, on_event, working, stored.revision)
+        return cls(
+            workspace_id, run, templates, critic, on_event, working, stored.revision, wait=wait
+        )
 
     def _emit(self, kind: str, text: str = "") -> None:
         self._on_event(
@@ -328,10 +341,20 @@ class HarnessSession:
 
     # Checking, probing and critiquing.
 
+    async def _sandbox(self, call: Callable[..., Awaitable[Any]], *args: Any) -> Any:
+        """One sandbox call, tried again while the sandbox is busy; an unavailable one raises."""
+        for wait in BUSY_WAITS:
+            try:
+                return await call(*args)
+            except StyleProbeBusy:
+                logger.info("style sandbox busy; trying again in %d s", wait)
+                await self._wait(wait)
+        return await call(*args)
+
     async def _tool_check(self, args: dict[str, Any]) -> dict[str, Any]:
         modules = {n: s.source for n, s in self.working.slots.items()}
-        result = await self._templates.check_slots(
-            self._workspace_id, self._run.template_id, modules
+        result = await self._sandbox(
+            self._templates.check_slots, self._workspace_id, self._run.template_id, modules
         )
         ok = all(c.ok for c in result.values())
         if ok:
@@ -353,7 +376,9 @@ class HarnessSession:
             raise _Refused("check_first", "run check and fix its errors before probe")
         await self.save()
         self._probes += 1
-        probed = await self._templates.probe_package(self._workspace_id, self._run.template_id)
+        probed = await self._sandbox(
+            self._templates.probe_package, self._workspace_id, self._run.template_id
+        )
         self.revision = probed.revision
         self._probed = all(m.status == "probed" for m in probed.slots.values())
         slots = {

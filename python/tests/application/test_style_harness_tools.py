@@ -312,3 +312,68 @@ async def test_save_on_a_clean_copy_is_none(session, service) -> None:
     await run(session, "write_template", patch={"name": "Neon"})
     assert await session.save() == 2 and not session.dirty
     assert service.saved[0].name == "Neon" and service.saved[0].base_revision == 1
+
+
+class Busy:
+    """Raises StyleProbeBusy for the first `times` calls, then answers as the wrapped call."""
+
+    def __init__(self, call, times: int) -> None:
+        self.call, self.times, self.calls = call, times, 0
+
+    async def __call__(self, *args):
+        from thoth_control_plane.infrastructure.style_sandbox_gateway import StyleProbeBusy
+
+        self.calls += 1
+        if self.calls <= self.times:
+            raise StyleProbeBusy()
+        return await self.call(*args)
+
+
+@pytest.fixture
+def waits() -> list:
+    return []
+
+
+@pytest.fixture
+def patient(service, critic, events, waits) -> HarnessSession:
+    async def wait(seconds: float) -> None:
+        waits.append(seconds)
+
+    working = body(StyleTemplateBody, "export const A = 1;")
+    return HarnessSession("ws_a", RUN, service, critic, events.append, working, 1, wait=wait)
+
+
+async def test_a_busy_check_is_tried_again_with_backoff(patient, service, waits) -> None:
+    service.check_slots = Busy(service.check_slots, 2)
+    assert (await run(patient, "check"))["ok"] is True
+    assert waits == [5, 10] and service.check_slots.calls == 3
+
+
+async def test_a_busy_probe_uses_one_round(patient, service, waits) -> None:
+    await run(patient, "check")
+    service.probe_package = Busy(service.probe_package, 1)
+    assert (await run(patient, "probe"))["ok"] is True
+    assert waits == [5] and patient._probes == 1
+
+
+async def test_a_sandbox_busy_past_every_try_raises(patient, service, waits) -> None:
+    from thoth_control_plane.application.style_harness_tools import BUSY_WAITS
+    from thoth_control_plane.infrastructure.style_sandbox_gateway import StyleProbeBusy
+
+    service.check_slots = Busy(service.check_slots, 99)
+    with pytest.raises(StyleProbeBusy):
+        await patient.call("check", "{}")
+    assert BUSY_WAITS == (5, 10, 20, 40, 60, 60) and waits == list(BUSY_WAITS)
+    assert service.check_slots.calls == len(BUSY_WAITS) + 1
+
+
+async def test_an_unavailable_sandbox_is_not_tried_again(patient, service, waits) -> None:
+    from thoth_control_plane.infrastructure.style_sandbox_gateway import StyleProbeUnavailable
+
+    async def down(*args):
+        raise StyleProbeUnavailable()
+
+    service.check_slots = down
+    with pytest.raises(StyleProbeUnavailable):
+        await patient.call("check", "{}")
+    assert waits == []

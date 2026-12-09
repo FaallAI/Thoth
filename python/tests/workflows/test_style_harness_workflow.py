@@ -324,3 +324,56 @@ def test_the_harness_has_its_own_worker_and_queue(monkeypatch) -> None:
     )
     assert StyleHarnessWorkflow not in built["workflows"]
     assert built["max_concurrent_activities"] == 1
+
+
+async def test_the_heartbeat_runs_while_a_busy_sandbox_is_waited_on(monkeypatch) -> None:
+    from temporalio.testing import ActivityEnvironment
+
+    import thoth_control_plane.activities.style_harness as module
+    from thoth_control_plane.domain.style_harness import ChatTurn, ToolCall
+    from thoth_control_plane.infrastructure.style_sandbox_gateway import StyleProbeBusy
+
+    monkeypatch.setattr(module, "HEARTBEAT_SECONDS", 0.01)
+
+    class BusySandbox:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        async def check(self, modules):
+            self.calls += 1
+            if self.calls <= 2:
+                raise StyleProbeBusy()
+            return {n: {"ok": True, "errors": [], "previewJs": "js"} for n in modules}
+
+    class Scripted:
+        def __init__(self) -> None:
+            self.turns = [("check", "{}"), ("finish", '{"summary": "ok"}')]
+
+        async def chat(self, **kwargs):
+            name, arguments = self.turns.pop(0)
+            call = ToolCall(call_id="c", name=name, arguments=arguments)
+            return ChatTurn(tool_calls=(call,), tokens_in=1, tokens_out=1)
+
+    beats: list = []
+    during: list[int] = []
+
+    async def wait(seconds: float) -> None:
+        before = len(beats)
+        await asyncio.sleep(0.1)
+        during.append(len(beats) - before)
+
+    templates = StyleTemplateService(MemoryStyleTemplateRepository(), BusySandbox())
+    made = await templates.create(WS, body())
+    runs = InMemoryStyleHarnessRunRepository()
+    run = await stored_run(runs, made.template_id)
+    harness = StyleHarnessActivities(
+        templates=templates, runs=runs, provider=Scripted(), usage=Usage(), wait=wait
+    )
+    environment = ActivityEnvironment()
+    environment.on_heartbeat = lambda *details: beats.append(details)
+
+    await environment.run(harness.run, StyleHarnessInput(run_id=run.run_id, workspace_id=WS))
+
+    done = await runs.get(WS, run.run_id)
+    assert done.status == "finished" and done.preview == {"caption": "js"}
+    assert len(during) == 2 and all(count > 0 for count in during)
