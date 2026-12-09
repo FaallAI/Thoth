@@ -12,10 +12,16 @@ from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from thoth_control_plane.domain.style_harness import MAX_EVENTS, HarnessEvent, StyleHarnessRun
 from thoth_control_plane.infrastructure.editor_database import editor_sessions
 from thoth_control_plane.infrastructure.editor_models import StyleHarnessRunRow
+
+
+class StyleHarnessBusy(Exception):
+    """The template already has a running run."""
+
 
 #: A caller may not move a run to another workspace or give it another id.
 _FIXED = frozenset({"run_id", "workspace_id"})
@@ -50,8 +56,11 @@ class StyleHarnessRunRepository:
 
     def _create(self, run: StyleHarnessRun) -> None:
         values = {**run.model_dump(), "events": [_event_json(event) for event in run.events]}
-        with editor_sessions(self._database_url).begin() as session:
-            session.add(StyleHarnessRunRow(**values))
+        try:
+            with editor_sessions(self._database_url).begin() as session:
+                session.add(StyleHarnessRunRow(**values))
+        except IntegrityError as error:  # the partial unique index: one running run per template
+            raise StyleHarnessBusy() from error
 
     async def create(self, run: StyleHarnessRun) -> None:
         await asyncio.to_thread(self._create, run)
@@ -121,6 +130,10 @@ class InMemoryStyleHarnessRunRepository:
         self._runs: dict[str, StyleHarnessRun] = {}
 
     async def create(self, run: StyleHarnessRun) -> None:
+        if run.status == "running" and any(
+            r.status == "running" for r in self._of(run.workspace_id, run.template_id)
+        ):
+            raise StyleHarnessBusy()
         self._runs[run.run_id] = run
 
     async def get(self, workspace_id: str, run_id: str) -> StyleHarnessRun | None:

@@ -30,6 +30,7 @@ from thoth_control_plane.application.styles import (
     StyleTemplateService,
     UpdateStyleTemplateRequest,
     build_template,
+    working_body,
 )
 from thoth_control_plane.domain.style_harness import MAX_ROUNDS, HarnessEvent, StyleHarnessRun
 from thoth_control_plane.domain.style_templates import MAX_SLOT_BYTES, SlotName
@@ -200,13 +201,7 @@ class HarnessSession:
     ) -> HarnessSession:
         """A session on the run's template as stored now."""
         stored = await templates.get(workspace_id, run.template_id)
-        working = StyleTemplateBody.model_validate(
-            {
-                **{f: getattr(stored, f) for f in StyleTemplateBody.model_fields if f != "slots"},
-                "slots": {n: SlotSource(source=m.source) for n, m in stored.slots.items()},
-            },
-            strict=False,
-        )
+        working = working_body(stored)
         return cls(
             workspace_id, run, templates, critic, on_event, working, stored.revision, wait=wait
         )

@@ -41,6 +41,7 @@ async def test_append_update_and_running_for(runs: StyleHarnessRunRepository) ->
     first = make_run(run_id="shr_" + "1" * 24)
     second = make_run(run_id="shr_" + "2" * 24, created_at=NOW + timedelta(seconds=1))
     await runs.create(first)
+    await runs.update(first.run_id, status="finished")  # one running run per template
     await runs.create(second)
     await runs.append_events(first.run_id, [event(n) for n in range(MAX_EVENTS + 5)])
     await runs.update(first.run_id, status="finished", workspace_id="ws_two", spent_usd=0.5)
@@ -51,3 +52,12 @@ async def test_append_update_and_running_for(runs: StyleHarnessRunRepository) ->
     assert running is not None and running.run_id == second.run_id
     listed = await runs.list_for_template("ws_one", first.template_id)
     assert [r.run_id for r in listed] == [second.run_id, first.run_id]
+
+
+async def test_a_second_running_run_for_a_template_is_busy(runs: StyleHarnessRunRepository) -> None:
+    from thoth_control_plane.infrastructure.style_harness_repository import StyleHarnessBusy
+
+    await runs.create(make_run(run_id="shr_" + "1" * 24))
+    with pytest.raises(StyleHarnessBusy):
+        await runs.create(make_run(run_id="shr_" + "2" * 24))
+    await runs.create(make_run(run_id="shr_" + "3" * 24, workspace_id="ws_two"))

@@ -5,7 +5,12 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
-from thoth_control_plane.application.style_harness import StyleHarnessUnavailable
+from temporalio.service import RPCError, RPCStatusCode
+
+from thoth_control_plane.application.style_harness import (
+    StyleHarnessUnavailable,
+    StyleHarnessWorkflowGone,
+)
 from thoth_control_plane.domain.style_harness import (
     STYLE_HARNESS_TASK_QUEUE,
     StyleHarnessInput,
@@ -39,5 +44,9 @@ class TemporalStyleHarnessGateway:
     async def cancel(self, run_id: str) -> None:
         try:
             await self._client.get_workflow_handle(_workflow_id(run_id)).cancel()
+        except RPCError as error:
+            if error.status == RPCStatusCode.NOT_FOUND:
+                raise StyleHarnessWorkflowGone() from error
+            raise StyleHarnessUnavailable() from error
         except Exception as error:
             raise StyleHarnessUnavailable() from error

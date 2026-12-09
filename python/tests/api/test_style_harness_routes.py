@@ -284,3 +284,55 @@ async def test_read_scope_cannot_post(made) -> None:
     for path in ("estimate", "runs", "runs/shr_x/cancel"):
         answer = await api.post(f"{HARNESS}/{path}", json=request(), headers=READER)
         assert answer.status_code == 403, path
+
+
+async def test_a_race_past_the_busy_check_is_409(made) -> None:
+    app, harness, api = made
+    template_id = await own_template(api)
+    body = request(kind="edit", template_id=template_id)
+    body["confirmed_estimate_usd"] = await estimate(api, kind="edit", template_id=template_id)
+    runs = app.state.style_harness_runs
+    real = runs.running_for
+
+    async def blind(*args: Any) -> None:  # both starts read "nothing running"
+        return None
+
+    runs.running_for = blind
+    first = await api.post(f"{HARNESS}/runs", json=body, headers=A)
+    second = await api.post(f"{HARNESS}/runs", json=body, headers=A)
+    runs.running_for = real
+    assert (first.status_code, second.status_code) == (201, 409)
+    assert code(second) == "style_harness_busy"
+    assert len(harness.started) == 1
+
+
+async def test_an_estimate_off_by_exactly_one_cent_is_accepted(made) -> None:
+    _, _, api = made
+    exact = await estimate(api)
+    answer = await api.post(
+        f"{HARNESS}/runs", json=request(confirmed_estimate_usd=exact - 0.01), headers=A
+    )
+    assert answer.status_code == 201
+    over = await api.post(
+        f"{HARNESS}/runs", json=request(confirmed_estimate_usd=exact + 0.02), headers=A
+    )
+    assert code(over) == "style_harness_estimate_changed"
+
+
+async def test_cancel_of_a_run_without_a_workflow_closes_the_row(made) -> None:
+    from thoth_control_plane.application.style_harness import StyleHarnessWorkflowGone
+
+    _, harness, api = made
+    template_id = await own_template(api)
+    run = (await start(api, kind="edit", template_id=template_id)).json()
+
+    async def gone(run_id: str) -> None:
+        raise StyleHarnessWorkflowGone()
+
+    harness.cancel = gone
+    answer = await api.post(f"{HARNESS}/runs/{run['run_id']}/cancel", headers=A)
+    assert answer.status_code == 202
+    assert (await api.get(f"{HARNESS}/runs/{run['run_id']}", headers=A)).json()["status"] == (
+        "cancelled"
+    )
+    assert (await start(api, kind="edit", template_id=template_id)).status_code == 201

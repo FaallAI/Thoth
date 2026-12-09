@@ -1,4 +1,5 @@
 -- Style harness runs (spec 2026-12-09, phase 2): one row per model-driven style create or edit run.
+-- One running run per template, enforced by the unique index below.
 -- Rollback: images before 0039 never read this table, so it may stay; drop it to undo fully.
 CREATE TABLE style_harness_runs (
     run_id TEXT PRIMARY KEY,
@@ -26,3 +27,6 @@ CREATE TABLE style_harness_runs (
 
 CREATE INDEX style_harness_runs_template_idx
     ON style_harness_runs (workspace_id, template_id, created_at);
+
+CREATE UNIQUE INDEX style_harness_runs_one_running_idx
+    ON style_harness_runs (workspace_id, template_id) WHERE status = 'running';

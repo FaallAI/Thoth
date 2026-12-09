@@ -13,7 +13,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import BigInteger, Boolean, DateTime, Double, Integer, Text, func
+from sqlalchemy import BigInteger, Boolean, DateTime, Double, Index, Integer, Text, func, text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -350,6 +350,15 @@ class StyleHarnessRunRow(EditorBase):
     """Editor migration 0039: a style harness run, its log and its latest slot previews."""
 
     __tablename__ = "style_harness_runs"
+    __table_args__ = (
+        Index(
+            "style_harness_runs_one_running_idx",
+            "workspace_id",
+            "template_id",
+            unique=True,
+            postgresql_where=text("status = 'running'"),
+        ),
+    )
 
     run_id: Mapped[str] = mapped_column(Text, primary_key=True)
     workspace_id: Mapped[str] = mapped_column(Text)

@@ -626,3 +626,11 @@ def test_style_templates_and_skills_are_additive_with_closed_checks() -> None:
     assert "PRIMARY KEY (gallery_id, version)" in sql
     assert "status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'declined'))" in sql
     assert "DROP" not in sql and "DELETE" not in sql and "UPDATE" not in sql  # purely additive
+
+
+def test_0039_allows_one_running_harness_run_per_template() -> None:
+    sql = " ".join(migration("0039_style_harness_runs.sql").lower().split())
+    assert (
+        "create unique index style_harness_runs_one_running_idx on style_harness_runs "
+        "(workspace_id, template_id) where status = 'running'"
+    ) in sql

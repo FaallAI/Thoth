@@ -137,6 +137,10 @@ class StyleHarnessUnavailable(RuntimeError):
     """No workflow runtime to start or cancel a run."""
 
 
+class StyleHarnessWorkflowGone(RuntimeError):
+    """The run's workflow does not exist (its start never happened, or it was purged)."""
+
+
 class _CapReached(Exception):
     pass
 

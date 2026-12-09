@@ -55,3 +55,14 @@ async def test_running_for_and_listing_are_scoped_and_newest_first() -> None:
     assert await runs.get("ws_one", other.run_id) is None
     assert await runs.running_for("ws_three", template) is None
     assert datetime.now(UTC) > NOW
+
+
+async def test_a_second_running_run_for_a_template_is_refused() -> None:
+    from thoth_control_plane.infrastructure.style_harness_repository import StyleHarnessBusy
+
+    runs = InMemoryStyleHarnessRunRepository()
+    await runs.create(make_run())
+    with pytest.raises(StyleHarnessBusy):
+        await runs.create(make_run(run_id="shr_" + "b" * 24))
+    await runs.update("shr_" + "a" * 24, status="finished")
+    await runs.create(make_run(run_id="shr_" + "b" * 24))

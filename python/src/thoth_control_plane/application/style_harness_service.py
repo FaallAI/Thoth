@@ -13,15 +13,16 @@ from pydantic import Field, StringConstraints, model_validator
 from thoth_control_plane.application.style_harness import (
     SYSTEM_PROMPT,
     StyleHarnessUnavailable,
+    StyleHarnessWorkflowGone,
     user_message,
 )
 from thoth_control_plane.application.style_skills import read_skill_file
 from thoth_control_plane.application.styles import (
     CreateStyleTemplateRequest,
-    SlotSource,
     StyleTemplateBody,
     StyleTemplateRefused,
     StyleTemplateService,
+    working_body,
 )
 from thoth_control_plane.domain.models import StrictModel
 from thoth_control_plane.domain.style_harness import (
@@ -36,6 +37,7 @@ from thoth_control_plane.domain.style_harness import (
     prices_for,
 )
 from thoth_control_plane.domain.style_templates import BUILT_IN_STYLES
+from thoth_control_plane.infrastructure.style_harness_repository import StyleHarnessBusy
 from thoth_control_plane.infrastructure.style_sandbox_gateway import UnavailableStyleSandboxGateway
 
 logger = logging.getLogger(__name__)
@@ -89,14 +91,6 @@ class StyleHarnessEstimateChanged(StyleTemplateRefused):
         self.estimate_usd = estimate_usd
 
 
-def _body(template: Any, *, slots: bool, name: str | None = None) -> StyleTemplateBody:
-    fields = {f: getattr(template, f) for f in StyleTemplateBody.model_fields if f != "slots"}
-    if name is not None:
-        fields["name"] = name
-    kept = {n: SlotSource(source=m.source) for n, m in template.slots.items()} if slots else {}
-    return StyleTemplateBody.model_validate({**fields, "slots": kept}, strict=False)
-
-
 class StyleHarnessService:
     def __init__(
         self,
@@ -141,9 +135,9 @@ class StyleHarnessService:
             if req.template_id in BUILT_IN_STYLES:
                 raise StyleTemplateRefused("built_in_style")
             stored = await self._templates.get(workspace_id, req.template_id or "")
-            return _body(stored, slots=True), stored.revision
+            return working_body(stored), stored.revision
         base = await self._templates.get(workspace_id, req.base_template_id or "style_a")
-        return _body(base, slots=False, name=req.prompt[:NAME_LIMIT]), 1
+        return working_body(base, slots=False, name=req.prompt[:NAME_LIMIT]), 1
 
     def _estimate(self, req: HarnessEstimateRequest, working: StyleTemplateBody, prices) -> float:
         chars = (
@@ -168,7 +162,8 @@ class StyleHarnessService:
         if req.kind == "edit" and await self._runs.running_for(workspace_id, req.template_id):
             raise StyleTemplateRefused("style_harness_busy", 409)
         estimate = self._estimate(req, working, prices)
-        if abs(estimate - req.confirmed_estimate_usd) > ESTIMATE_TOLERANCE_USD:
+        # Rounded: a difference of exactly one cent is not "more than" one cent.
+        if round(abs(estimate - req.confirmed_estimate_usd), 6) > ESTIMATE_TOLERANCE_USD:
             raise StyleHarnessEstimateChanged(estimate)
         template_id = req.template_id
         if req.kind == "create":
@@ -193,7 +188,10 @@ class StyleHarnessService:
             created_at=now,
             updated_at=now,
         )
-        await self._runs.create(run)
+        try:
+            await self._runs.create(run)
+        except StyleHarnessBusy as error:  # two starts passed the check above together
+            raise StyleTemplateRefused("style_harness_busy", 409) from error
         try:
             await self._gateway.start(run)
         except StyleHarnessUnavailable:
@@ -216,7 +214,12 @@ class StyleHarnessService:
             raise StyleTemplateRefused("style_harness_not_running", 409)
         if self._gateway is None:
             raise StyleHarnessUnavailable()
-        await self._gateway.cancel(run_id)
+        try:
+            await self._gateway.cancel(run_id)
+        except StyleHarnessWorkflowGone:
+            # The API died between the row and the workflow: no one else will close the row.
+            await self._runs.update(run_id, status="cancelled")
+            logger.warning("style harness run=%s had no workflow; closed as cancelled", run_id)
         return run
 
     async def list_for_template(self, workspace_id: str, template_id: str) -> list[StyleHarnessRun]:

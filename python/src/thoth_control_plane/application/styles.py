@@ -238,6 +238,17 @@ class StyleTemplateBody(StrictModel):
     narration: NarrationRules
 
 
+def working_body(
+    template: Any, *, slots: bool = True, name: str | None = None
+) -> StyleTemplateBody:
+    """The editable body of a stored template: what a harness run works on and is estimated from."""
+    fields = {f: getattr(template, f) for f in StyleTemplateBody.model_fields if f != "slots"}
+    if name is not None:
+        fields["name"] = name
+    kept = {n: SlotSource(source=m.source) for n, m in template.slots.items()} if slots else {}
+    return StyleTemplateBody.model_validate({**fields, "slots": kept}, strict=False)
+
+
 class CreateStyleTemplateRequest(StyleTemplateBody):
     #: "prompt" when the person saves a generated template.
     origin: Literal["custom", "prompt"] = "custom"
