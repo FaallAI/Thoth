@@ -364,6 +364,7 @@ def test_renderer_overlay_turns_rendering_on_for_both_sides_at_once() -> None:
 
     assert re.findall(r"(?m)^  [a-z][a-z0-9-]*:$", overlay) == [
         "  api:",
+        "  worker:",
         "  remotion-renderer:",
         "  remotion-renderer-sandbox:",
         "  renderer-internal:",  # the network declared under networks:
@@ -391,7 +392,7 @@ def test_enabling_only_one_half_of_the_renderer_pair_fails_closed() -> None:
 
     assert overlay.count("${THOTH_RENDERER_IMAGE:?") == 2
     assert overlay.count("${THOTH_RENDERER_INTERNAL_CREDENTIAL:?") == 2
-    assert overlay.count("${THOTH_RENDERER_SANDBOX_CREDENTIAL:-}") == 2
+    assert overlay.count("${THOTH_RENDERER_SANDBOX_CREDENTIAL:-}") == 3  # api, worker, sandbox
     assert "${THOTH_RENDERER_SANDBOX_CREDENTIAL:?" not in overlay
     assert "THOTH_RENDERER_INTERNAL_URL: ${" not in overlay
     # A default would let half a pair through as a working-looking stack.
@@ -489,10 +490,11 @@ def test_control_plane_dispatches_over_private_dns_and_the_worker_never_can() ->
     )
     assert "127.0.0.1:8080" not in api
     assert "localhost" not in api
-    # The renderer is dispatched to by the control plane alone, enabled or not.
-    assert "worker:" not in overlay
-    assert "THOTH_RENDERER_INTERNAL_URL" not in worker
-    assert "THOTH_RENDERER_INTERNAL_CREDENTIAL" not in worker
+    # The renderer is dispatched to by the control plane alone, enabled or not. The worker
+    # reaches only the style sandbox (style harness, phase 2).
+    for block in (worker, _service_block(overlay, "worker")):
+        assert "THOTH_RENDERER_INTERNAL_URL" not in block
+        assert "THOTH_RENDERER_INTERNAL_CREDENTIAL" not in block
 
 
 def test_pinned_renderer_version_is_declared_once_on_each_side() -> None:

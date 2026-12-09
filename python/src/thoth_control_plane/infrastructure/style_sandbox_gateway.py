@@ -96,3 +96,18 @@ class HttpStyleSandboxGateway:
         ):
             raise StyleProbeUnavailable()
         return answer
+
+
+def build_style_sandbox_gateway(
+    settings: Any,
+) -> HttpStyleSandboxGateway | UnavailableStyleSandboxGateway:
+    """The probe transport when both its URL and credential are set; else always unavailable."""
+    if (
+        settings.THOTH_RENDERER_SANDBOX_URL is None
+        or settings.THOTH_RENDERER_SANDBOX_CREDENTIAL is None
+    ):
+        return UnavailableStyleSandboxGateway()
+    return HttpStyleSandboxGateway(
+        base_url=str(settings.THOTH_RENDERER_SANDBOX_URL),
+        credential=settings.THOTH_RENDERER_SANDBOX_CREDENTIAL,
+    )

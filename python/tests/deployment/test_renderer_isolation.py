@@ -60,10 +60,22 @@ def test_api_reaches_both_renderers() -> None:
     )
 
 
-def test_api_is_the_only_peer_and_renderers_hold_no_api_key() -> None:
+def test_the_worker_reaches_only_the_sandbox_and_listens_on_nothing() -> None:
+    """The style harness probes from the worker (phase 2, task 7)."""
+    worker = _compose()["services"]["worker"]
+    assert worker["networks"] == ["renderer-internal"]  # merged with stage1-private by Compose
+    assert worker["environment"] == {
+        "THOTH_RENDERER_SANDBOX_URL": "http://remotion-renderer-sandbox:8080",
+        "THOTH_RENDERER_SANDBOX_CREDENTIAL": "${THOTH_RENDERER_SANDBOX_CREDENTIAL:-}",
+    }
+    assert "ports" not in worker and "expose" not in worker
+
+
+def test_api_and_worker_are_the_only_peers_and_renderers_hold_no_api_key() -> None:
     compose = _compose()
     assert [n for n, s in compose["services"].items() if "renderer-internal" in s["networks"]] == [
         "api",
+        "worker",
         *RENDERERS,
     ]
     for name in RENDERERS:

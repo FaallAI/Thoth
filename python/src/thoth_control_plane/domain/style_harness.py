@@ -86,6 +86,13 @@ class StyleHarnessRun(StrictModel):
     updated_at: datetime
 
 
+class StyleHarnessInput(StrictModel):
+    """The harness workflow's input: ids only, never the prompt or a source."""
+
+    run_id: str
+    workspace_id: str
+
+
 class HarnessPrices(StrictModel):
     usd_per_token_in: float
     usd_per_token_out: float

@@ -19,7 +19,16 @@ services:
       THOTH_RENDERER_VERSION: ${THOTH_RENDERER_VERSION:-remotion-4.0.548}
       THOTH_RENDERER_SANDBOX_URL: http://remotion-renderer-sandbox:8080
       THOTH_RENDERER_SANDBOX_CREDENTIAL: ${THOTH_RENDERER_SANDBOX_CREDENTIAL:-}
-    # Merged with the base stack's stage1-private: api is the only service on both.
+    # Merged with the base stack's stage1-private: api and worker are the only services on both.
+    networks: [renderer-internal]
+
+  # The style harness probes from the worker, which holds the provider credentials. It
+  # gets the sandbox's URL and credential only, never the renderer's, and listens on no
+  # port; the sandbox's Chromium reaches no non-loopback address.
+  worker:
+    environment:
+      THOTH_RENDERER_SANDBOX_URL: http://remotion-renderer-sandbox:8080
+      THOTH_RENDERER_SANDBOX_CREDENTIAL: ${THOTH_RENDERER_SANDBOX_CREDENTIAL:-}
     networks: [renderer-internal]
 
   # The isolated render stack. It holds a browser, an encoder, and one
@@ -85,10 +94,10 @@ services:
     networks: [renderer-internal]
 
 # No egress: `internal: true` gives these containers no route out and no external DNS.
-# api is the only peer. Two secrets, never shared:
+# api and worker are the only peers. Two secrets, never shared:
 #   THOTH_RENDERER_INTERNAL_CREDENTIAL: api and remotion-renderer. It opens api's
 #     /internal/render-jobs routes (bundle, assets, output, events) and the renderer.
-#   THOTH_RENDERER_SANDBOX_CREDENTIAL: api and remotion-renderer-sandbox. It opens only
+#   THOTH_RENDERER_SANDBOX_CREDENTIAL: api, worker and remotion-renderer-sandbox. It opens only
 #     the sandbox's /check and /probe, and reaches nothing in api. Optional: empty leaves
 #     the probe unavailable; the sandbox runs only under the style-sandbox profile.
 # Neither renderer holds a creator API key, database or provider secret.
