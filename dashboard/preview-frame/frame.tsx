@@ -7,10 +7,14 @@
  * parent page. It draws the trusted composition with a style's gated slot modules, which arrive
  * from the dashboard over a MessagePort, as do the draft and its media bytes.
  *
- * Residual risk: a hostile module CAN send away the draft and media this frame holds: over WebRTC,
- * which CSP does not govern, and by navigating with them in the URL wherever the dashboard's
- * frame-src lets the frame go (today only this frame's own origin). The style gate, the probe and
- * the operator's approval of each slot are what stand against that.
+ * CSP does not govern WebRTC or navigation. Against those: the WebRTC constructors are removed from
+ * this realm before any module loads, and every tree a slot returns is rebuilt by the sanitizer in
+ * ./modules.ts, so a module gets no DOM node (no ref, no handler, no class instance) and no
+ * navigation element (`a`, `area`, `form`), even from an element it forged itself. It can still
+ * compute values and draw text and drawing tags. Residual risk: a path that the sanitizer and the
+ * static gate both miss and that reaches a DOM node would reopen navigation and, through a fresh
+ * realm, WebRTC, and with them the draft and media this frame holds. The style gate, the probe and
+ * the operator's approval of each slot stand against that.
  */
 
 import { Player, type PlayerRef } from "@remotion/player";
@@ -178,7 +182,7 @@ function Frame() {
 }
 
 // Before any module can load: a function's `constructor` no longer compiles strings, and there
-// is no WebRTC to send the draft away on.
+// is no WebRTC constructor in this realm. A module with no DOM node cannot reach a fresh one.
 lockFunctionConstructors();
 lockNetworkGlobals();
 createRoot(document.getElementById("root") as HTMLElement).render(<Frame />);

@@ -46,10 +46,12 @@
 # eval or inline script (modules load as blob: scripts), media only as bytes the dashboard hands
 # over, and only the dashboard may embed it. connect-src blob: lets @remotion/media read those
 # bytes back with fetch(), the path renders use (blur fill, frame-exact seeks).
-# The frame cannot reach credentials, other projects or the parent page. It is NOT sealed off from
-# the network: a hostile module can send away the draft and media it holds over WebRTC, which CSP
-# does not govern, and in a URL it navigates to wherever the dashboard's frame-src allows (only
-# this origin today). That residual risk rests on the style gate, the probe and slot approval.
+# The frame cannot reach credentials, other projects or the parent page. CSP does not govern
+# WebRTC or navigation: the frame removes the WebRTC constructors and rebuilds every element a
+# module returns, so a module gets no DOM node and no navigation element. A path past both that
+# reached a DOM node could still send the draft and media it holds over WebRTC, or in a URL it
+# navigates to wherever the dashboard's frame-src allows (only this origin today). That residual
+# risk rests on the style gate, the probe and slot approval.
 # Studio embeds it with sandbox="allow-scripts" (no allow-same-origin), so its origin is opaque.
 # No style-src 'unsafe-inline': React and Remotion set styles through the CSSOM, which CSP does not
 # govern; the one <style> the Player injects ships as frame.css instead.

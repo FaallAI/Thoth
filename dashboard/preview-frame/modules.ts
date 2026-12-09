@@ -8,6 +8,7 @@
  */
 
 import type { SlotName, StyleModules } from "@thoth/remotion-composition";
+import { jsx, jsxs } from "react/jsx-runtime";
 
 type Registered = unknown;
 /** Runs one script's source and resolves with what it registered, or undefined. */
@@ -25,7 +26,7 @@ export function moduleScript(previewJs: string): string {
 }
 
 /** Tags that load, link, navigate, submit or embed: a module never gets one. */
-const REFUSED_TAGS = new Set(["link", "meta", "script", "style", "iframe", "frame", "object", "embed", "base", "a", "form", "portal"]);
+const REFUSED_TAGS = new Set(["link", "meta", "script", "style", "iframe", "frame", "object", "embed", "base", "a", "area", "form", "portal"]);
 
 /**
  * Props a module may not set. A ref or a handler would hand it a DOM node (and so `ownerDocument`,
@@ -113,7 +114,133 @@ export function guardedDeps(deps: ModuleDeps): ModuleDeps {
   if (deps.react) out.react = guardReact(deps.react as Namespace);
   if (deps["react/jsx-runtime"]) out["react/jsx-runtime"] = guardRuntime(deps["react/jsx-runtime"] as Namespace);
   if (deps.remotion) out.remotion = guardRemotion(deps.remotion as Namespace);
+  // The libraries' own components (AbsoluteFill, Sequence, Img...): drawn as they are, fed only sanitized props.
+  for (const ns of Object.values(out)) {
+    for (const [name, value] of Object.entries((ns ?? {}) as Namespace)) {
+      const tag = value && typeof value === "object" ? (value as Namespace).$$typeof : undefined;
+      if (/^[A-Z]/.test(name) && (tag === FORWARD_REF || tag === MEMO || tag === CONTEXT)) libraryTypes.add(value as object);
+    }
+  }
   return Object.freeze(out);
+}
+
+/*
+ * The output-tree sanitizer (final review of phase 2). Production React draws any object that
+ * carries the element `$$typeof`, so a module can forge an element past the guarded factories:
+ * `{...element, type: "a", props: {href, ref}}`. Every slot's returned tree is therefore rebuilt
+ * here through `guardElement`, whatever made it, and every component the module defines is
+ * swapped for a stand-in whose output is rebuilt the same way.
+ */
+
+const ELEMENT_TAGS = new Set([Symbol.for("react.transitional.element"), Symbol.for("react.element")]);
+const MEMO = Symbol.for("react.memo");
+const FORWARD_REF = Symbol.for("react.forward_ref");
+const CONTEXT = Symbol.for("react.context");
+
+/** Library component objects, registered by `guardedDeps`. A library function component is not trusted: it gets a stand-in. */
+const libraryTypes = new WeakSet<object>();
+/** Elements the composition handed a slot (a transition's clip): drawn as given, frozen so the module cannot rewrite them. */
+const givenElements = new WeakSet<object>();
+/** One stand-in per module component, so React sees the same type on every render and never remounts it. */
+const standIns = new WeakMap<object, Fn>();
+const ourStandIns = new WeakSet<Fn>();
+
+function refuse(what: string): null {
+  console.warn(`style module element refused: ${what}`);
+  return null;
+}
+
+function standIn(key: object, render: (props: unknown) => unknown): Fn {
+  let fn = standIns.get(key);
+  if (!fn) {
+    fn = (props: unknown) => sanitizeChild(render(props));
+    standIns.set(key, fn);
+    ourStandIns.add(fn);
+  }
+  return fn;
+}
+
+/** The type React may draw for a module's element: a tag or React's own symbol, a library component, a stand-in, or null. */
+function guardType(type: unknown): unknown {
+  if (typeof type === "string" || typeof type === "symbol") return type; // tags meet guardElement next
+  if (typeof type === "function") {
+    if (ourStandIns.has(type as Fn)) return type;
+    // A class instance holds its fiber (`_reactInternals`), and through it the DOM: no classes.
+    if ((type as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent) return refuse("class component");
+    return standIn(type, (props) => (type as Fn)(props));
+  }
+  if (!type || typeof type !== "object") return refuse("element type");
+  if (libraryTypes.has(type)) return type;
+  const { $$typeof: tag, type: inner, render } = type as { $$typeof?: unknown; type?: unknown; render?: unknown };
+  if (tag === MEMO) return guardType(inner);
+  if (tag === FORWARD_REF && typeof render === "function") return standIn(type, (props) => (render as Fn)(props, null));
+  if (tag === CONTEXT) return type; // a module's own context, as its provider
+  return refuse("element type"); // lazy, consumer, or anything forged
+}
+
+/** A prop for a tag or a library component: no functions, nested elements rebuilt, plain data copied. */
+function sanitizeProp(value: unknown): unknown {
+  if (value === null || typeof value !== "object") return typeof value === "function" ? undefined : value;
+  if ("$$typeof" in value) return sanitizeChild(value);
+  if (Array.isArray(value)) return value.map(sanitizeProp);
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) return value;
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, sanitizeProp(item)]));
+}
+
+/** What React may draw from a module: text, arrays, the composition's own elements, and rebuilt elements. */
+function sanitizeChild(node: unknown): unknown {
+  if (node === null || typeof node !== "object") return typeof node === "function" || typeof node === "symbol" ? null : node;
+  if (givenElements.has(node)) return node;
+  if (Array.isArray(node)) return node.map(sanitizeChild);
+  if (!ELEMENT_TAGS.has((node as { $$typeof?: symbol }).$$typeof as symbol)) {
+    // Portals, lazies, thenables, contexts, iterables: React would unwrap each into an unguarded tree.
+    return refuse("non-element child");
+  }
+  return rebuild(node);
+}
+
+function rebuild(element: object): unknown {
+  // Each field is read once, so a getter cannot answer the check one way and React another.
+  const { type, key, props } = element as { type: unknown; key: unknown; props: unknown };
+  const safeType = guardType(type);
+  if (safeType === null) return null;
+  const safe = guardElement(safeType, props && typeof props === "object" ? (props as Record<string, unknown>) : null);
+  if (!safe) return null;
+  const clean: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(safe.props)) {
+    // A stand-in's props stay as they are: whatever it draws from them is rebuilt on its way out.
+    const next = ourStandIns.has(safeType as Fn) ? value : name === "children" ? sanitizeChild(value) : sanitizeProp(value);
+    if (next !== undefined) clean[name] = next;
+  }
+  return (Array.isArray(clean.children) ? jsxs : jsx)(safeType as never, clean, key == null ? undefined : String(key));
+}
+
+/** Marks and freezes the elements the composition passes a slot, so they draw as given and stay so. */
+function adopt(value: unknown): boolean {
+  if (Array.isArray(value)) {
+    let holds = false;
+    for (const item of value) holds = adopt(item) || holds;
+    if (holds) Object.freeze(value);
+    return holds;
+  }
+  if (!value || typeof value !== "object" || !ELEMENT_TAGS.has((value as { $$typeof?: symbol }).$$typeof as symbol)) return false;
+  givenElements.add(value);
+  const props = (value as { props?: unknown }).props;
+  if (props && typeof props === "object") {
+    for (const item of Object.values(props)) adopt(item);
+    Object.freeze(props);
+  }
+  Object.freeze(value);
+  return true;
+}
+
+/** A slot's component as the frame draws it: the composition's elements adopted, the returned tree rebuilt. */
+function guardSlot(component: Fn): Fn {
+  return (props: unknown) => {
+    for (const value of Object.values((props ?? {}) as Namespace)) adopt(value);
+    return sanitizeChild(component(props));
+  };
 }
 
 /**
@@ -221,7 +348,7 @@ export async function loadSlotModules(
         const exports: { default?: unknown } = {};
         if (typeof fn === "function") fn(deps, exports);
         if (typeof exports.default === "function") {
-          component = exports.default as StyleModules[SlotName];
+          component = guardSlot(exports.default as Fn) as StyleModules[SlotName];
           loaded.set(js, component);
         }
       } catch {
