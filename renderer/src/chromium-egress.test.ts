@@ -33,8 +33,13 @@ let browser: Awaited<ReturnType<typeof openBrowser>>;
 
 beforeAll(async () => {
   if (!runnable) return;
-  server = Bun.serve({ hostname: "0.0.0.0", port: 0, fetch: () => new Response("<p>ok</p>", { headers: { "content-type": "text/html" } }) });
-  browser = await openBrowser("chrome-headless-shell", {
+  server = Bun.serve({
+    hostname: "0.0.0.0",
+    port: 0,
+    fetch: () => new Response("<p>ok</p>", { headers: { "content-type": "text/html" } }),
+  });
+  browser = await openBrowser("chrome", {
+    chromeMode: "headless-shell",
     browserExecutable: executable,
     chromiumOptions: { ...RENDER_CHROMIUM_OPTIONS },
   });
