@@ -16,6 +16,22 @@ const ERRORS: Record<string, MessageKey> = {
   style_harness_busy: "workshop.error.busy",
   built_in_style: "workshop.error.builtIn",
 };
+/** Every failure code a run can end with (loop, activity, workflow, service, save); others show raw. */
+const RUN_FAILURES: Record<string, MessageKey> = {
+  turn_limit: "workshop.failure.turnLimit",
+  style_revision_conflict: "workshop.failure.conflict",
+  style_probe_unavailable: "workshop.failure.probeUnavailable",
+  provider_timeout: "workshop.failure.providerTimeout",
+  provider_rate_limited: "workshop.failure.rateLimited",
+  provider_unavailable: "workshop.failure.providerUnavailable",
+  invalid_provider_output: "workshop.failure.invalidOutput",
+  style_harness_unpriced: "workshop.error.unpriced",
+  harness_interrupted: "workshop.failure.interrupted",
+  style_harness_unavailable: "workshop.failure.unavailable",
+  built_in_style: "workshop.error.builtIn",
+  slot_too_large: "workshop.failure.tooLarge",
+  style_package_too_large: "workshop.failure.tooLarge",
+};
 const KIND_LOOK: Record<string, string> = {
   message: "border-hairline bg-surface",
   tool: "border-hairline bg-well text-muted-ink",
@@ -186,7 +202,7 @@ function Ending({ run }: { run: StyleHarnessRun }) {
     return <p role="status" className="text-sm text-copper">{t(run.result_revision == null ? "workshop.stoppedNoSave" : "workshop.stopped", values)}</p>;
   }
   if (run.status === "failed") {
-    const known = run.failure_code ? ERRORS[run.failure_code] : undefined;
+    const known = run.failure_code ? RUN_FAILURES[run.failure_code] : undefined;
     return <p role="alert" className="text-sm text-copper">{known ? t(known) : t("workshop.failed", { code: run.failure_code ?? "unknown" })}</p>;
   }
   return null;

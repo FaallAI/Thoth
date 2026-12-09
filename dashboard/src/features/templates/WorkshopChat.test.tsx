@@ -143,3 +143,43 @@ test("a run that failed on a degradation code shows the operator message", async
   await open(api(), { run: harnessRun({ status: "failed", failure_code: "style_harness_unpriced" }) });
   expect(screen.getByRole("alert").textContent).toMatch(/thoth-control prices set/);
 });
+
+// Every failure code the backend writes to a run: the loop, the activity, the workflow and the service.
+const FAILURES: [string, RegExp][] = [
+  ["turn_limit", /every turn without finishing/],
+  ["style_revision_conflict", /Someone else saved this style during the run/],
+  ["style_probe_unavailable", /preview sandbox/],
+  ["provider_timeout", /took too long to answer/],
+  ["provider_rate_limited", /rate limiting/],
+  ["provider_unavailable", /could not be reached/],
+  ["invalid_provider_output", /could not read/],
+  ["style_harness_unpriced", /thoth-control prices set/],
+  ["harness_interrupted", /interrupted/],
+  ["style_harness_unavailable", /could not start the run/],
+  ["built_in_style", /built-in style/],
+  ["slot_too_large", /size limit/],
+  ["style_package_too_large", /size limit/],
+];
+
+for (const [code, message] of FAILURES) {
+  test(`a run that failed with ${code} says so in plain words, in English and Indonesian`, async () => {
+    const run = harnessRun({ status: "failed", failure_code: code });
+    const english = render(<WorkshopChat client={api() as never} canWrite templateId="tpl_a" run={run} onRun={() => {}} />);
+    await act(async () => {});
+    const shown = screen.getByRole("alert").textContent ?? "";
+    expect(shown).toMatch(message);
+    expect(shown).not.toContain(code);
+    english.unmount();
+    render(<WorkshopChat client={api() as never} canWrite templateId="tpl_a" run={run} onRun={() => {}} />, { locale: "id" });
+    await act(async () => {});
+    const indonesian = screen.getByRole("alert").textContent ?? "";
+    expect(indonesian).not.toBe(shown);
+    expect(indonesian).not.toContain(code);
+  });
+}
+
+test("an unknown failure code still shows the raw code", async () => {
+  render(<WorkshopChat client={api() as never} canWrite templateId="tpl_a" run={harnessRun({ status: "failed", failure_code: "something_new" })} onRun={() => {}} />);
+  await act(async () => {});
+  expect(screen.getByRole("alert").textContent).toBe("The run failed (something_new).");
+});

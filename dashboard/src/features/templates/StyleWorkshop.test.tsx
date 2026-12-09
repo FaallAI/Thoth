@@ -110,3 +110,19 @@ test("create mode reports the new style's id once a run has made one", async () 
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Continue" })); });
   expect(created).toHaveBeenCalledWith("tpl_new");
 });
+
+test("while a run is working, its style's slots cannot be probed or approved", async () => {
+  // Final review: each click saves a revision, which fails the paid run on a conflict.
+  const slotted = { ...TEMPLATE, slots: { caption: { source: "x", sha256: "a".repeat(64), status: "probed", gate_errors: [], probe: null } } } as unknown as StyleTemplateView;
+  const running = harnessRun();
+  const view = await open(api([running], { getTemplate: mock(async () => slotted), listHarnessRuns: mock(async () => [running]) }));
+  expect(screen.queryByRole("button", { name: "Probe" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+  expect(screen.getByText("A run is working on this style. Probe and approve once it ends.")).toBeTruthy();
+  view.unmount();
+  const done = harnessRun({ status: "finished" });
+  await open(api([done], { getTemplate: mock(async () => slotted), listHarnessRuns: mock(async () => [done]) }));
+  expect(screen.getByRole("button", { name: "Probe" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Approve" })).toBeTruthy();
+  expect(screen.queryByText("A run is working on this style. Probe and approve once it ends.")).toBeNull();
+});

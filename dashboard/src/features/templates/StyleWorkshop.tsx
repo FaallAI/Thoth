@@ -92,7 +92,11 @@ export function StyleWorkshop({ client = templatesClient, canWrite, templateId, 
         <div className="flex flex-col gap-4">
           <h3 className="text-sm font-semibold text-ink">{t("workshop.preview")}</h3>
           <Preview modules={run?.preview} />
-          {template?.editable && <SlotReview template={template} client={client} canWrite={canWrite} onChanged={setTemplate} />}
+          {/* Each probe or approval saves a revision, which would end a working run on a conflict. */}
+          {template?.editable && <SlotReview template={template} client={client} canWrite={canWrite && status !== "running"} onChanged={setTemplate} />}
+          {template?.editable && canWrite && status === "running" && Object.keys(template.slots ?? {}).length > 0 && (
+            <p role="status" className="text-xs text-muted-ink">{t("workshop.slotsLocked")}</p>
+          )}
           <section aria-label={t("workshop.history")} className="flex flex-col gap-2">
             <h3 className="text-sm font-semibold text-ink">{t("workshop.history")}</h3>
             {history.length === 0 ? <p className="text-sm text-muted-ink">{t("workshop.history.empty")}</p> : (
