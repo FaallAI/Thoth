@@ -6,14 +6,22 @@ import { renderToString } from "react-dom/server";
 import * as Remotion from "remotion";
 import * as sdk from "@thoth/style-sdk";
 
-import { checkModule } from "../../renderer/src/style-gate";
 import { guardedDeps, loadSlotModules } from "./modules";
 
 const SLOTS = new URL("../../examples/style-packages/pop-caption/slots/", import.meta.url);
+// The gate lives in renderer/, outside the web image's build context, so `tsc -b` must not resolve it:
+// load it by a runtime path instead of a static import.
+const GATE = new URL("../../renderer/src/style-gate.ts", import.meta.url).href;
+type CheckModule = (
+  slot: string,
+  source: string,
+  options: { typecheck: boolean },
+) => Promise<{ ok: boolean; errors: unknown; previewJs: string }>;
 
 // The two timeline hooks are stubbed: outside a Player there is no composition to read them from.
 // The phase-1 proof modules, gated as the pipeline gates them, loaded through the guarded deps.
 test("the pop-caption modules load through guardedDeps and draw without a refusal", async () => {
+  const { checkModule } = (await import(GATE)) as { checkModule: CheckModule };
   const modules: Record<string, string> = {};
   for (const slot of ["caption", "transition"] as const) {
     const gated = await checkModule(slot, readFileSync(new URL(`${slot}.tsx`, SLOTS), "utf8"), { typecheck: false });
