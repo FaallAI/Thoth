@@ -23,8 +23,8 @@ DASHBOARD_CSP = (
 FRAME_CSP = (
     "default-src 'none'; script-src 'self' blob:; style-src 'self'; "
     "img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; "
-    "connect-src blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; "
-    "form-action 'none'; frame-ancestors {$THOTH_SITE_ORIGIN:http://localhost:8088}"
+    "connect-src blob:; frame-src 'none'; worker-src 'none'; object-src 'none'; "
+    "base-uri 'none'; form-action 'none'; frame-ancestors {$THOTH_SITE_ORIGIN:http://localhost:8088}"
 )
 
 
@@ -86,6 +86,8 @@ def test_frame_csp_blocks_the_network_and_embeds_only_in_the_dashboard() -> None
     for words in directives.values():
         assert "'unsafe-eval'" not in words and "'unsafe-inline'" not in words
         assert "*" not in words and "http:" not in words and "https:" not in words
+    assert directives["worker-src"] == ["'none'"]
+    assert 'X-DNS-Prefetch-Control "off"' in FRAME_HEADERS
     # Framing is governed by frame-ancestors; X-Frame-Options DENY would refuse the dashboard too.
     assert "X-Frame-Options" not in FRAME + FRAME_HEADERS
 

@@ -55,11 +55,12 @@
 # govern; the one <style> the Player injects ships as frame.css instead.
 (frame_headers) {
 	header {
-		Content-Security-Policy "default-src 'none'; script-src 'self' blob:; style-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors {$THOTH_SITE_ORIGIN:http://localhost:8088}"
+		Content-Security-Policy "default-src 'none'; script-src 'self' blob:; style-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src blob:; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors {$THOTH_SITE_ORIGIN:http://localhost:8088}"
 		# An opaque-origin document loads its module script and fonts in CORS mode. Every file here
 		# is the public static build, so any origin may read it.
 		Access-Control-Allow-Origin "*"
 		Referrer-Policy "no-referrer"
+		X-DNS-Prefetch-Control "off"
 		X-Content-Type-Options "nosniff"
 		-Server
 	}

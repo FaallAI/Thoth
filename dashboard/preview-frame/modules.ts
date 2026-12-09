@@ -20,7 +20,86 @@ export function fromDashboard(event: { source: unknown; origin: string }, parent
 
 export function moduleScript(previewJs: string): string {
   // The newline keeps a trailing line comment in the module from swallowing the close.
-  return `self.__thothRegister(function (__deps, __exports) {\n${previewJs}\n});\n`;
+  // "use strict" first: a plain call then has no `this`, where sloppy mode would hand it the window.
+  return `self.__thothRegister(function (__deps, __exports) {\n"use strict";\n${previewJs}\n});\n`;
+}
+
+/** Tags that load, link, navigate, submit or embed: a module never gets one. */
+const REFUSED_TAGS = new Set(["link", "meta", "script", "style", "iframe", "frame", "object", "embed", "base", "a", "form", "portal"]);
+
+/**
+ * Props a module may not set. A ref or a handler would hand it a DOM node (and so `ownerDocument`,
+ * a route to a fresh realm); raw html is script by another door.
+ */
+function stripProps(props: Record<string, unknown> | null): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(props ?? {})) {
+    if (key === "ref" || key === "dangerouslySetInnerHTML" || /^on[A-Z]/.test(key)) continue;
+    out[key] = value;
+  }
+  return out;
+}
+
+/** The type and safe props for an element a module asks for, or null for a refused tag. */
+export function guardElement(
+  type: unknown,
+  props: Record<string, unknown> | null,
+): { type: unknown; props: Record<string, unknown> } | null {
+  if (typeof type === "string" && REFUSED_TAGS.has(type)) {
+    console.warn(`style module element refused: <${type}>`);
+    return null;
+  }
+  return { type, props: stripProps(props) };
+}
+
+type Fn = (...args: any[]) => any;
+type Namespace = Record<string, unknown>;
+export type ModuleDeps = Readonly<Record<string, unknown>>;
+
+function guardReact(react: Namespace): Namespace {
+  const guarded: Namespace = {
+    ...react,
+    createElement: (type: unknown, props: Record<string, unknown> | null, ...children: unknown[]) => {
+      const safe = guardElement(type, props);
+      return safe && (react.createElement as Fn)(safe.type, safe.props, ...children);
+    },
+    cloneElement: (element: unknown, props: Record<string, unknown> | null, ...children: unknown[]) =>
+      (react.cloneElement as Fn)(element, stripProps(props), ...children),
+  };
+  // `import React from "react"` reaches the same functions through `default`.
+  if (react.default && typeof react.default === "object") guarded.default = { ...(react.default as Namespace), ...guarded };
+  return guarded;
+}
+
+function guardRuntime(runtime: Namespace): Namespace {
+  const guarded: Namespace = { ...runtime };
+  for (const name of ["jsx", "jsxs", "jsxDEV"]) {
+    const make = runtime[name] as Fn | undefined;
+    if (!make) continue;
+    guarded[name] = (type: unknown, props: Record<string, unknown> | null, ...rest: unknown[]) => {
+      const safe = guardElement(type, props);
+      return safe && make(safe.type, safe.props, ...rest);
+    };
+  }
+  return guarded;
+}
+
+/** The deps with every element a module creates (createElement, cloneElement, jsx, jsxs) guarded. */
+export function guardedDeps(deps: ModuleDeps): ModuleDeps {
+  const out: Record<string, unknown> = { ...deps };
+  if (deps.react) out.react = guardReact(deps.react as Namespace);
+  if (deps["react/jsx-runtime"]) out["react/jsx-runtime"] = guardRuntime(deps["react/jsx-runtime"] as Namespace);
+  return Object.freeze(out);
+}
+
+/**
+ * Removes the WebRTC constructors, which CSP does not govern: a module that could build a peer
+ * connection could send the draft away. Run before any module loads.
+ */
+export function lockNetworkGlobals(): void {
+  for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection", "RTCDataChannel"]) {
+    Object.defineProperty(globalThis, name, { value: undefined, writable: false, configurable: false });
+  }
 }
 
 /**
@@ -105,7 +184,7 @@ const loaded = new Map<string, StyleModules[SlotName]>();
  */
 export async function loadSlotModules(
   modules: Partial<Record<SlotName, string>>,
-  deps: Readonly<Record<string, unknown>>,
+  deps: ModuleDeps,
   loadScript: LoadScript,
 ): Promise<{ modules: StyleModules; failed: SlotName[] }> {
   const out: Record<string, unknown> = {};

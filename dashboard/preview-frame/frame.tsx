@@ -37,14 +37,14 @@ import {
   type FrameToParent,
   type ParentToFrame,
 } from "../src/features/studio/previewFrameProtocol";
-import { fromDashboard, loadBlobScript, loadSlotModules, lockFunctionConstructors } from "./modules";
+import { fromDashboard, guardedDeps, loadBlobScript, loadSlotModules, lockFunctionConstructors, lockNetworkGlobals } from "./modules";
 import "./frame.css";
 
 /** The only page that may drive this frame (THOTH_SITE_ORIGIN at build); unset, it obeys no one. */
 const DASHBOARD_ORIGIN = String(import.meta.env.VITE_DASHBOARD_ORIGIN ?? "").replace(/\/$/, "");
 
 /** What a gated module may import: the same names the static gate allows. */
-const DEPS = Object.freeze({
+const DEPS = guardedDeps({
   react: React,
   "react/jsx-runtime": jsxRuntime,
   remotion: Remotion,
@@ -177,6 +177,8 @@ function Frame() {
   );
 }
 
-// Before any module can load: a function's `constructor` no longer compiles strings.
+// Before any module can load: a function's `constructor` no longer compiles strings, and there
+// is no WebRTC to send the draft away on.
 lockFunctionConstructors();
+lockNetworkGlobals();
 createRoot(document.getElementById("root") as HTMLElement).render(<Frame />);

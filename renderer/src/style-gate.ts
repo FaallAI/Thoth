@@ -47,7 +47,7 @@ const FORBIDDEN_GLOBALS = new Set([
   "indexedDB", "postMessage", "setInterval", "setTimeout", "Worker", "importScripts", "caches",
   // Beyond the plan's list: reflection that takes names as strings, and other ways out.
   "Reflect", "Proxy", "WebAssembly", "SharedWorker", "BroadcastChannel", "MessageChannel",
-  "RTCPeerConnection", "FontFace", "location", "opener", "frames", "top", "parent", "open", "Image",
+  "RTCPeerConnection", "webkitRTCPeerConnection", "RTCDataChannel", "FontFace", "location", "opener", "frames", "top", "parent", "open", "Image",
   "Audio", "Option", "navigation", "CSS",
   // The preview's own parameters, which previewJs adds after the walk.
   "__deps", "__exports",

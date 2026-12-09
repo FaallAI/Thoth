@@ -1,6 +1,9 @@
 import { expect, test } from "bun:test";
 
-import { fromDashboard, loadSlotModules, moduleScript } from "./modules";
+import * as React from "react";
+import * as jsxRuntime from "react/jsx-runtime";
+
+import { fromDashboard, guardedDeps, guardElement, loadSlotModules, lockNetworkGlobals, moduleScript } from "./modules";
 
 const MODULES = JSON.stringify(new URL("./modules.ts", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
 
@@ -96,4 +99,63 @@ test("a register hook an earlier module pinned fails the next slot at once inste
   const child = Bun.spawnSync([process.execPath, "-e", script], { stdout: "pipe", stderr: "pipe" });
   expect(child.stderr.toString()).toBe("");
   expect(JSON.parse(child.stdout.toString().trim())).toEqual({ registered: "none", fast: true });
+});
+
+test("guardElement drops ref, handlers and raw html from every element, and keeps the rest", () => {
+  const props = { ref: () => {}, onClick: () => {}, onPointerDown: () => {}, dangerouslySetInnerHTML: { __html: "x" }, style: { top: 1 }, id: "a", once: 1, online: 2 };
+  const Comp = () => null;
+  for (const type of ["div", Comp]) {
+    const out = guardElement(type, props)!;
+    expect(out.type).toBe(type);
+    expect(Object.keys(out.props).sort()).toEqual(["id", "online", "once", "style"].sort());
+  }
+  expect(guardElement("div", null)).toEqual({ type: "div", props: {} });
+});
+
+test("guardElement refuses tags that load, link, navigate or embed, and passes drawing tags", () => {
+  const refused = ["link", "meta", "script", "style", "iframe", "frame", "object", "embed", "base", "a", "form", "portal"];
+  for (const tag of refused) expect(guardElement(tag, {})).toBeNull();
+  for (const tag of ["div", "span", "p", "img", "video", "svg", "path", "g", "circle", "rect", "text", () => null])
+    expect(guardElement(tag, {})).not.toBeNull();
+});
+
+test("a module over guardedDeps gets no link, and no ref or handler on its div", () => {
+  const warn = console.warn;
+  const warned: unknown[][] = [];
+  console.warn = (...args: unknown[]) => void warned.push(args);
+  try {
+    const deps = guardedDeps({ react: React, "react/jsx-runtime": jsxRuntime });
+    const jsx = (deps["react/jsx-runtime"] as typeof jsxRuntime).jsx;
+    const R = deps.react as typeof React;
+    const link = jsx("link", { rel: "dns-prefetch", href: "//x.example" });
+    const div = jsx("div", { ref: () => {}, onClick: () => {}, id: "d" });
+    expect(link).toBeNull();
+    expect(div.props).toEqual({ id: "d" });
+    expect((div as unknown as { ref: unknown }).ref ?? null).toBeNull();
+    expect(R.createElement("a", { href: "//x" })).toBeNull();
+    const made = R.createElement("div", { onClick: () => {}, id: "e" } as object, "kid");
+    expect((made as { props: unknown }).props).toEqual({ id: "e", children: "kid" });
+    const cloned = R.cloneElement(made as React.ReactElement<Record<string, unknown>>, { onClick: () => {}, ref: () => {}, id: "f" });
+    expect(cloned.props.id).toBe("f");
+    expect(cloned.props.onClick).toBeUndefined();
+    expect((cloned as unknown as { ref: unknown }).ref ?? null).toBeNull();
+    expect(jsx(jsxRuntime.Fragment, { children: "x" })).toBeTruthy();
+    expect(warned.map((args) => args.join(" ")).filter((line) => line.includes("link")).length).toBe(1);
+  } finally {
+    console.warn = warn;
+  }
+});
+
+test("a module script is strict, so a plain call has no window for this", () => {
+  expect(moduleScript("x").startsWith('self.__thothRegister(function (__deps, __exports) {' + String.fromCharCode(10) + '"use strict";')).toBe(true);
+});
+
+test("lockNetworkGlobals removes the WebRTC constructors for good", () => {
+  const g = globalThis as Record<string, unknown>;
+  for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection", "RTCDataChannel"]) g[name] = class {};
+  lockNetworkGlobals();
+  for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection", "RTCDataChannel"]) {
+    expect(g[name]).toBeUndefined();
+    expect(() => Object.defineProperty(globalThis, name, { value: 1 })).toThrow();
+  }
 });
