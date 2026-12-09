@@ -314,6 +314,11 @@ EvidenceName = Literal[
 ]
 
 
+def _package_hash(template: StyleTemplate) -> str:
+    package = "\n".join(f"{n}:{m.sha256}" for n, m in sorted(template.slots.items()))
+    return hashlib.sha256(package.encode()).hexdigest()
+
+
 def _gate_errors(result: Any) -> tuple[str, ...]:
     return tuple(
         f"{e.get('rule', 'gate')} (line {e.get('line', 0)}): {e.get('message', '')}"
@@ -514,6 +519,56 @@ class StyleTemplateService:
         )
         return await self._save_slots(workspace_id, template, changes)
 
+    async def probe_package(self, workspace_id: str, template_id: str) -> StyleTemplateView:
+        """One sandbox probe over every slot; the evidence is stored once for the whole package.
+
+        The evidence key is `pkg-<package hash>`, which holds every slot hash, so `approve_slot`
+        recomputes it from the template instead of storing one clip per slot.
+        """
+        template = await self._own(workspace_id, template_id)
+        if not template.slots:
+            raise StyleTemplateRefused("slot_not_found", 404)
+        logger.info("style package probe start template=%s", template_id)
+        try:
+            answer = await self._sandbox.probe({n: m.source for n, m in template.slots.items()})
+        except Exception as error:
+            logger.warning("style probe %s template=%s", type(error).__name__, template_id)
+            raise
+        changes: dict[SlotName, SlotModule] = {}
+        if answer.get("ok"):
+            evidence = await self._store_evidence(
+                workspace_id, f"pkg-{_package_hash(template)}", answer
+            )
+            changes = {
+                n: m.model_copy(update={"status": "probed", "probe": evidence, "gate_errors": ()})
+                for n, m in template.slots.items()
+            }
+        else:
+            gate = answer.get("gate")
+            code = str(answer.get("error", "probe_render_failed"))
+            for name, module in template.slots.items():
+                result = gate.get(name, {}) if gate else {}
+                if gate and result.get("ok", True):
+                    continue
+                errors = _gate_errors(result) if gate else (code,)
+                changes[name] = module.model_copy(
+                    update={"status": "failed", "probe": None, "gate_errors": errors}
+                )
+            logger.warning("style package probe failed template=%s", template_id)
+        return await self._save_slots(workspace_id, template, changes)
+
+    async def probe_stills(self, workspace_id: str, template_id: str) -> list[bytes]:
+        """The five stills of the template's latest probe; empty when no slot holds evidence."""
+        template = await self._own(workspace_id, template_id)
+        probe = next((m.probe for m in template.slots.values() if m.probe), None)
+        if probe is None:
+            return []
+
+        def read() -> list[bytes]:
+            return [b"".join(self._media.open_range(loc)) for loc in probe.still_locations]
+
+        return await asyncio.to_thread(read)
+
     async def _store_evidence(
         self, workspace_id: str, sha256: str, answer: dict[str, Any]
     ) -> ProbeEvidence:
@@ -556,12 +611,15 @@ class StyleTemplateService:
     ) -> StyleTemplateView:
         template, module = await self._with_slot(workspace_id, template_id, slot)
         # The evidence lives under the module's own hash, so another source's evidence fails here.
+        # A package probe's evidence is keyed by the hash of every slot, so another source fails.
+        prefixes = (
+            f"style-probes/{workspace_id}/{module.sha256}/",
+            f"style-probes/{workspace_id}/pkg-{_package_hash(template)}/",
+        )
         if (
             module.status != "probed"
             or module.probe is None
-            or not module.probe.clip_location.startswith(
-                f"style-probes/{workspace_id}/{module.sha256}/"
-            )
+            or not module.probe.clip_location.startswith(prefixes)
         ):
             raise StyleTemplateRefused("slot_not_probed", 409)
         logger.info("style slot approved template=%s slot=%s", template_id, slot)

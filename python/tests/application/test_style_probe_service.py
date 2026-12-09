@@ -12,7 +12,7 @@ from thoth_control_plane.application.styles import (
     StyleTemplateRefused,
     StyleTemplateService,
 )
-from thoth_control_plane.domain.style_templates import module_sha256
+from thoth_control_plane.domain.style_templates import SlotModule, module_sha256
 from thoth_control_plane.infrastructure.media_store import LocalMediaStore
 from thoth_control_plane.infrastructure.style_sandbox_gateway import (
     StyleProbeBusy,
@@ -275,3 +275,52 @@ async def test_reprobe_after_another_slot_changes_keeps_the_first_evidence(repo,
     assert second.clip_location != first.clip_location
     assert set(second.still_locations).isdisjoint(first.still_locations)
     assert media.size(first.clip_location) == original == 3
+
+
+async def test_probe_package_probes_once_and_each_slot_is_approvable(repo, media) -> None:
+    sandbox = Sandbox()
+    service = make(repo, media, sandbox)
+    template_id = await created(service)
+    stored = await repo.get(template_id, WS)
+    slots = {
+        n: SlotModule(
+            source=f"export const {n} = 1;", sha256=module_sha256(f"export const {n} = 1;")
+        )
+        for n in ("caption", "heading", "emphasis")
+    }
+    await repo.save(WS, stored.model_copy(update={"slots": slots}), stored.revision)
+    saved = await service.probe_package(WS, template_id)
+    assert [c[0] for c in sandbox.calls] == ["probe"] and len(sandbox.calls[0][1]) == 3
+    assert {m.status for m in saved.slots.values()} == {"probed"}
+    assert len({m.probe.clip_location for m in saved.slots.values()}) == 1
+    assert len(await service.probe_stills(WS, template_id)) == 5
+    for name in slots:
+        assert (await service.approve_slot(WS, template_id, name)).slots[name].status == "approved"
+
+
+async def test_an_edited_slot_is_no_longer_approvable_after_a_package_probe(repo, media) -> None:
+    service = make(repo, media, Sandbox())
+    template_id = await created(service)
+    await service.probe_package(WS, template_id)
+    latest = await repo.get(template_id, WS)
+    edited = SlotModule(source="export const B = 2;", sha256=module_sha256("export const B = 2;"))
+    await repo.save(WS, latest.model_copy(update={"slots": {"caption": edited}}), latest.revision)
+    with pytest.raises(StyleTemplateRefused, match="slot_not_probed"):
+        await service.approve_slot(WS, template_id, "caption")
+    # Evidence copied onto a slot whose source differs does not pass either.
+    forged = edited.model_copy(update={"status": "probed", "probe": latest.slots["caption"].probe})
+    latest = await repo.get(template_id, WS)
+    await repo.save(WS, latest.model_copy(update={"slots": {"caption": forged}}), latest.revision)
+    with pytest.raises(StyleTemplateRefused, match="slot_not_probed"):
+        await service.approve_slot(WS, template_id, "caption")
+
+
+async def test_package_probe_failures_follow_the_slot_rules(repo, media) -> None:
+    gate = {"caption": {"ok": False, "errors": [{"rule": "no_fetch", "line": 1, "message": "x"}]}}
+    service = make(repo, media, Sandbox({"ok": False, "gate": gate}))
+    template_id = await created(service)
+    slot = (await service.probe_package(WS, template_id)).slots["caption"]
+    assert slot.status == "failed" and "no_fetch" in slot.gate_errors[0]
+    service = make(repo, media, Sandbox({"ok": False, "error": "probe_timeout"}))
+    slot = (await service.probe_package(WS, template_id)).slots["caption"]
+    assert (slot.status, slot.gate_errors) == ("failed", ("probe_timeout",))
