@@ -360,6 +360,7 @@ async def test_run_worker_serves_the_prompt_proposal_queue(monkeypatch) -> None:
     from contextlib import asynccontextmanager
 
     from thoth_control_plane.activities.prompt_proposal import PROMPT_PROPOSAL_TASK_QUEUE
+    from thoth_control_plane.domain.style_harness import STYLE_HARNESS_TASK_QUEUE
 
     queues: list[str] = []
 
@@ -407,7 +408,7 @@ async def test_run_worker_serves_the_prompt_proposal_queue(monkeypatch) -> None:
             timeout=0.5,
         )
     # No legacy Scout adapter queue: Scout is retired (operator, 2026-10-30).
-    assert queues == [PROMPT_PROPOSAL_TASK_QUEUE]
+    assert queues == [PROMPT_PROPOSAL_TASK_QUEUE, STYLE_HARNESS_TASK_QUEUE]
 
 
 def test_the_narration_registers_its_workflows_and_splits_its_activities_by_queue() -> None:

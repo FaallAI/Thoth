@@ -5,9 +5,12 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
-from thoth_control_plane.activities.prompt_proposal import PROMPT_PROPOSAL_TASK_QUEUE
 from thoth_control_plane.application.style_harness import StyleHarnessUnavailable
-from thoth_control_plane.domain.style_harness import StyleHarnessInput, StyleHarnessRun
+from thoth_control_plane.domain.style_harness import (
+    STYLE_HARNESS_TASK_QUEUE,
+    StyleHarnessInput,
+    StyleHarnessRun,
+)
 
 
 def _workflow_id(run_id: str) -> str:
@@ -24,8 +27,9 @@ class TemporalStyleHarnessGateway:
                 "StyleHarnessWorkflow",
                 StyleHarnessInput(run_id=run.run_id, workspace_id=run.workspace_id),
                 id=_workflow_id(run.run_id),
-                task_queue=PROMPT_PROPOSAL_TASK_QUEUE,
-                execution_timeout=timedelta(minutes=50),
+                task_queue=STYLE_HARNESS_TASK_QUEUE,
+                # 10 min to start, 45 to run, then the cleanup activity.
+                execution_timeout=timedelta(minutes=60),
                 # The meter scope reads the workspace from here (activities/meter_scope.py).
                 memo={"workspace_id": run.workspace_id},
             )

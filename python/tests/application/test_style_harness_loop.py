@@ -223,6 +223,37 @@ async def test_after_three_critiques_only_finish_is_offered(session, runs, event
     assert FORCE_FINISH == {"type": "function", "function": {"name": "finish"}}
 
 
+async def test_critiques_past_the_limit_in_one_reply_are_refused(session, runs, events):
+    critic = session._critic
+    chat = Chat(
+        [
+            turn(("check", {}), ("probe", {}), *[("critique", {})] * 5),
+            turn(("finish", {"summary": "ok"})),
+        ]
+    )
+
+    done = await harness(session, chat, runs, events)
+
+    assert done.status == "finished" and done.rounds == 3 and len(critic.calls) == 3
+    answers = tool_answers(chat.calls[1])
+    assert [a.get("error") for a in answers[-2:]] == ["round_limit", "round_limit"]
+
+
+async def test_a_non_finish_call_on_the_forced_turn_is_refused(session, service, runs, events):
+    chat = Chat(
+        [
+            turn(("check", {}), ("probe", {}), *[("critique", {})] * 3),
+            turn(("write_template", {"patch": {"name": "Late"}}), ("finish", {"summary": "ok"})),
+        ]
+    )
+
+    done = await harness(session, chat, runs, events)
+
+    assert done.status == "finished" and session.working.name != "Late"
+    assert chat.calls[1]["tool_choice"] == FORCE_FINISH
+    assert all(request.name != "Late" for request in service.saved)
+
+
 async def test_a_revision_conflict_fails_after_one_save_attempt(session, service, runs, events):
     service.conflict = True
     chat = Chat(

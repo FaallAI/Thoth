@@ -43,6 +43,7 @@ from thoth_control_plane.activities.style_generate import StyleGenerateActivity
 from thoth_control_plane.activities.style_harness import StyleHarnessActivities
 from thoth_control_plane.application.styles import StyleTemplateService
 from thoth_control_plane.config import Settings, SettingsValidationError
+from thoth_control_plane.domain.style_harness import STYLE_HARNESS_TASK_QUEUE
 from thoth_control_plane.footage.adapters.embedder import load_model
 from thoth_control_plane.infrastructure.media_store import (
     MediaStore,
@@ -241,12 +242,7 @@ def check_media_tools(settings: Settings) -> None:
 
 
 def build_prompt_proposal_worker(
-    client: Client,
-    settings: Settings,
-    *,
-    narration: Any | None = None,
-    media: MediaStore | None = None,
-    usage: UsageStore | None = None,
+    client: Client, settings: Settings, *, narration: Any | None = None
 ) -> Worker:
     """Register the proposal activity on its dedicated queue with stored secrets."""
     catalog = settings.THOTH_PROMPT_PROVIDER_CATALOG
@@ -257,12 +253,7 @@ def build_prompt_proposal_worker(
         # This worker shares the main worker's process, so a missing key must not stop every run:
         # the adapter refuses that provider per call. Never name the provider or credential.
         logger.warning("%d enabled prompt provider(s) lack a worker credential", missing)
-    database = (
-        settings.THOTH_EDITOR_DATABASE_URL.get_secret_value()
-        if settings.THOTH_EDITOR_DATABASE_URL is not None
-        else ""
-    )
-    repository = PostgresPromptProposalRepository(database)
+    repository = PostgresPromptProposalRepository(_database(settings))
     provider_adapter = OpenAICompatiblePromptProvider(
         runtime_catalog=catalog,
         secrets=secrets,
@@ -272,34 +263,53 @@ def build_prompt_proposal_worker(
     # prompt to template (spec 2026-11-29, 4.2).
     assist = StoryAssistActivity(provider=provider_adapter)
     generate = StyleGenerateActivity(provider=provider_adapter)
-    # The style harness probes through the sandbox: unset, its first check or probe fails the
-    # run with style_probe_unavailable (phase 2, task 7).
+    return Worker(
+        client,
+        task_queue=PROMPT_PROPOSAL_TASK_QUEUE,
+        workflows=[PromptProposalWorkflow, StoryAssistWorkflow, StyleGenerateWorkflow],
+        activities=[
+            activity.run,
+            assist.run,
+            generate.run,
+            *narration_registrations(narration)[2],
+        ],
+        max_concurrent_activities=1,
+    )
+
+
+def _database(settings: Settings) -> str:
+    database = settings.THOTH_EDITOR_DATABASE_URL
+    return database.get_secret_value() if database is not None else ""
+
+
+def build_style_harness_worker(
+    client: Client,
+    settings: Settings,
+    *,
+    media: MediaStore | None = None,
+    usage: UsageStore | None = None,
+) -> Worker:
+    """The style harness on its own queue (ruling 6): a run takes up to 45 minutes and must not
+    hold the prompt queue. It probes through the sandbox; unset, its first check or probe fails
+    the run with style_probe_unavailable."""
+    database = _database(settings)
     harness = StyleHarnessActivities(
         templates=StyleTemplateService(
             PostgresStyleTemplateRepository(database), build_style_sandbox_gateway(settings), media
         ),
         runs=StyleHarnessRunRepository(database),
-        provider=provider_adapter,
+        provider=OpenAICompatiblePromptProvider(
+            runtime_catalog=settings.THOTH_PROMPT_PROVIDER_CATALOG,
+            secrets=settings.prompt_provider_secrets,
+        ),
         usage=usage,
     )
     return Worker(
         client,
-        task_queue=PROMPT_PROPOSAL_TASK_QUEUE,
-        workflows=[
-            PromptProposalWorkflow,
-            StoryAssistWorkflow,
-            StyleGenerateWorkflow,
-            StyleHarnessWorkflow,
-        ],
-        activities=[
-            activity.run,
-            assist.run,
-            generate.run,
-            harness.run,
-            harness.fail,
-            *narration_registrations(narration)[2],
-        ],
-        max_concurrent_activities=1,
+        task_queue=STYLE_HARNESS_TASK_QUEUE,
+        workflows=[StyleHarnessWorkflow],
+        activities=[harness.run, harness.close],
+        max_concurrent_activities=2,
     )
 
 
@@ -346,9 +356,8 @@ async def run_worker(settings: Settings | None = None) -> None:
                 narration=narration,
             ),
             # Prompt Lab proposals and Story Assist; an empty catalog answers with failure codes.
-            build_prompt_proposal_worker(
-                client, runtime_settings, narration=narration, media=media, usage=usage
-            ),
+            build_prompt_proposal_worker(client, runtime_settings, narration=narration),
+            build_style_harness_worker(client, runtime_settings, media=media, usage=usage),
         ):
             await asyncio.Future()
     finally:

@@ -51,6 +51,9 @@ CRITIC_MAX_TOKENS = 2_000
 NUDGE = "Call a tool. Call finish when done."
 FINISH_ONLY = [t for t in TOOL_SCHEMAS if t["function"]["name"] == "finish"]
 FORCE_FINISH = {"type": "function", "function": {"name": "finish"}}
+ROUND_LIMIT = json.dumps(
+    {"error": "round_limit", "detail": f"all {MAX_ROUNDS} rounds are used; call finish"}
+)
 _PROVIDER_ERRORS = (
     ProviderTimeout,
     ProviderUnavailable,
@@ -272,10 +275,14 @@ async def run_harness(
             if not reply.tool_calls:
                 messages.append({"role": "user", "content": NUDGE})
             for call in reply.tool_calls:
-                if call.name == "critique" and spend.usd + critique_usd > run.cap_usd:
-                    raise _CapReached()
                 note("tool", call.name)
-                answer = await session.call(call.name, call.arguments)
+                # Checked per call: one reply may hold several critiques, or ignore tool_choice.
+                if session.rounds >= MAX_ROUNDS and call.name != "finish":
+                    answer = ROUND_LIMIT
+                else:
+                    if call.name == "critique" and spend.usd + critique_usd > run.cap_usd:
+                        raise _CapReached()
+                    answer = await session.call(call.name, call.arguments)
                 messages.append({"role": "tool", "tool_call_id": call.call_id, "content": answer})
                 if session.finished:
                     break

@@ -12,6 +12,9 @@ from pydantic import Field, field_validator
 from thoth_control_plane.domain.models import StrictModel
 from thoth_control_plane.domain.style_templates import SlotName
 
+#: Its own queue and worker, so a 45-minute run never holds the prompt queue (ruling 6).
+STYLE_HARNESS_TASK_QUEUE = "thoth-style-harness"
+
 DEFAULT_CAP_USD = 5.0
 MIN_CAP_USD = 0.5
 MAX_CAP_USD = 50.0

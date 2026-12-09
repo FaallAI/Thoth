@@ -82,10 +82,11 @@ class StyleHarnessActivities:
                     spend=spend,
                 )
 
-    @activity.defn(name="fail_style_harness_run")
-    async def fail(self, request: StyleHarnessInput, code: str) -> None:
-        """Close a run its activity left `running`: a crash, a timeout, a lost worker."""
+    @activity.defn(name="close_style_harness_run")
+    async def close(self, request: StyleHarnessInput, status: str, code: str | None) -> None:
+        """Close a run its activity left `running`: a crash, a timeout, a lost worker, or a
+        cancel before it started or while it wrote its end state."""
         run = await self._runs.get(request.workspace_id, request.run_id)
         if run is not None and run.status == "running":
-            logger.warning("style harness run=%s interrupted", run.run_id)
-            await self._runs.update(run.run_id, status="failed", failure_code=code)
+            logger.warning("style harness run=%s closed %s", run.run_id, status)
+            await self._runs.update(run.run_id, status=status, failure_code=code)
