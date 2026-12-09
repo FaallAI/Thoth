@@ -83,7 +83,7 @@ def is_legal_transition(current: str, next_status: str) -> bool:
 class PromptModelDefinition(StrictModel):
     model_id: SafeIdentifier
     label: NonEmptyText
-    capabilities: tuple[Literal["improve", "translate"], ...]
+    capabilities: tuple[Literal["improve", "translate", "style_harness"], ...]
     max_input_chars: Annotated[int, Field(gt=0, le=200_000)]
 
     @field_validator("capabilities", mode="before")

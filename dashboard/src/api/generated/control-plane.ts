@@ -4044,7 +4044,7 @@ export interface components {
         /** PromptModelDefinition */
         PromptModelDefinition: {
             /** Capabilities */
-            capabilities: ("improve" | "translate")[];
+            capabilities: ("improve" | "translate" | "style_harness")[];
             /** Label */
             label: string;
             /** Max Input Chars */

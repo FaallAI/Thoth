@@ -21,6 +21,7 @@ from thoth_control_plane.domain.prompt_proposals import (
     ProviderPromptRequest,
     ProviderPromptResult,
 )
+from thoth_control_plane.domain.style_harness import ChatTurn, ToolCall
 
 REQUEST_TIMEOUT_SECONDS = 120.0
 
@@ -129,10 +130,71 @@ class OpenAICompatiblePromptProvider:
             raise ProviderInvalidOutput(f"not an object: {content[:300]!r}")
         return parsed
 
+    async def chat(
+        self,
+        *,
+        provider_id: str,
+        model_id: str,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]] | None = None,
+        tool_choice: str | dict[str, Any] | None = None,
+        max_tokens: int = 8000,
+    ) -> ChatTurn:
+        """Style harness: one chat call with optional tools and image parts in `messages`.
+
+        The model must offer `style_harness`. Tool-call arguments stay raw JSON text.
+        """
+        runtime = self._resolve_runtime(provider_id)
+        model = next((model for model in runtime.models if model.model_id == model_id), None)
+        if model is None:
+            raise ProviderUnavailable()
+        if "style_harness" not in model.capabilities:
+            raise ProviderInvalidOutput()
+        payload: dict[str, Any] = {
+            "model": model_id,
+            "messages": messages,
+            "max_tokens": max_tokens,
+        }
+        if tools:
+            payload["tools"] = tools
+        if tool_choice is not None:
+            payload["tool_choice"] = tool_choice
+        response = await self._post(runtime, model_id, payload)
+        try:
+            message = response.json()["choices"][0]["message"]
+            content = message.get("content") or ""
+            calls = tuple(
+                ToolCall(
+                    call_id=call["id"],
+                    name=call["function"]["name"],
+                    arguments=call["function"]["arguments"],
+                )
+                for call in message.get("tool_calls") or ()
+            )
+            if not isinstance(content, str):
+                raise ProviderInvalidOutput()
+        except ProviderInvalidOutput:
+            raise
+        except Exception as error:
+            raise ProviderInvalidOutput() from error
+        usage = _usage(response)
+        return ChatTurn(
+            content=content,
+            tool_calls=calls,
+            tokens_in=int(usage.get("prompt_tokens") or 0),
+            tokens_out=int(usage.get("completion_tokens") or 0),
+        )
+
     async def _chat(
         self, runtime: PromptProviderRuntimeDefinition, model_id: str, payload: dict[str, Any]
     ) -> str:
         """Exactly one chat-completions request, metered; the answer's text content."""
+        return self._extract_content(await self._post(runtime, model_id, payload))
+
+    async def _post(
+        self, runtime: PromptProviderRuntimeDefinition, model_id: str, payload: dict[str, Any]
+    ) -> httpx.Response:
+        """Exactly one chat-completions request, metered; the raw successful response."""
         credential = self._secrets.get(runtime.credential_id)
         if credential is None or not credential.get_secret_value().strip():
             raise ProviderUnavailable()
@@ -166,7 +228,7 @@ class OpenAICompatiblePromptProvider:
             tokens_in=usage.get("prompt_tokens"),
             tokens_out=usage.get("completion_tokens"),
         )
-        return self._extract_content(response)
+        return response
 
     def _resolve_runtime(self, provider_id: str) -> PromptProviderRuntimeDefinition:
         for runtime in self._runtime_catalog:

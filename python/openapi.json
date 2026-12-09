@@ -5150,7 +5150,8 @@
             "items": {
               "enum": [
                 "improve",
-                "translate"
+                "translate",
+                "style_harness"
               ],
               "type": "string"
             },
