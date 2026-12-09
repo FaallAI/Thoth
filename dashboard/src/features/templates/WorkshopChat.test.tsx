@@ -159,6 +159,7 @@ const FAILURES: [string, RegExp][] = [
   ["built_in_style", /built-in style/],
   ["slot_too_large", /size limit/],
   ["style_package_too_large", /size limit/],
+  ["slot_not_found", /no slot module to probe/],
 ];
 
 for (const [code, message] of FAILURES) {

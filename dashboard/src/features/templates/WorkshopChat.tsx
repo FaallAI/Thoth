@@ -31,6 +31,7 @@ const RUN_FAILURES: Record<string, MessageKey> = {
   built_in_style: "workshop.error.builtIn",
   slot_too_large: "workshop.failure.tooLarge",
   style_package_too_large: "workshop.failure.tooLarge",
+  slot_not_found: "workshop.failure.noSlots",
 };
 const KIND_LOOK: Record<string, string> = {
   message: "border-hairline bg-surface",
