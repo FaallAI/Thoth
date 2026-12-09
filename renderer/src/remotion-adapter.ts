@@ -41,7 +41,21 @@ export const RENDER_PRESET = Object.freeze({
  * Docker setting. The parity harness renders with this too, so what it compares
  * was drawn by the browser production draws with.
  */
-export const RENDER_CHROMIUM_OPTIONS = Object.freeze({ enableMultiProcessOnLinux: true } as const);
+export const RENDER_CHROMIUM_OPTIONS = Object.freeze({
+  enableMultiProcessOnLinux: true,
+  // Spec 5.3 step 5, the origin restriction; it replaces Ruling P. Every request that
+  // is not loopback goes to a proxy nothing listens on, so it fails. Chromium bypasses
+  // the proxy for loopback by default, which is where the bundle server and its
+  // /public assets live. Never add `<-loopback>` to the bypass list.
+  flags: Object.freeze({
+    "proxy-server": "http://127.0.0.1:9",
+    "force-webrtc-ip-handling-policy": "disable_non_proxied_udp",
+    "dns-prefetch-disable": true,
+    // Remotion adds these two itself and they would cancel the proxy above: drop them.
+    "no-proxy-server": false,
+    "proxy-bypass-list": false,
+  }),
+} as const);
 
 /** Where `bundle()` publishes the staged public directory it copied. */
 const STATIC_BASE = "/public";

@@ -65,7 +65,16 @@ describe("the server render adapter", () => {
   });
 
   test("pins one browser configuration every surface renders through", () => {
-    expect(RENDER_CHROMIUM_OPTIONS).toEqual({ enableMultiProcessOnLinux: true });
+    expect(RENDER_CHROMIUM_OPTIONS).toEqual({
+      enableMultiProcessOnLinux: true,
+      flags: {
+        "proxy-server": "http://127.0.0.1:9",
+        "force-webrtc-ip-handling-policy": "disable_non_proxied_udp",
+        "dns-prefetch-disable": true,
+        "no-proxy-server": false,
+        "proxy-bypass-list": false,
+      },
+    });
     expect(Object.isFrozen(RENDER_CHROMIUM_OPTIONS)).toBe(true);
   });
 
