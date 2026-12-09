@@ -52,7 +52,12 @@ and its media restarts). Compute one `intensity` that is 0 at rest and always re
   `parent` or `self` is refused, so name locals `atTop`, `parentBox` and so on.
 - Refused names anywhere (members, keys, string literals): `constructor`, `prototype`, `__proto__`,
   `innerHTML`, `dangerouslySetInnerHTML`, `srcDoc`, `setAttribute`, `createElement`, `ownerDocument`,
-  `parentNode`, and other reflection or DOM-escape names.
+  `parentNode`, `composedPath`, and other reflection or DOM-escape names.
+- Refused as a member or destructured key on any object: `location`, `window`, `document`, `fetch`
+  and the other window names above.
+- Refused as any name or string: anything containing `internals` (React's
+  `__CLIENT_INTERNALS_...`, Remotion's `Internals`) and `__COMPILER_RUNTIME`. Use only the public
+  exports.
 - Refused elements as strings: `script`, `iframe`, `frame`, `embed`, `base`, `portal`.
 - Computed access `a[k]` is refused unless the key is a bare identifier or a number literal: write
   `items[index]` or `items[0]`, never `obj["name"]` or `obj[key + "x"]`. Use dot access for names.
@@ -67,9 +72,16 @@ and its media restarts). Compute one `intensity` that is 0 at rest and always re
 Preview draws modules in an isolated frame that rewrites what a module creates: `ref`, every
 `on...` handler (`onClick`...), `dangerouslySetInnerHTML` and `srcDoc` are removed from props, and
 elements `link`, `meta`, `script`, `style`, `iframe`, `frame`, `object`, `embed`, `base`, `a`,
-`form`, `portal` are refused (nothing is drawn for them). Remotion's `IFrame` draws nothing. So:
-no `<style>` tags (use inline `style` objects), no links, no refs, no handlers, no embedded pages.
-There is no DOM access, network or storage in a render either.
+`area`, `form`, `portal` are refused (nothing is drawn for them). Remotion's `IFrame` draws nothing.
+So: no `<style>` tags (use inline `style` objects), no links, no refs, no handlers, no embedded
+pages. There is no DOM access, network or storage in a render either.
+
+The preview also drops these, which the real render can use, so avoid them or the preview will not
+match the render:
+
+- function props passed to a tag or a library component (a `volume={(f) => ...}` callback, say);
+- render-prop children (a function passed as `children`);
+- class components: they draw nothing. Write function components.
 
 ## Habits that keep modules passing
 
