@@ -18,17 +18,20 @@ type Props = {
   pollMs?: number;
   Preview?: ComponentType<{ modules?: Record<string, string> }>;
   onBack?: () => void;
+  /** Create mode: told the new style's id once a run has made one. */
+  onCreated?: (templateId: string) => void;
 };
 
 /** The `/templates/workshop` route: `?template=<id>` edits that style, no id creates one. */
 export function StyleWorkshopRoute({ me }: { me: { scopes?: string[] } }) {
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const onCreated = useCallback((id: string) => navigate(`?template=${encodeURIComponent(id)}`, { replace: true }), [navigate]);
   const templateId = params.get("template");
-  return <StyleWorkshop key={templateId ?? ""} onBack={() => navigate("/templates")} canWrite={me.scopes?.some((scope) => scope !== "read") ?? false} templateId={templateId} />;
+  return <StyleWorkshop key={templateId ?? ""} onBack={() => navigate("/templates")} onCreated={onCreated} canWrite={me.scopes?.some((scope) => scope !== "read") ?? false} templateId={templateId} />;
 }
 
-export function StyleWorkshop({ client = templatesClient, canWrite, templateId, pollMs = 2_000, Preview = WorkshopPreview, onBack }: Props) {
+export function StyleWorkshop({ client = templatesClient, canWrite, templateId, pollMs = 2_000, Preview = WorkshopPreview, onBack, onCreated }: Props) {
   const { t } = useLocale();
   const [run, setRun] = useState<StyleHarnessRun | null>(null);
   const [history, setHistory] = useState<StyleHarnessRun[]>([]);
@@ -37,6 +40,11 @@ export function StyleWorkshop({ client = templatesClient, canWrite, templateId, 
   const runId = run?.run_id;
   const status = run?.status;
   const revision = run?.result_revision;
+
+  const createdId = templateId ? null : run?.template_id ?? null;
+  useEffect(() => {
+    if (createdId) onCreated?.(createdId);
+  }, [createdId, onCreated]);
 
   const refreshHistory = useCallback(() => {
     if (styleId) void client.listHarnessRuns(styleId).then(setHistory, () => {});
@@ -54,7 +62,11 @@ export function StyleWorkshop({ client = templatesClient, canWrite, templateId, 
 
   useEffect(() => {
     if (runId === undefined || status !== "running") return;
-    const timer = setInterval(() => void client.getHarnessRun(runId).then(setRun, () => {}), pollMs);
+    // A response that lands after the run ended (a slow poll after Cancel) must not undo the end.
+    const timer = setInterval(
+      () => void client.getHarnessRun(runId).then((next) => setRun((current) => (current?.run_id === runId && current.status !== "running" ? current : next)), () => {}),
+      pollMs,
+    );
     return () => clearInterval(timer);
   }, [client, runId, status, pollMs]);
 

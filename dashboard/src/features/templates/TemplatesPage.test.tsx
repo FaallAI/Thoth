@@ -312,3 +312,12 @@ test("prompt_edit is no longer a selectable target, and an installed skill that 
   expect(screen.queryByRole("checkbox", { name: "Prompt edit" })).toBeNull();
   expect(screen.getAllByRole("checkbox")).toHaveLength(3);
 });
+
+test("saving a skill keeps its parked prompt_edit target", async () => {
+  const parked = skill("skl_old", "Old Edit", ["planner", "prompt_edit"] as never);
+  const api = await open(client({ listSkills: mock(async () => [parked]) }));
+  await tab("Skills");
+  await act(async () => { fireEvent.click(within(card("Old Edit")).getByRole("button", { name: "Edit" })); });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save skill" })); });
+  expect((api.patchSkill.mock.calls[0] as unknown[])[1]).toMatchObject({ targets: ["planner", "prompt_edit"] });
+});

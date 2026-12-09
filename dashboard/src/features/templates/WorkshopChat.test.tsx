@@ -138,3 +138,8 @@ test("the Indonesian labels", async () => {
   await press("Perkirakan");
   expect(screen.getByRole("button", { name: "Lanjut" })).toBeTruthy();
 });
+
+test("a run that failed on a degradation code shows the operator message", async () => {
+  await open(api(), { run: harnessRun({ status: "failed", failure_code: "style_harness_unpriced" }) });
+  expect(screen.getByRole("alert").textContent).toMatch(/thoth-control prices set/);
+});

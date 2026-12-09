@@ -551,7 +551,8 @@ function SkillForm({ client, skill, onClose, onSaved }: { client: TemplatesClien
 
   async function submit() {
     setError(null);
-    const body = { name, description, instructions, targets: TARGETS.filter((target) => targets.includes(target)) };
+    const body = { name, description, instructions, targets: [...TARGETS.filter((target) => targets.includes(target)), ...(skill?.targets ?? []).filter((target) => !TARGETS.includes(target))] };
+    // A parked target (prompt_edit) is no longer offered but stays on an installed skill.
     try {
       onSaved(skill ? await client.patchSkill(skill.skill_id, body) : await client.createSkill(body));
     } catch (failure) {

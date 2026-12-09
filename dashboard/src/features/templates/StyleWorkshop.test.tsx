@@ -1,7 +1,7 @@
 /// <reference types="bun-types" />
 
 import { afterEach, expect, mock, test } from "bun:test";
-import { act, cleanup, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 
 import type { StyleTemplateView } from "@/api/templates-skills";
 import { render } from "@/test-render";
@@ -74,4 +74,39 @@ test("a read-scope user watches a run without a prompt box", async () => {
   await open(api([running], { listHarnessRuns: mock(async () => [running]) }), false);
   expect(screen.queryByLabelText("What should the style look like?")).toBeNull();
   expect(screen.getByText("Round 1/3")).toBeTruthy();
+});
+
+test("a late running response does not undo a cancelled run", async () => {
+  const running = harnessRun();
+  let release: (run: typeof running) => void = () => {};
+  const late = new Promise<typeof running>((resolve) => (release = resolve));
+  const client = api([running], {
+    listHarnessRuns: mock(async () => [running]),
+    getHarnessRun: mock(() => late),
+    cancelHarnessRun: mock(async () => harnessRun({ status: "cancelled" })),
+  });
+  await open(client);
+  await wait(30);
+  await act(async () => { screen.getByRole("button", { name: "Cancel run" }).click(); });
+  await wait(0);
+  expect(screen.getByText("Cancelled")).toBeTruthy();
+  await act(async () => { release(running); });
+  expect(screen.getByText("Cancelled")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Cancel run" })).toBeNull();
+});
+
+test("create mode reports the new style's id once a run has made one", async () => {
+  const created = mock((_id: string) => {});
+  const run = harnessRun({ template_id: "tpl_new" });
+  const client = api([run], {
+    harnessEstimate: mock(async () => ({ estimate_usd: 1, default_cap_usd: 5, min_cap_usd: 0.5, max_cap_usd: 50 })),
+    startHarnessRun: mock(async () => run),
+  });
+  render(<StyleWorkshop client={client as never} canWrite templateId={null} onCreated={created} Preview={Preview as never} />);
+  await wait(0);
+  expect(created).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText("What should the style look like?"), { target: { value: "neon" } });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Estimate" })); });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Continue" })); });
+  expect(created).toHaveBeenCalledWith("tpl_new");
 });

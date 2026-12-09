@@ -185,6 +185,9 @@ function Ending({ run }: { run: StyleHarnessRun }) {
     const values = { spent: usd(run.spent_usd), revision: run.result_revision ?? 0 };
     return <p role="status" className="text-sm text-copper">{t(run.result_revision == null ? "workshop.stoppedNoSave" : "workshop.stopped", values)}</p>;
   }
-  if (run.status === "failed") return <p role="alert" className="text-sm text-copper">{t("workshop.failed", { code: run.failure_code ?? "unknown" })}</p>;
+  if (run.status === "failed") {
+    const known = run.failure_code ? ERRORS[run.failure_code] : undefined;
+    return <p role="alert" className="text-sm text-copper">{known ? t(known) : t("workshop.failed", { code: run.failure_code ?? "unknown" })}</p>;
+  }
   return null;
 }
