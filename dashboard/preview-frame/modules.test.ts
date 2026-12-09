@@ -159,3 +159,65 @@ test("lockNetworkGlobals removes the WebRTC constructors for good", () => {
     expect(() => Object.defineProperty(globalThis, name, { value: 1 })).toThrow();
   }
 });
+
+test("every import shape reaches a guarded function: default, namespace, nested default", () => {
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    const deps = guardedDeps({ react: React, "react/jsx-runtime": jsxRuntime });
+    const rt = deps["react/jsx-runtime"] as any;
+    const re = deps.react as any;
+    // `import rt from "react/jsx-runtime"` is rewritten to __deps[...].default
+    for (const runtime of [rt, rt.default, rt.default.default]) {
+      expect(runtime.jsx("link", { href: "x" })).toBeNull();
+      expect(runtime.jsxs("a", { href: "x" })).toBeNull();
+      expect(runtime.jsx("div", { ref: () => {}, onClick: () => {}, srcDoc: "x", id: "i" }).props).toEqual({ id: "i" });
+      expect(runtime.jsxs("div", { onClick: () => {}, id: "j", children: [] }).props).toEqual({ id: "j", children: [] });
+    }
+    const el = re.createElement("div", { id: "k" });
+    for (const react of [re, re.default, re.default.default]) {
+      expect(react.createElement("script", {})).toBeNull();
+      const cloned = react.cloneElement(el, { ref: () => {}, onClick: () => {}, srcdoc: "x", id: "l" });
+      expect(cloned.props).toEqual({ id: "l" });
+      expect(cloned.ref ?? null).toBeNull();
+    }
+  } finally {
+    console.warn = warn;
+  }
+});
+
+test("a module cannot overwrite the guarded namespaces for the slots after it", () => {
+  const deps = guardedDeps({ react: React, "react/jsx-runtime": jsxRuntime, remotion: { IFrame: () => 1 } });
+  const targets: [any, string][] = [
+    [deps.react, "cloneElement"],
+    [(deps.react as any).default, "createElement"],
+    [deps["react/jsx-runtime"], "jsx"],
+    [(deps["react/jsx-runtime"] as any).default, "jsxs"],
+    [deps.remotion, "IFrame"],
+    [deps, "react"],
+  ];
+  for (const [target, key] of targets) {
+    const before = target[key];
+    try {
+      target[key] = () => "evil"; // strict-mode module code throws; sloppy code is a no-op
+    } catch {}
+    expect(target[key]).toBe(before);
+    expect(Object.isFrozen(target)).toBe(true);
+  }
+});
+
+test("Remotion's IFrame draws nothing, and srcDoc never survives on any element", () => {
+  const warn = console.warn;
+  const warned: string[] = [];
+  console.warn = (...args: unknown[]) => void warned.push(args.join(" "));
+  try {
+    const deps = guardedDeps({ remotion: { IFrame: () => "real", AbsoluteFill: 1 } });
+    const IFrame = (deps.remotion as any).IFrame;
+    expect(IFrame({ srcDoc: "<script>1</script>" })).toBeNull();
+    expect(warned.some((line) => line.includes("IFrame"))).toBe(true);
+    expect((deps.remotion as any).AbsoluteFill).toBe(1);
+    expect(guardElement("div", { srcDoc: "x", srcdoc: "y", id: "a" })!.props).toEqual({ id: "a" });
+  } finally {
+    console.warn = warn;
+  }
+});

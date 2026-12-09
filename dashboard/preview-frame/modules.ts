@@ -34,7 +34,7 @@ const REFUSED_TAGS = new Set(["link", "meta", "script", "style", "iframe", "fram
 function stripProps(props: Record<string, unknown> | null): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(props ?? {})) {
-    if (key === "ref" || key === "dangerouslySetInnerHTML" || /^on[A-Z]/.test(key)) continue;
+    if (key === "ref" || key === "dangerouslySetInnerHTML" || key === "srcDoc" || key === "srcdoc" || /^on[A-Z]/.test(key)) continue;
     out[key] = value;
   }
   return out;
@@ -56,23 +56,33 @@ type Fn = (...args: any[]) => any;
 type Namespace = Record<string, unknown>;
 export type ModuleDeps = Readonly<Record<string, unknown>>;
 
+/** A namespace whose `default` is itself, frozen: no import shape reaches a raw or reassignable function. */
+function seal(ns: Namespace): Namespace {
+  if ("default" in ns) ns.default = ns;
+  return Object.freeze(ns);
+}
+
 function guardReact(react: Namespace): Namespace {
-  const guarded: Namespace = {
-    ...react,
+  const { default: _raw, ...rest } = react;
+  const inner = (react.default && typeof react.default === "object" ? react.default : react) as Namespace;
+  const make = (inner.createElement ?? react.createElement) as Fn;
+  const clone = (inner.cloneElement ?? react.cloneElement) as Fn;
+  return seal({
+    ...(inner as Namespace),
+    ...rest,
+    default: null,
     createElement: (type: unknown, props: Record<string, unknown> | null, ...children: unknown[]) => {
       const safe = guardElement(type, props);
-      return safe && (react.createElement as Fn)(safe.type, safe.props, ...children);
+      return safe && make(safe.type, safe.props, ...children);
     },
     cloneElement: (element: unknown, props: Record<string, unknown> | null, ...children: unknown[]) =>
-      (react.cloneElement as Fn)(element, stripProps(props), ...children),
-  };
-  // `import React from "react"` reaches the same functions through `default`.
-  if (react.default && typeof react.default === "object") guarded.default = { ...(react.default as Namespace), ...guarded };
-  return guarded;
+      clone(element, stripProps(props), ...children),
+  });
 }
 
 function guardRuntime(runtime: Namespace): Namespace {
-  const guarded: Namespace = { ...runtime };
+  const { default: _raw, ...rest } = runtime;
+  const guarded: Namespace = { ...rest, default: null };
   for (const name of ["jsx", "jsxs", "jsxDEV"]) {
     const make = runtime[name] as Fn | undefined;
     if (!make) continue;
@@ -81,7 +91,20 @@ function guardRuntime(runtime: Namespace): Namespace {
       return safe && make(safe.type, safe.props, ...rest);
     };
   }
-  return guarded;
+  return seal(guarded);
+}
+
+/** Remotion's IFrame builds an <iframe> inside the library, past the tag check: it draws nothing. */
+function guardRemotion(remotion: Namespace): Namespace {
+  const { default: _raw, ...rest } = remotion;
+  return seal({
+    ...rest,
+    default: null,
+    IFrame: () => {
+      console.warn("style module element refused: <IFrame>");
+      return null;
+    },
+  });
 }
 
 /** The deps with every element a module creates (createElement, cloneElement, jsx, jsxs) guarded. */
@@ -89,6 +112,7 @@ export function guardedDeps(deps: ModuleDeps): ModuleDeps {
   const out: Record<string, unknown> = { ...deps };
   if (deps.react) out.react = guardReact(deps.react as Namespace);
   if (deps["react/jsx-runtime"]) out["react/jsx-runtime"] = guardRuntime(deps["react/jsx-runtime"] as Namespace);
+  if (deps.remotion) out.remotion = guardRemotion(deps.remotion as Namespace);
   return Object.freeze(out);
 }
 
