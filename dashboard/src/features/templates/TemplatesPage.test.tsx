@@ -292,3 +292,23 @@ test("publish refusal shows the style_has_code copy", async () => {
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Request publication" })); });
   expect(screen.getByText("Styles with code slots can't be shared to the gallery yet.")).toBeTruthy();
 });
+
+test("the workshop opens from a Workshop button and from each editable template", async () => {
+  const onOpenWorkshop = mock((_id?: string) => {});
+  await open(client(), { onOpenWorkshop });
+  expect(within(card("Style A")).queryByRole("button", { name: "Edit with a prompt" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Workshop" }));
+  expect(onOpenWorkshop).toHaveBeenLastCalledWith();
+  fireEvent.click(within(card("Radio Malam")).getByRole("button", { name: "Edit with a prompt" }));
+  expect(onOpenWorkshop).toHaveBeenLastCalledWith("tpl_aaaaaaaaaaaaaaaaaaaaaaaa");
+});
+
+test("prompt_edit is no longer a selectable target, and an installed skill that has it shows parked", async () => {
+  const parked = skill("skl_old", "Old Edit", ["prompt_edit" as never]);
+  await open(client({ listSkills: mock(async () => [parked]) }));
+  await tab("Skills");
+  expect(within(card("Old Edit")).getByText("Prompt edit (parked)")).toBeTruthy();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "New skill" })); });
+  expect(screen.queryByRole("checkbox", { name: "Prompt edit" })).toBeNull();
+  expect(screen.getAllByRole("checkbox")).toHaveLength(3);
+});

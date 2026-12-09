@@ -165,28 +165,25 @@ export function FrameUnavailable() {
   return <p className="text-sm text-muted-foreground">{t("studio.preview.frameUnavailable")}</p>;
 }
 
-type Props = {
+type HostProps = {
   document: EditDocumentV2;
   modules: SlotModulesJs;
-  /** Same-origin preview paths; the parent fetches them and hands the frame bytes, never a URL. */
-  previewSources?: PreviewSources;
+  /** The media bytes by asset id; null until they are known. The frame never gets a URL. */
+  media: Record<string, Blob> | null;
   controls: boolean;
   onPlayer?: (player: PlayerTimelineRef | null) => void;
-  onPreviewUnavailable?: (assetId: string) => void;
   frameOrigin?: string;
-  fetchMedia?: (path: string) => Promise<Blob>;
 };
 
-export function StylePreviewFrame({
+/** The sandboxed frame and its protocol, shared by Studio and the style workshop. */
+export function PreviewFrameHost({
   document,
   modules,
-  previewSources,
+  media,
   controls,
   onPlayer,
-  onPreviewUnavailable,
   frameOrigin = PREVIEW_FRAME_ORIGIN,
-  fetchMedia = fetchBlob,
-}: Props) {
+}: HostProps) {
   const { t } = useLocale();
   const iframe = useRef<HTMLIFrameElement>(null);
   // The frame's document gets a MessagePort on its one `ready`, and everything goes on that port,
@@ -261,6 +258,49 @@ export function StylePreviewFrame({
     };
   }, [ready, player, lastFrame, modules]);
 
+  useEffect(() => {
+    if (ready && media !== null) send({ kind: "media", media });
+  }, [ready, media, send]);
+  useEffect(() => {
+    if (ready) send({ kind: "load", document: document as never, modules, controls });
+  }, [ready, document, modules, controls, send]);
+
+  if (!frameOrigin || gone) return <FrameUnavailable />;
+  const notes = fellBack.modules === modules ? fellBack.slots : [];
+  return (
+    <div className="relative h-full w-full">
+      <iframe
+        ref={iframe}
+        title={t("studio.preview.frameTitle")}
+        src={`${frameOrigin}/`}
+        sandbox={FRAME_SANDBOX}
+        // Sound when Studio's own Play is pressed: the click activates this page, not the frame.
+        allow="autoplay"
+        referrerPolicy="no-referrer"
+        onLoad={() => {
+          loads.current += 1;
+          if (loads.current > 1) stop();
+        }}
+        className="block border-0"
+        style={{ width: "100%", height: "100%" }}
+      />
+      {notes.length > 0 ? (
+        <p role="status" className="absolute bottom-2 left-2 rounded bg-black/75 px-2 py-1 text-xs text-white">
+          {t("studio.preview.slotFellBack", { slots: notes.join(", ") })}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+type Props = Omit<HostProps, "media"> & {
+  /** Same-origin preview paths; the parent fetches them and hands the frame bytes, never a URL. */
+  previewSources?: PreviewSources;
+  onPreviewUnavailable?: (assetId: string) => void;
+  fetchMedia?: (path: string) => Promise<Blob>;
+};
+
+export function StylePreviewFrame({ previewSources, onPreviewUnavailable, fetchMedia = fetchBlob, ...host }: Props) {
   // ponytail: whole files in memory per asset (video included); stream ranges if drafts grow large.
   const fetched = useRef(new Map<string, Promise<Blob>>());
   const unavailable = useRef(onPreviewUnavailable);
@@ -295,37 +335,5 @@ export function StylePreviewFrame({
     };
   }, [previewSources, fetchMedia]);
 
-  useEffect(() => {
-    if (ready && media !== null) send({ kind: "media", media });
-  }, [ready, media, send]);
-  useEffect(() => {
-    if (ready) send({ kind: "load", document: document as never, modules, controls });
-  }, [ready, document, modules, controls, send]);
-
-  if (!frameOrigin || gone) return <FrameUnavailable />;
-  const notes = fellBack.modules === modules ? fellBack.slots : [];
-  return (
-    <div className="relative h-full w-full">
-      <iframe
-        ref={iframe}
-        title={t("studio.preview.frameTitle")}
-        src={`${frameOrigin}/`}
-        sandbox={FRAME_SANDBOX}
-        // Sound when Studio's own Play is pressed: the click activates this page, not the frame.
-        allow="autoplay"
-        referrerPolicy="no-referrer"
-        onLoad={() => {
-          loads.current += 1;
-          if (loads.current > 1) stop();
-        }}
-        className="block border-0"
-        style={{ width: "100%", height: "100%" }}
-      />
-      {notes.length > 0 ? (
-        <p role="status" className="absolute bottom-2 left-2 rounded bg-black/75 px-2 py-1 text-xs text-white">
-          {t("studio.preview.slotFellBack", { slots: notes.join(", ") })}
-        </p>
-      ) : null}
-    </div>
-  );
+  return <PreviewFrameHost {...host} media={media} />;
 }

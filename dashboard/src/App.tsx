@@ -20,6 +20,7 @@ import { AuthGate } from "@/features/auth/AuthGate";
 import { useAuth } from "@/features/auth/auth-context";
 import { SettingsPage } from "@/features/settings/SettingsPage";
 import { AssetsPage } from "@/features/library/AssetsPage";
+import { StyleWorkshopRoute } from "@/features/templates/StyleWorkshop";
 import { TemplatesPage } from "@/features/templates/TemplatesPage";
 import { UsagePage } from "@/features/usage/UsagePage";
 import { BillingPage } from "@/features/billing/BillingPage";
@@ -139,7 +140,8 @@ function Shell() {
           <Route path="/accounts" element={me.platform_admin ? <SourceAccounts client={sourceAccountsClient} /> : platformOnly} />
           <Route path="/accounts/proxies" element={<Navigate to="/accounts#proxies" replace />} />
           <Route path="/assets" element={<AssetsPage />} />
-          <Route path="/templates" element={<TemplatesPage me={me} projects={projects} projectId={projectId} />} />
+          <Route path="/templates" element={<TemplatesPage me={me} projects={projects} projectId={projectId} onOpenWorkshop={(id) => navigate(id ? `/templates/workshop?template=${encodeURIComponent(id)}` : "/templates/workshop")} />} />
+          <Route path="/templates/workshop" element={<StyleWorkshopRoute me={me} />} />
           <Route path="/usage" element={<UsagePage />} />
           <Route path="/billing" element={<BillingPage />} />
           <Route path="/settings" element={<SettingsPage me={me} />} />
