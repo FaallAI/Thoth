@@ -8,13 +8,20 @@
  * from the dashboard over a MessagePort, as do the draft and its media bytes.
  *
  * CSP does not govern WebRTC or navigation. Against those: the WebRTC constructors are removed from
- * this realm before any module loads, and every tree a slot returns is rebuilt by the sanitizer in
- * ./modules.ts, so a module gets no DOM node (no ref, no handler, no class instance) and no
- * navigation element (`a`, `area`, `form`), even from an element it forged itself. It can still
- * compute values and draw text and drawing tags. Residual risk: a path that the sanitizer and the
- * static gate both miss and that reaches a DOM node would reopen navigation and, through a fresh
- * realm, WebRTC, and with them the draft and media this frame holds. The style gate, the probe and
- * the operator's approval of each slot stand against that.
+ * this realm before any module loads, the deps a module gets hide React's and Remotion's internals
+ * (React's holds the live hook dispatcher), and every tree a slot returns is rebuilt by the
+ * sanitizer in ./modules.ts, arrays by index and never through the module's own methods. The tests
+ * (modules.forgery.test.tsx) show, under production React on the server and in a DOM, that the
+ * forged-element cases they name draw no `<a>` and hand no `ref` a node, and that a module cannot
+ * hook the dispatcher to reach a sibling's node. They do not prove no other path exists.
+ *
+ * Residual risk: the sanitizer covers only the trees a slot returns. Module code at its top level,
+ * and in its hooks and effects, runs unsanitized; only the static gate stands before it. If such
+ * code reached a DOM node, containment rests on the sandbox (`allow-scripts` only: an opaque origin,
+ * no popups, no top navigation), this frame's CSP (no network beyond blob:) and the dashboard's
+ * `frame-src`, which names only this frame's origin, so the frame can navigate only to that origin.
+ * Such a navigation could still carry the draft in its URL to this origin's server, and a fresh
+ * realm would have WebRTC again.
  */
 
 import { Player, type PlayerRef } from "@remotion/player";
