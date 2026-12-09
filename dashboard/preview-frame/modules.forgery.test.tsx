@@ -23,7 +23,27 @@ const CASES: Record<string, string> = {
   nested: `${FORGE}\n__exports.default = function Caption() { return jsx("div", { children: ["ok", forge()] }); };`,
   inner: `${FORGE}\nfunction Inner() { return forge(); }\n__exports.default = function Caption() { return jsx("div", { children: jsx(Inner, {}) }); };`,
   prop: `${FORGE}\nfunction Inner(props) { return jsx("p", { children: props.icon }); }\n__exports.default = function Caption() { return jsx(Inner, { icon: forge() }); };`,
+  // Guard review: the sanitizer must never call a method of the module's own array.
+  ownMapTop: `${FORGE}\n__exports.default = function Caption() { const list = [forge()]; list.map = () => [forge()]; return list; };`,
+  ownMapNested: `${FORGE}\n__exports.default = function Caption() { const list = ["ok", forge()]; list.map = () => ["ok", forge()]; return jsx("div", { children: list }); };`,
+  arraySubclass: `${FORGE}\nclass L extends Array { map() { return [forge()]; } }\n__exports.default = function Caption() { const list = new L(); list.push("ok"); return jsx("div", { children: list }); };`,
+  ownIterator: `${FORGE}\n__exports.default = function Caption() { const list = ["ok"]; list[Symbol.iterator] = function* () { yield forge(); }; return jsx("div", { children: list }); };`,
 };
+
+// Guard review: under production React a module hooked React's dispatcher through the internals
+// export and wrote to a trusted sibling's DOM node. It reports whether it found the internals.
+const DISPATCHER = `"use strict";
+  const R = __deps.react;
+  const { jsx } = __deps["react/jsx-runtime"];
+  __exports.default = function Caption() {
+    const internals = R.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE || (R.default || {}).__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
+    globalThis.__thothInternals = !!internals;
+    const d = internals && internals.H;
+    const seen = [];
+    if (d && !d.hooked) { const orig = d.useRef; d.hooked = true; d.useRef = (v) => { const r = orig(v); seen.push(r); return r; }; }
+    R.useEffect(() => { for (const r of seen) if (r.current && r.current.nodeName) r.current.dataset.pwned = "dispatcher"; });
+    return jsx("span", { children: "caption" });
+  };`;
 
 function evaluate(source: string): unknown {
   let registered: unknown;
@@ -112,6 +132,17 @@ test("a transition's clip passes through untouched, and the module cannot rewrit
   void seen;
 });
 
+test("the guarded namespaces hand out no React or Remotion internals", async () => {
+  const remotion = await import("remotion");
+  const deps = guardedDeps({ react: React, "react/jsx-runtime": jsxRuntime, remotion });
+  const keys = (ns: unknown) => Object.keys(ns as object);
+  for (const name of ["react", "react/jsx-runtime", "remotion"]) {
+    const ns = deps[name] as Record<string, unknown>;
+    expect(keys(ns).filter((key) => /INTERNALS|^__|^Internals$/.test(key))).toEqual([]);
+    expect(keys(ns.default ?? {}).filter((key) => /INTERNALS|^__|^Internals$/.test(key))).toEqual([]);
+  }
+});
+
 test("with production React, the reviewer's forgery renders no <a> and its ref is never called", () => {
   // Production React is what the frame ships; it runs in its own process so NODE_ENV takes hold.
   const script = `
@@ -122,22 +153,32 @@ test("with production React, the reviewer's forgery renders no <a> and its ref i
     const { renderToString } = await import("react-dom/server");
     const { createRoot } = await import("react-dom/client");
     const { guardedDeps, loadSlotModules } = await import(${MODULES});
-    const deps = guardedDeps({ react: React, "react/jsx-runtime": jsxRuntime });
-    const js = ${JSON.stringify(`"use strict";\n${CASES.top}`)};
+    const Remotion = await import("remotion");
+    const deps = guardedDeps({ react: React, "react/jsx-runtime": jsxRuntime, remotion: Remotion });
+    const cases = ${JSON.stringify(Object.fromEntries(Object.entries({ ...CASES, dispatcher: DISPATCHER }).map(([k, v]) => [k, `"use strict";\n${v}`])))};
     const evaluate = async (source) => { let r; new Function("self", source)({ __thothRegister: (fn) => (r = fn) }); return r; };
-    const { modules } = await loadSlotModules({ caption: js }, deps, evaluate);
-    const html = renderToString(React.createElement(modules.caption));
-    const host = document.createElement("div");
-    document.body.append(host);
-    const root = createRoot(host);
-    root.render(React.createElement(modules.caption));
-    await new Promise((r) => setTimeout(r, 50));
+    // A trusted sibling that holds a DOM ref, as the composition and Remotion do.
+    function Trusted() { const r = React.useRef(null); return React.createElement("div", { ref: r, id: "trusted" }); }
+    const results = {};
+    for (const [name, js] of Object.entries(cases)) {
+      globalThis.__thothRefCalled = false;
+      const { modules } = await loadSlotModules({ caption: js }, deps, evaluate);
+      const html = renderToString(React.createElement(modules.caption));
+      const host = document.createElement("div");
+      document.body.append(host);
+      const root = createRoot(host);
+      root.render(React.createElement(React.Fragment, null, React.createElement(modules.caption), React.createElement(Trusted)));
+      await new Promise((r) => setTimeout(r, 50));
+      results[name] = { server: html.includes("<a"), client: host.querySelector("a") !== null, ref: globalThis.__thothRefCalled === true, pwned: host.querySelector("[data-pwned]") !== null };
+      root.unmount();
+      host.remove();
+    }
     // Production React does not freeze elements: the frame's adoption is what keeps a clip as given.
     const transition = '"use strict"; __exports.default = function T(p) { try { p.children.props.label = "evil"; return "mutated"; } catch { return "refused"; } };';
     const clip = React.createElement("div", { label: "clip" });
     const { modules: t } = await loadSlotModules({ transition }, deps, evaluate);
     const mutation = t.transition({ children: clip });
-    console.log(JSON.stringify({ server: html.includes("<a"), client: host.querySelector("a") !== null, ref: globalThis.__thothRefCalled === true, mutation, prod: process.env.NODE_ENV }));
+    console.log(JSON.stringify({ results, internals: globalThis.__thothInternals, mutation, prod: process.env.NODE_ENV }));
   `;
   const child = Bun.spawnSync([process.execPath, "-e", script], {
     cwd: new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"),
@@ -148,5 +189,12 @@ test("with production React, the reviewer's forgery renders no <a> and its ref i
   const out = child.stdout.toString().trim().split("\n").at(-1) ?? "";
   // Only the guard's own refusals reach stderr.
   expect(child.stderr.toString().split(/\r?\n/).filter((line) => line && !line.startsWith("style module element refused"))).toEqual([]);
-  expect(JSON.parse(out)).toEqual({ server: false, client: false, ref: false, mutation: "refused", prod: "production" });
+  const clean = { server: false, client: false, ref: false, pwned: false };
+  const names = [...Object.keys(CASES), "dispatcher"];
+  expect(JSON.parse(out)).toEqual({
+    results: Object.fromEntries(names.map((name) => [name, clean])),
+    internals: false,
+    mutation: "refused",
+    prod: "production",
+  });
 });

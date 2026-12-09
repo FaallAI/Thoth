@@ -35,7 +35,8 @@ const REFUSED_TAGS = new Set(["link", "meta", "script", "style", "iframe", "fram
 function stripProps(props: Record<string, unknown> | null): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(props ?? {})) {
-    if (key === "ref" || key === "dangerouslySetInnerHTML" || key === "srcDoc" || key === "srcdoc" || /^on[A-Z]/.test(key)) continue;
+    // `__proto__` as an own key (from JSON.parse) would set the copy's prototype, and React reads inherited props.
+    if (key === "__proto__" || key === "ref" || key === "dangerouslySetInnerHTML" || key === "srcDoc" || key === "srcdoc" || /^on[A-Z]/.test(key)) continue;
     out[key] = value;
   }
   return out;
@@ -63,14 +64,28 @@ function seal(ns: Namespace): Namespace {
   return Object.freeze(ns);
 }
 
+/**
+ * A namespace without the library's internals: React's `__CLIENT_INTERNALS_...` holds the live hook
+ * dispatcher (a module that swaps `useRef` there captures a trusted sibling's DOM node), and
+ * `__COMPILER_RUNTIME` reaches it too. Remotion's `Internals` export is its private surface.
+ */
+function withoutInternals(ns: Namespace): Namespace {
+  const out: Namespace = {};
+  for (const key of Object.keys(ns)) {
+    if (/INTERNALS/i.test(key) || key.startsWith("__")) continue;
+    out[key] = ns[key];
+  }
+  return out;
+}
+
 function guardReact(react: Namespace): Namespace {
   const { default: _raw, ...rest } = react;
   const inner = (react.default && typeof react.default === "object" ? react.default : react) as Namespace;
   const make = (inner.createElement ?? react.createElement) as Fn;
   const clone = (inner.cloneElement ?? react.cloneElement) as Fn;
   return seal({
-    ...(inner as Namespace),
-    ...rest,
+    ...withoutInternals(inner),
+    ...withoutInternals(rest),
     default: null,
     createElement: (type: unknown, props: Record<string, unknown> | null, ...children: unknown[]) => {
       const safe = guardElement(type, props);
@@ -83,7 +98,7 @@ function guardReact(react: Namespace): Namespace {
 
 function guardRuntime(runtime: Namespace): Namespace {
   const { default: _raw, ...rest } = runtime;
-  const guarded: Namespace = { ...rest, default: null };
+  const guarded: Namespace = { ...withoutInternals(rest), default: null };
   for (const name of ["jsx", "jsxs", "jsxDEV"]) {
     const make = runtime[name] as Fn | undefined;
     if (!make) continue;
@@ -99,7 +114,7 @@ function guardRuntime(runtime: Namespace): Namespace {
 function guardRemotion(remotion: Namespace): Namespace {
   const { default: _raw, ...rest } = remotion;
   return seal({
-    ...rest,
+    ...withoutInternals(rest),
     default: null,
     IFrame: () => {
       console.warn("style module element refused: <IFrame>");
@@ -178,11 +193,23 @@ function guardType(type: unknown): unknown {
   return refuse("element type"); // lazy, consumer, or anything forged
 }
 
+/**
+ * A module's array, cleaned into a fresh one by index. Never a method of the array itself: its own
+ * `map`, a subclass's, `Symbol.species` and `Symbol.iterator` are all the module's code, and would
+ * hand React whatever they like. `length` and each index are read once.
+ */
+function cleanArray(list: unknown[], clean: (item: unknown) => unknown): unknown[] {
+  const out: unknown[] = [];
+  const length = list.length;
+  for (let i = 0; i < length; i++) out[i] = clean(list[i]);
+  return out;
+}
+
 /** A prop for a tag or a library component: no functions, nested elements rebuilt, plain data copied. */
 function sanitizeProp(value: unknown): unknown {
   if (value === null || typeof value !== "object") return typeof value === "function" ? undefined : value;
   if ("$$typeof" in value) return sanitizeChild(value);
-  if (Array.isArray(value)) return value.map(sanitizeProp);
+  if (Array.isArray(value)) return cleanArray(value, sanitizeProp);
   const proto = Object.getPrototypeOf(value);
   if (proto !== Object.prototype && proto !== null) return value;
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, sanitizeProp(item)]));
@@ -192,7 +219,7 @@ function sanitizeProp(value: unknown): unknown {
 function sanitizeChild(node: unknown): unknown {
   if (node === null || typeof node !== "object") return typeof node === "function" || typeof node === "symbol" ? null : node;
   if (givenElements.has(node)) return node;
-  if (Array.isArray(node)) return node.map(sanitizeChild);
+  if (Array.isArray(node)) return cleanArray(node, sanitizeChild);
   if (!ELEMENT_TAGS.has((node as { $$typeof?: symbol }).$$typeof as symbol)) {
     // Portals, lazies, thenables, contexts, iterables: React would unwrap each into an unguarded tree.
     return refuse("non-element child");
