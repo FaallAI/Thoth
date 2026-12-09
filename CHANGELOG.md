@@ -2,6 +2,44 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-12-09 - Deploy record: feat/style-harness-prompt a2757983 (local images)
+
+**Deploy record (operator: "push branch buat pr dan deploy"; PR #176, unmerged):** stage1 runs the style harness, phases 1 and 2, from local images. Production now runs code that is not in `master` yet.
+- **Images:**
+  - `thoth-local:a2757983-m`: an overlay of `python/src` and `python/migrations` on the deployed thoth `sha256:617cf55e1eac`;
+  - `thoth-renderer-local:a2757983`, built in full;
+  - `thoth-web-local:a2757983`, built in full.
+  - Schema is 0039.
+- **Why local images:** the CI thoth build failed. The sherpa-onnx maintainer re-uploaded `wespeaker_en_voxceleb_resnet34_LM.onnx` on 2026-12-07, so its pinned checksum no longer matched. The operator accepted the new file, and `1ccfe2b9` pins it. The deployed image keeps the old, already verified file.
+  - The new file loads in `sherpa_onnx` with the same 256-dim output, but its embeddings differ.
+  - Re-check diarization (cluster threshold 0.5) once an image is built with it.
+- **Config:**
+  - `THOTH_RENDERER_SANDBOX_CREDENTIAL` added.
+  - `remotion-renderer` and the sandbox sit on `renderer-internal` only; api and worker are on both networks.
+  - The sandbox runs under `--profile style-sandbox`. `deploy-stage1.sh` passes no profile, so start the sandbox again after any `make deploy`.
+  - The catalog gained `anthropic/claude-sonnet-5.5` with `style_harness` (`max_input_chars` 200000).
+  - Its prices are set from the OpenRouter list prices: `token_in` 2e-06 and `token_out` 1e-05 USD.
+- **Found while deploying:**
+  - The web image's `tsc -b` reached `renderer/src` through a test import. Fixed in `a2757983`.
+  - The thoth overlay copied only `python/src`, so the first pass stayed on 0038. The overlay Dockerfile now also copies `python/migrations`.
+- **Checks:**
+  - All services are healthy; web and frame both answer 200.
+  - `GET /api/v1/styles/harness/models` lists Claude Sonnet 5.5, and `/api/v1/styles` answers.
+  - `thoth-style-harness` has workflow and activity pollers.
+  - `style_harness_runs` has its three indexes.
+  - Worker errors 0, api 5xx 0.
+  - No paid call was made.
+- **Rollback:** `D:/thoth-tmp/bu/pins/rollback-to-f6fc3561.sh` runs, in order:
+  - data first, with `scripts/ops/style-package-rollback.sql`;
+  - then the pins from `pins-f6fc3561.env`;
+  - then master's compose files.
+  - 0039 stays.
+- **Next steps:**
+  - Live paid acceptance of phases 1 and 2. This is an operator gate.
+  - The e2e isolation audit of the preview frame.
+  - Merge PR #176 after the operator's check.
+  - Phase 3.
+
 ## 2026-12-09 - Style harness prompt phase (phase 2)
 
 **Why:** phase 1 gave styles code slots that a person writes by hand. Phase 2 lets a frontier model write them from a prompt, inside a bounded, metered run, and never approve them.
