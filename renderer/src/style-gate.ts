@@ -64,6 +64,8 @@ const FORBIDDEN_PROPERTIES = new Set([
   "prepareStackTrace", "captureStackTrace", "getThis", "getFunction", "caller", "callee",
   // From a DOM node (a ref, an event target) to the document and the window.
   "ownerDocument", "defaultView", "getRootNode", "parentNode", "contentWindow", "contentDocument",
+  // An event's path ends at the document and the window.
+  "composedPath",
   // HTML injection, whose inline handlers are eval.
   "dangerouslySetInnerHTML", "innerHTML", "outerHTML", "insertAdjacentHTML", "srcdoc", "srcDoc",
   "setHTMLUnsafe", "createContextualFragment", "setAttribute", "setAttributeNS", "createElement",
@@ -73,7 +75,15 @@ const FORBIDDEN_PROPERTIES = new Set([
 /** Window escape hatches, refused as a member or a destructured key whatever the base object. */
 const FORBIDDEN_MEMBERS = new Set([
   "eval", "Function", "globalThis", "window", "self", "document", "fetch", "postMessage", "top", "parent",
+  "location",
 ]);
+
+/**
+ * A library's private surface, refused as any name: React's `__CLIENT_INTERNALS_...` (and the
+ * server variant) holds the live hook dispatcher, `__COMPILER_RUNTIME` reaches it, a class
+ * instance's `_reactInternals` holds its fiber, and Remotion exports `Internals`.
+ */
+const INTERNAL_NAME = /internals|^__COMPILER_RUNTIME$/i;
 
 /** Element names refused as any string literal, in any case. */
 const FORBIDDEN_ELEMENTS = new Set(["script", "iframe", "frame", "frameset", "embed", "base", "portal"]);
@@ -193,6 +203,7 @@ function walkProgram(program: Node, js: string): { errors: GateError[]; rewrites
   const checkString = (node: Node, value: unknown) => {
     if (typeof value !== "string") return;
     if (FORBIDDEN_PROPERTIES.has(value)) fail(node, "forbidden_property", `"${value}" is not allowed`);
+    if (INTERNAL_NAME.test(value)) fail(node, "forbidden_property", `"${value}" is a library's private surface`);
     if (FORBIDDEN_ELEMENTS.has(value.toLowerCase())) fail(node, "forbidden_element", `<${value}> is not allowed`);
   };
   const checkComputedKey = (node: Node, key: Node) => {
@@ -203,6 +214,10 @@ function walkProgram(program: Node, js: string): { errors: GateError[]; rewrites
   walk(program, null, "", (node, parent, field) => {
     switch (node.type) {
       case "Identifier": {
+        if (INTERNAL_NAME.test(node.name)) {
+          fail(node, "forbidden_property", `${node.name} is a library's private surface`);
+          break;
+        }
         const isKey =
           parent !== null &&
           !parent.computed &&
