@@ -69,6 +69,7 @@ def test_editor_migrations_stay_explicit_forward_only_sql_files() -> None:
         "0036_stressed_voice_model.sql",
         "0037_style_templates_and_skills.sql",
         "0038_source_proxy_health.sql",
+        "0039_style_harness_runs.sql",
     ]
     for name in MIGRATION_FILES:
         sql = migration(name).lower()
