@@ -205,6 +205,7 @@ Spec `docs/superpowers/specs/2026-12-08-style-harness-design.md`, approved by th
 | 2. Prompt harness | A frontier model through OpenRouter writes the slot modules from a prompt, checked by the gate and the probe; Prompt Lab shows each attempt | Next |
 | 3. Reverse path | 1-3 reference videos become a style package (grammar only, never the footage) | After phase 2 |
 | Draft prompt-editing | Replaces the old step 5 of the Style template track and the old slice 2 | Parked until after phase 3 |
+| 2. Prompt harness, outcome (2026-12-09) | Built offline on `feat/style-harness-prompt` (tool-calling provider, run table, workflow on its own queue, skills, workshop page; 5844 tests, goldens 0 px) | Not pushed; push, PR, deploy and live and paid acceptance are operator gates |
 
 ## UI phases
 

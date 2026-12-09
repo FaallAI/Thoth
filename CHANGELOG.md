@@ -2,6 +2,49 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-12-09 - Style harness prompt phase (phase 2)
+
+**Why:** phase 1 gave styles code slots that a person writes by hand. Phase 2 lets a frontier model write them from a prompt, inside a bounded, metered run, and never approve them.
+
+**What changed:**
+- **Provider:** the prompt provider has a tool-calling chat call. The model needs the `style_harness` capability in `THOTH_PROMPT_PROVIDER_CATALOG` and priced token rows.
+- **Runs:** a `style_harness_runs` table (migration 0039) holds one row per create or edit run: events, preview, rounds, spend, status. A partial unique index allows one running run per template.
+- **Loop:** a Temporal workflow runs the harness on its own task queue `thoth-style-harness`, served by a second Worker in the existing worker process (2 concurrent activities). No new service is needed. The model writes slots through tools, checks them against the gate and the sandbox probe, and a critic call reviews the stills. At most 3 probe-and-critique rounds, then only `finish`. Default cap $5 per run (bounds $0.50 to $50); no model call starts if it could pass the cap. A busy sandbox is waited on with backoff, not fatal.
+- **Skills:** a bundled skill library (guide, examples, critique rubric) ships inside the control plane package. The renderer test suite gates every example.
+- **API:** create, edit, estimate, list, get and cancel routes with the refusal codes `style_harness_unavailable` (503), `style_harness_not_configured` (409), `style_harness_unpriced` (409), `style_probe_unavailable` (503) and `style_harness_busy` (409).
+- **Dashboard:** a style workshop page (chat, live preview, estimate and cap confirmation, run history, skills).
+- **Preview frame and renders:** render and probe pages reach loopback only (Remotion's `--no-proxy-server` and `--proxy-bypass-list=*` flags are dropped through `chromiumOptions.flags`). Frame modules get no DOM and no WebRTC; raw `jsx` and `cloneElement` are sealed, and `iframe`/`srcdoc` are refused.
+
+**Corrections to the phase 1 record:**
+- Ruling P's premise was wrong: `chromiumOptions.flags` exists in Remotion 4.0.548. Task 1 closes residual risk 2 (render and probe pages reaching api routes) with a real-browser egress test.
+- Residual risk 1 is narrowed by Task 2. What remains is a hostile approved module that builds a DOM path the guard does not cover. It can only read the draft open in Studio, and the workshop preview never holds a person's draft.
+- `renderer verify-release` needs a release identity and does not run locally. The golden check ran through `f1_verify3.sh` instead.
+- The controller verified the repository and migration tests on a throwaway Postgres 16 container (partial unique index and busy mapping): 28 passed.
+- Two `tests/acquisition/test_card_geometry.py` tests timed out once (Playwright `set_content` load timeout on a recorded page). The branch touches no acquisition file; they passed in the final full run. Environmental.
+
+**Verification:**
+- `make test`: 5844 passed, 263 skipped. `make lint`: all checks passed, 689 files formatted.
+- Renderer: `bun test` 392 pass, 5 skip, 0 fail.
+- Dashboard: `bun test` 2134 pass, 0 fail; `tsc -b` and build ok.
+- Goldens: `f1_verify3.sh` on `vertical_text_story-v1`, `story_mode-v1` and `effects-v1`: 3/3 pass, 0 changed pixels, nothing promoted (run in place of `verify-release`).
+
+**Deploy steps:**
+- The worker joins `renderer-internal` and gets the sandbox URL and credential.
+- Add the model to `THOTH_PROMPT_PROVIDER_CATALOG` with the `style_harness` capability (Claude Sonnet 5.5 through OpenRouter).
+- Set its prices: `thoth-control prices set provider_call <model_id> token_in|token_out <usd>`.
+- Migration 0039 runs, with the partial unique index (one running run per template).
+- The harness queue `thoth-style-harness` needs no new service; the existing worker serves it.
+
+**Rollback:**
+- Migration 0039 is forward-only SQL. Images before 0039 never read `style_harness_runs`, so it may stay, or `DROP TABLE style_harness_runs;` removes it with its indexes.
+- Phase 1's rollback steps (data first, network) follow unchanged; see the phase 1 entry above.
+
+**Next steps:**
+- Operator gates, each its own authorization: push, the PR, deploy, live and paid acceptance of phases 1 and 2.
+- The e2e isolation audit of the preview frame.
+- Phase 3 (reverse path). Draft prompt-editing stays parked until after phase 3.
+- Open follow-ups: widen the last busy-sandbox backoff waits (about one probe long); make the cancel close conditional on a still-running row and return the re-read run; drop the ORM partial index or fix its docstring; a startup sweep for rows left running by a worker down more than 50 minutes; unrequested cancellations end `cancelled` not `failed`; `CRITIC_MAX_TOKENS` 2000 vs `CRITIQUE_OUT_TOKENS` 800; an empty template stays after a failed gateway start; preview fetch is all-or-nothing; the dashboard remount after create resets chat briefly; a 503 on the run list hides the running run until reload; the guide omits `frameset` and unrestricted named imports.
+
 ## 2026-12-09 - Style harness foundation (phase 1)
 
 **Why:** the operator approved the style harness spec on 2026-12-08 ("ya setuju"). Phase 1 lets a style carry hand-written Remotion slot modules (caption, heading, emphasis, transition, background) that are gated, probed in a sandbox and approved before any render uses them. Built and verified offline on `feat/style-harness-foundation` (36 commits over master f6fc3561), not pushed.
