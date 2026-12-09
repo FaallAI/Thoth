@@ -324,3 +324,53 @@ async def test_package_probe_failures_follow_the_slot_rules(repo, media) -> None
     service = make(repo, media, Sandbox({"ok": False, "error": "probe_timeout"}))
     slot = (await service.probe_package(WS, template_id)).slots["caption"]
     assert (slot.status, slot.gate_errors) == ("failed", ("probe_timeout",))
+
+
+async def _person_saves(repo, template_id: str) -> int:
+    latest = await repo.get(template_id, WS)
+    edited = SlotModule(source="export const P = 1;", sha256=module_sha256("export const P = 1;"))
+    saved = await repo.save(
+        WS, latest.model_copy(update={"slots": {"caption": edited}}), latest.revision
+    )
+    return saved.revision
+
+
+async def test_a_package_probe_refuses_a_revision_someone_else_saved(repo, media) -> None:
+    # Final review: the harness saved R, a person saved R+1, then the harness probed R.
+    sandbox = Sandbox()
+    service = make(repo, media, sandbox)
+    template_id = await created(service)
+    harness = (await repo.get(template_id, WS)).revision
+    person = await _person_saves(repo, template_id)
+    with pytest.raises(StyleTemplateRefused, match="style_revision_conflict"):
+        await service.probe_package(WS, template_id, harness)
+    stored = await repo.get(template_id, WS)
+    assert stored.revision == person and stored.slots["caption"].source == "export const P = 1;"
+    assert stored.slots["caption"].status == "draft" and sandbox.calls == []
+
+
+async def test_a_save_during_the_package_probe_is_not_overwritten(repo, media) -> None:
+    sandbox = Sandbox()
+    service = make(repo, media, sandbox)
+    template_id = await created(service)
+    harness = (await repo.get(template_id, WS)).revision
+    probe = sandbox.probe
+
+    async def person_saves_meanwhile(modules):
+        answer = await probe(modules)
+        await _person_saves(repo, template_id)
+        return answer
+
+    sandbox.probe = person_saves_meanwhile
+    with pytest.raises(StyleTemplateRefused, match="style_revision_conflict"):
+        await service.probe_package(WS, template_id, harness)
+    stored = await repo.get(template_id, WS)
+    assert stored.revision == harness + 1 and stored.slots["caption"].status == "draft"
+
+
+async def test_a_package_probe_without_a_revision_probes_the_latest(repo, media) -> None:
+    service = make(repo, media, Sandbox())
+    template_id = await created(service)
+    person = await _person_saves(repo, template_id)
+    saved = await service.probe_package(WS, template_id)
+    assert saved.revision == person + 1 and saved.slots["caption"].status == "probed"

@@ -29,6 +29,7 @@ class Service:
         self.probe_status = "probed"
         self.revision = 1
         self.conflict = False
+        self.probed_revisions: list = []
 
     async def update(self, ws, template_id, request):
         if self.conflict:
@@ -42,7 +43,10 @@ class Service:
             return {n: SlotCheck(ok=True, preview_js=f"js-{n}") for n in modules}
         return {n: SlotCheck(ok=False, errors=[{"rule": "no_fetch", "line": 2}]) for n in modules}
 
-    async def probe_package(self, ws, template_id):
+    async def probe_package(self, ws, template_id, revision=None):
+        self.probed_revisions.append(revision)
+        if revision is not None and revision != self.revision:
+            raise StyleTemplateRefused("style_revision_conflict", 409)
         self.revision += 1
         slot = SimpleNamespace(
             status=self.probe_status,
@@ -358,12 +362,17 @@ async def test_a_busy_probe_uses_one_round(patient, service, waits) -> None:
 
 async def test_a_sandbox_busy_past_every_try_raises(patient, service, waits) -> None:
     from thoth_control_plane.application.style_harness_tools import BUSY_WAITS
-    from thoth_control_plane.infrastructure.style_sandbox_gateway import StyleProbeBusy
+    from thoth_control_plane.infrastructure.style_sandbox_gateway import (
+        PROBE_TIMEOUT_SECONDS,
+        StyleProbeBusy,
+    )
 
     service.check_slots = Busy(service.check_slots, 99)
     with pytest.raises(StyleProbeBusy):
         await patient.call("check", "{}")
-    assert BUSY_WAITS == (5, 10, 20, 40, 60, 60) and waits == list(BUSY_WAITS)
+    # At least two probes long (PROBE_TIMEOUT_SECONDS is 200): about 435 s in all.
+    assert BUSY_WAITS == (5, 10, 20, 40, 60, 60, 60, 60, 60, 60) and waits == list(BUSY_WAITS)
+    assert sum(BUSY_WAITS) >= 2 * PROBE_TIMEOUT_SECONDS
     assert service.check_slots.calls == len(BUSY_WAITS) + 1
 
 
@@ -377,3 +386,22 @@ async def test_an_unavailable_sandbox_is_not_tried_again(patient, service, waits
     with pytest.raises(StyleProbeUnavailable):
         await patient.call("check", "{}")
     assert waits == []
+
+
+async def test_a_probe_never_adopts_a_revision_a_person_saved_after_the_harness(
+    session, service
+) -> None:
+    # Final review: the harness saves R, a person saves R+1, and the probe must not build R+2.
+    await run(session, "write_slot", slot="caption", source="export const C = 1;")
+    await run(session, "check")
+    update = service.update
+
+    async def then_a_person_saves(ws, template_id, request):
+        saved = await update(ws, template_id, request)
+        service.revision += 1
+        return saved
+
+    service.update = then_a_person_saves
+    with pytest.raises(StyleTemplateRefused, match="style_revision_conflict"):
+        await session.call("probe", "{}")
+    assert service.probed_revisions == [2] and session.revision == 2

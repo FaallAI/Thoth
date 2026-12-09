@@ -301,6 +301,8 @@ def build_style_harness_worker(
         provider=OpenAICompatiblePromptProvider(
             runtime_catalog=settings.THOTH_PROMPT_PROVIDER_CATALOG,
             secrets=settings.prompt_provider_secrets,
+            # A non-streamed 6-8k-token turn can outlast the default 120 s.
+            timeout=300.0,
         ),
         usage=usage,
     )

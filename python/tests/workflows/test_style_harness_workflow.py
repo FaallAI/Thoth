@@ -317,6 +317,8 @@ def test_the_harness_has_its_own_worker_and_queue(monkeypatch) -> None:
         "run_style_harness",
         "close_style_harness_run",
     }
+    # A non-streamed 6-8k-token turn can outlast the default 120 s request timeout.
+    assert built["activities"][0].__self__._provider.request_timeout_seconds == 300
 
     built.clear()
     worker_module.build_prompt_proposal_worker(

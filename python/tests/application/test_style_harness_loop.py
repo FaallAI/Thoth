@@ -464,3 +464,13 @@ async def test_a_sandbox_busy_past_every_try_fails_after_a_save(service, runs, e
 
     assert (done.status, done.failure_code) == ("failed", "style_probe_unavailable")
     assert len(service.saved) == 1 and service.saved[0].name == "Neon"
+
+
+async def test_an_empty_reply_is_echoed_with_placeholder_text(session, runs, events):
+    # Final review: some upstreams refuse an assistant message whose text is empty.
+    chat = Chat([turn(), turn(("finish", {"summary": "x"}))])
+
+    await harness(session, chat, runs, events)
+
+    echoed = chat.calls[1]["messages"][2]
+    assert echoed == {"role": "assistant", "content": "(no reply)"}

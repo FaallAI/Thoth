@@ -41,8 +41,9 @@ logger = logging.getLogger(__name__)
 WRITABLE = ("name", "description", "rules", "beats", "cuts", "captions", "narration")
 DETAIL_LIMIT = 2_000
 #: Seconds between tries while the one-request sandbox serves another run or a page's probe
-#: (ruling 7): about 3 minutes, then the busy error ends the run.
-BUSY_WAITS = (5, 10, 20, 40, 60, 60)
+#: (ruling 7): about 435 s, at least two probes (PROBE_TIMEOUT_SECONDS is 200), then the busy error
+#: ends the run. One full wait and a probe take under 11 minutes, inside the 45-minute activity.
+BUSY_WAITS = (5, 10, 20, 40, 60, 60, 60, 60, 60, 60)
 
 
 class Critic(Protocol):
@@ -371,8 +372,9 @@ class HarnessSession:
             raise _Refused("check_first", "run check and fix its errors before probe")
         await self.save()
         self._probes += 1
+        # The revision this session saved: a person's newer save ends the run, never gets adopted.
         probed = await self._sandbox(
-            self._templates.probe_package, self._workspace_id, self._run.template_id
+            self._templates.probe_package, self._workspace_id, self._run.template_id, self.revision
         )
         self.revision = probed.revision
         self._probed = all(m.status == "probed" for m in probed.slots.values())

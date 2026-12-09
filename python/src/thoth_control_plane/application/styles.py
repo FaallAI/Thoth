@@ -530,13 +530,21 @@ class StyleTemplateService:
         )
         return await self._save_slots(workspace_id, template, changes)
 
-    async def probe_package(self, workspace_id: str, template_id: str) -> StyleTemplateView:
+    async def probe_package(
+        self, workspace_id: str, template_id: str, revision: int | None = None
+    ) -> StyleTemplateView:
         """One sandbox probe over every slot; the evidence is stored once for the whole package.
 
         The evidence key is `pkg-<package hash>`, which holds every slot hash, so `approve_slot`
         recomputes it from the template instead of storing one clip per slot.
+
+        With a revision, the probe runs only over that revision: a newer one, saved by someone
+        else, refuses it with `style_revision_conflict` instead of being probed and saved over.
+        The save after the probe checks the same revision again.
         """
         template = await self._own(workspace_id, template_id)
+        if revision is not None and template.revision != revision:
+            raise StyleTemplateRefused("style_revision_conflict", 409)
         if not template.slots:
             raise StyleTemplateRefused("slot_not_found", 404)
         logger.info("style package probe start template=%s", template_id)

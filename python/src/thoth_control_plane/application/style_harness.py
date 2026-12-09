@@ -203,7 +203,8 @@ class ModelCritic:
 def _assistant(reply: ChatTurn) -> dict[str, Any]:
     """The reply echoed back in the chat-completions shape, before its tool messages."""
     if not reply.tool_calls:
-        return {"role": "assistant", "content": reply.content}  # null only beside tool calls
+        # Null only beside tool calls, and never empty: some upstreams refuse empty text.
+        return {"role": "assistant", "content": reply.content or "(no reply)"}
     calls = [
         {
             "id": call.call_id,
