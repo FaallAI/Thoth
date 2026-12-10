@@ -1,14 +1,18 @@
 // The Studio documents list (DESIGN §13.5, screen 1): one card per draft, by state.
 import { Dialog } from "@base-ui/react/dialog";
-import { Clapperboard, Info, Search } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { Clapperboard, FileSearch, Info, Search, SearchX, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
 import type { ControlPlaneClient, EditDocumentListItem, WorkflowRun } from "@/api/control-plane";
-import { EmptyState, Skeleton } from "@/components/Feedback";
 import { PageActions } from "@/components/PageActions";
 import { PlatformIcon } from "@/components/PlatformIcon";
-import { Button } from "@/components/ui/button";
+import { Badge, type BadgeTone } from "@/components/ui/badge-clean";
+import { Button } from "@/components/ui/button-clean";
+import { EmptyState } from "@/components/ui/empty-state-clean";
+import { SegmentedControl } from "@/components/ui/segmented-control-clean";
+import { Loading, Skeleton } from "@/components/ui/skeleton-clean";
+import { TextField } from "@/components/ui/text-field-clean";
 import { useStudioOpener, type OpenInStudioClient } from "@/features/workflows/OpenInStudio";
 import { formatDay, type MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
@@ -21,12 +25,13 @@ export type DocumentsClient = OpenInStudioClient &
 type State = EditDocumentListItem["state"];
 const STATES: State[] = ["draft", "in_review", "approved", "rendering", "rendered"];
 
-const DOT: Record<State, string> = {
-  draft: "bg-status-idle",
-  in_review: "bg-status-waiting",
-  approved: "bg-status-done",
-  rendering: "bg-status-running animate-pulse",
-  rendered: "bg-status-done",
+/** The badge of each state: review waits on a person, rendering runs right now. */
+const TONE: Record<State, { tone: BadgeTone; dot?: boolean; live?: boolean }> = {
+  draft: { tone: "neutral" },
+  in_review: { tone: "warning", dot: true },
+  approved: { tone: "success", dot: true },
+  rendering: { tone: "info", live: true },
+  rendered: { tone: "success" },
 };
 
 /** An older API sends no state: such a draft reads as a draft. */
@@ -40,10 +45,9 @@ function StatePill({ item }: { item: EditDocumentListItem }) {
       ? t("studio.docs.state.renderingPercent", { percent: item.render_percent })
       : t(`studio.docs.state.${state}` as MessageKey);
   return (
-    <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-raised px-2.5 text-[13px] font-medium whitespace-nowrap text-ink">
-      <span aria-hidden="true" className={cn("size-2 rounded-full", DOT[state])} />
+    <Badge size="md" {...TONE[state]}>
       {label}
-    </span>
+    </Badge>
   );
 }
 
@@ -51,7 +55,7 @@ function StatePill({ item }: { item: EditDocumentListItem }) {
 export function Thumbnail({ src, platform }: { src: string | null; platform: string | null | undefined }) {
   const [broken, setBroken] = useState(false);
   return (
-    <div className="flex aspect-square w-[88px] shrink-0 items-center justify-center overflow-hidden rounded-md bg-well md:aspect-video md:w-full md:rounded-[10px] md:bg-surface">
+    <div className="document-cover flex aspect-square w-[88px] shrink-0 items-center justify-center overflow-hidden rounded-md bg-well md:aspect-video md:w-full md:rounded-[10px] md:bg-surface">
       {src && !broken ? (
         <img src={src} alt="" loading="lazy" onError={() => setBroken(true)} className="size-full object-cover object-left-top" />
       ) : platform ? (
@@ -75,7 +79,7 @@ function DocumentCard({ item, projectId, client }: { item: EditDocumentListItem;
       className="document-card group flex min-w-0 gap-3 rounded-xl border border-hairline bg-surface p-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-copper md:flex-col md:p-4"
     >
       <Thumbnail src={card} platform={item.source_platform} />
-      <div className="flex min-w-0 flex-col gap-2">
+      <div className="document-details flex min-w-0 flex-col gap-2">
         <p className="truncate text-[15px] font-medium text-ink group-hover:underline md:mt-1">{item.label}</p>
         {platform && (
           <p className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted-ink">
@@ -151,7 +155,11 @@ function NewFromRunDialog({
             />
           </div>
           <div role="radiogroup" aria-label={t("studio.docs.fromRun")} className="mt-3 flex min-h-0 flex-col gap-1 overflow-y-auto">
-            {runs === null && <Skeleton rows={4} />}
+            {runs === null && (
+              <Loading label={t("common.loading")} className="run-loading">
+                {Array.from({ length: 4 }, (_, row) => <Skeleton key={row} height={56} radius={8} />)}
+              </Loading>
+            )}
             {runs?.length === 0 && <p className="py-6 text-center text-sm text-muted-ink">{t("studio.fromRun.none")}</p>}
             {runs?.map((run) => (
               <label
@@ -214,13 +222,18 @@ export function StudioDocumentsPage({ client, projectId }: { client: DocumentsCl
   const [picking, setPicking] = useState(false);
   const [blankBusy, setBlankBusy] = useState(false);
   const [paging, setPaging] = useState(false);
+  // The project the list on screen belongs to: a page fetched for another one is dropped.
+  const shownProject = useRef(projectId);
   const open = (project: string, documentId: string, resolve = false) =>
     navigate(`/studio/${encodeURIComponent(project)}/${encodeURIComponent(documentId)}${resolve ? "?resolve=1" : ""}`);
   const opener = useStudioOpener(client, open);
 
   useEffect(() => {
     let live = true;
+    shownProject.current = projectId;
     setItems(undefined);
+    setNext(null);
+    setPaging(false);
     setError(null);
     client.listEditDocuments(projectId).then(
       (page) => {
@@ -253,14 +266,17 @@ export function StudioDocumentsPage({ client, projectId }: { client: DocumentsCl
     if (!next || paging) return;
     setPaging(true);
     setError(null);
+    const asked = projectId;
     try {
-      const page = await client.listEditDocuments(projectId, next);
+      const page = await client.listEditDocuments(asked, next);
+      if (shownProject.current !== asked) return;
       setItems((current) => [...(current ?? []), ...page.items]);
       setNext(page.next_cursor ?? null);
     } catch {
-      setError("studio.docs.error");
+      // The cursor stays, so the same button retries the same page.
+      if (shownProject.current === asked) setError("studio.docs.error");
     } finally {
-      setPaging(false);
+      if (shownProject.current === asked) setPaging(false);
     }
   };
 
@@ -304,9 +320,12 @@ export function StudioDocumentsPage({ client, projectId }: { client: DocumentsCl
           >
             {t("studio.presets.title")}
           </Link>
-          <Button variant="ghost" size="lg" className="max-md:hidden" disabled={blankBusy} onClick={() => void blank()}>
-            {t("studio.docs.blank")}
-          </Button>
+          {/* A wrapper hides it: affectUI's own display rule outranks a utility class on the button. */}
+          <span className="max-md:hidden">
+            <Button variant="secondary" size="lg" loading={blankBusy} onClick={() => void blank()}>
+              {t("studio.docs.blank")}
+            </Button>
+          </span>
           <Button size="lg" disabled={!hasFinished || opener.busy !== null} onClick={() => setPicking(true)}>
             {t("studio.docs.fromRun")}
           </Button>
@@ -330,47 +349,30 @@ export function StudioDocumentsPage({ client, projectId }: { client: DocumentsCl
       )}
 
       {items && (items.length > 0 || next || filtered) && (
-        <div className="flex flex-wrap items-center gap-3">
-          <select
+        <div className="run-filters">
+          <SegmentedControl
             aria-label={t("studio.docs.filter")}
+            variant="tray"
             value={tab}
-            onChange={(event) => setTab(event.target.value as State | "all")}
-            className="h-10 min-w-0 flex-1 rounded-md border border-hairline bg-bg px-3 text-sm text-ink md:hidden"
-          >
-            {(["all", ...STATES] as const).map((key) => (
-              <option key={key} value={key}>
-                {t(`studio.docs.state.${key}` as MessageKey)}
-              </option>
-            ))}
-          </select>
-          <div role="group" aria-label={t("studio.docs.filter")} className="flex rounded-md bg-surface p-1 max-md:hidden">
-            {(["all", ...STATES] as const).map((key) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={tab === key}
-                onClick={() => setTab(key)}
-                className={cn("rounded px-3 py-1.5 text-sm whitespace-nowrap text-muted-ink", tab === key && "bg-raised text-ink")}
-              >
-                {t(`studio.docs.state.${key}` as MessageKey)}
-              </button>
-            ))}
-          </div>
-          <div className="relative ml-auto w-full sm:w-72" role="search">
-            <Search aria-hidden="true" className="absolute top-3 left-3 size-4 text-faint" />
-            <input
+            onChange={(key) => setTab(key)}
+            options={(["all", ...STATES] as const).map((key) => ({ value: key, label: t(`studio.docs.state.${key}` as MessageKey) }))}
+          />
+          <div className="run-search" role="search">
+            <TextField
               type="search"
               aria-label={t("studio.docs.search")}
               placeholder={t("studio.docs.search")}
+              prefix={<Search aria-hidden="true" />}
               value={query}
               maxLength={100}
               onChange={(event) => setQuery(event.target.value)}
-              className="h-10 w-full rounded-md border border-hairline bg-well pr-3 pl-9 text-sm text-ink"
             />
           </div>
-          {filtered && <Button variant="ghost" onClick={() => { setQuery(""); setTab("all"); }}>
-            {t("common.clearFilters")}
-          </Button>}
+          {filtered && shown.length > 0 && (
+            <Button variant="ghost" icon={<X aria-hidden="true" />} onClick={() => { setQuery(""); setTab("all"); }}>
+              {t("common.clearFilters")}
+            </Button>
+          )}
         </div>
       )}
 
@@ -384,22 +386,37 @@ export function StudioDocumentsPage({ client, projectId }: { client: DocumentsCl
           {t("common.retry")}
         </Button>
       )}
-      {!items && !error && <Skeleton rows={4} />}
-      {items?.length === 0 && !filtered && !next && (
-        <EmptyState action={<Button variant="secondary" onClick={() => navigate("/workflows")}>{t("studio.docs.goRuns")}</Button>}>
-          {t("studio.docs.empty")}
-        </EmptyState>
+      {!items && !error && (
+        <Loading label={t("common.loading")} className="document-shelf">
+          {Array.from({ length: 4 }, (_, card) => <Skeleton key={card} height={200} radius={12} />)}
+        </Loading>
       )}
-      {items && filtered && shown.length === 0 && <EmptyState>{t(next ? "studio.docs.partial" : "studio.docs.emptyFiltered")}</EmptyState>}
+      {items?.length === 0 && !filtered && !next && (
+        <EmptyState
+          icon={<Clapperboard aria-hidden="true" />}
+          title={t("studio.docs.emptyTitle")}
+          text={t("studio.docs.empty")}
+          action={<Button variant="secondary" onClick={() => navigate("/workflows")}>{t("studio.docs.goRuns")}</Button>}
+        />
+      )}
+      {items && filtered && shown.length === 0 && (
+        <div role="status">
+          <EmptyState
+            icon={next ? <FileSearch aria-hidden="true" /> : <SearchX aria-hidden="true" />}
+            title={t(next ? "studio.docs.partial" : "studio.docs.emptyFiltered")}
+            action={<Button variant="secondary" onClick={() => { setQuery(""); setTab("all"); }}>{t("common.clearFilters")}</Button>}
+          />
+        </div>
+      )}
       {shown.length > 0 && (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3 md:gap-x-6 md:gap-y-8 xl:grid-cols-4">
+        <div className="document-shelf">
           {shown.map((item) => (
             <DocumentCard key={item.document_id} item={item} projectId={projectId} client={client} />
           ))}
         </div>
       )}
       {next && (
-        <Button variant="secondary" className="self-center" disabled={paging} onClick={() => void more()}>
+        <Button variant="secondary" className="self-center" loading={paging} onClick={() => void more()}>
           {t(filtered ? "studio.docs.searchNext" : "runs.more")}
         </Button>
       )}

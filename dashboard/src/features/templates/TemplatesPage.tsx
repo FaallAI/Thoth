@@ -18,6 +18,7 @@ import {
   type WorkspaceSkill,
 } from "@/api/templates-skills";
 import { ConfirmDialog, EmptyState, Skeleton } from "@/components/Feedback";
+import { SegmentedControl } from "@/components/ui/segmented-control-clean";
 import { SlotReview } from "./SlotReview";
 import { PenDialog } from "@/components/PenDialog";
 import { Badge as TemplateBadge } from "@/components/ui/badge";
@@ -649,13 +650,13 @@ function GalleryTab({ client, me }: { client: TemplatesClient; me: Props["me"] }
           ))}
         </section>
       )}
-      <div className="flex gap-2">
-        {KINDS.map((entry) => (
-          <Button key={entry.label} variant={kind === entry.kind ? "secondary" : "ghost"} aria-pressed={kind === entry.kind} onClick={() => setKind(entry.kind)}>
-            {t(entry.label)}
-          </Button>
-        ))}
-      </div>
+      <SegmentedControl
+        aria-label={t("gallery.list")}
+        variant="tray"
+        value={kind ?? "all"}
+        onChange={(value) => setKind(value === "all" ? null : (value as GalleryKind))}
+        options={KINDS.map((entry) => ({ value: entry.kind ?? "all", label: t(entry.label) }))}
+      />
       {error && <Notice>{t(error)}</Notice>}
       {items === null && !error ? <Skeleton rows={2} /> : items?.length === 0 ? <EmptyState>{t("gallery.empty")}</EmptyState> : (
         <ul aria-label={t("gallery.list")} className="grid gap-3 md:grid-cols-2">

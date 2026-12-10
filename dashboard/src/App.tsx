@@ -119,7 +119,7 @@ function Shell() {
     >
       <main id="workspace" tabIndex={-1} className={`dashboard-main min-w-0 flex-1 ${inStudio ? "dashboard-page-studio" : ""}`}>
         {!ownHeading && (
-          <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
+          <header className="workspace-heading mb-6 flex flex-wrap items-center justify-between gap-4">
             <div>
               <h1 className="text-2xl leading-tight font-semibold text-ink">{t(page.title)}</h1>
               {page.project && (project || projectId === ALL_PROJECTS) && (

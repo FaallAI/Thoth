@@ -2,6 +2,33 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-12-10 - Dashboard UI v2: affectUI components
+
+- At the operator's direction, the redesign now uses affectUI components instead of a palette change alone. Seven clean-style items from affectui.com live unedited under `dashboard/src/components/ui/*-clean.tsx`. Their `--aui-*` tokens in `index.css` map to the dashboard palette.
+- Runs uses a segmented status filter, a platform select, a search field, an affectUI empty state, loading rows and buttons. Studio documents and the asset library use the same filter row. The template gallery uses the segmented filter. Status and document state show as affectUI badges, and running ones pulse. The shared `EmptyState` and `Skeleton` in `Feedback.tsx` render through affectUI, so every route that uses them follows.
+- Behavior:
+  - A filtered empty result carries the only Clear filters button.
+  - A Studio page that arrives after a project switch is dropped. A failed next page keeps its cursor, so the same button retries it.
+  - Blank stays hidden on phones through a wrapper, because affectUI's own display rule outranks a utility class.
+- New regression tests:
+  - clearing an unsent search;
+  - New run stays in the header while loading, after an error and without a project;
+  - an empty all-projects queue;
+  - a late answer for the previous project never replaces the current rows;
+  - a Studio empty first page with more to come;
+  - the filters surviving paging;
+  - a Studio page arriving after a project switch.
+  Each stale-response test failed with its guard removed and passed with it restored.
+- The offline screenshots now wait for finite animations. affectUI buttons blur their label in over 480ms after mount, and the first pass caught that mid-way.
+- Verified on the branch:
+  - dashboard: 2,180 tests passed; `tsc -b` and the build passed; oxlint reported warnings only;
+  - Python: 5,866 passed and 263 skipped; Ruff passed;
+  - offline e2e: four tests passed at 1440×900 (en) and 390×844 (id, reduced motion), with screenshots under `e2e/offline/.e2e/results/`.
+- Next steps:
+  - operator visual review;
+  - push, merge, deploy and a live authenticated smoke, each with its own authorization;
+  - open follow-ups: the long project name in the project switcher is cut off; the segmented indicator moves in about 200ms instead of the spec's 160ms; the editor internals and row-level native selects keep their existing controls.
+
 ## 2026-12-10 - Dashboard UI v2 offline implementation
 
 - Redesigned the workspace navigation, page hierarchy, Runs list and metrics, Studio document cards, editor surfaces, asset rows and template badges. Shared tokens apply the dark slate palette and lavender selection accent across the dashboard. Selection and inspector motion respect the device's reduced-motion setting.

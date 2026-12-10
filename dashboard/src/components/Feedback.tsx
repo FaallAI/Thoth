@@ -3,6 +3,8 @@ import { AlertDialog } from "@base-ui/react/alert-dialog";
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
+import { EmptyState as AuiEmptyState } from "@/components/ui/empty-state-clean";
+import { Loading, Skeleton as AuiSkeleton } from "@/components/ui/skeleton-clean";
 import { useLocale } from "@/lib/locale";
 import { cn } from "@/lib/utils";
 
@@ -22,23 +24,16 @@ export function MetricTile({ value, label, delta }: { value: string | null; labe
 
 /** One sentence and one action; no illustration. */
 export function EmptyState({ children, action }: { children: ReactNode; action?: ReactNode }) {
-  return (
-    <div className="flex flex-col items-center gap-4 rounded-[10px] bg-surface px-6 py-12 text-center">
-      <p className="text-sm text-muted-ink">{children}</p>
-      {action}
-    </div>
-  );
+  return <AuiEmptyState icon={null} title={children} action={action} />;
 }
 
 /** Loading rows in the shape of what is coming; never a full-page spinner. */
 export function Skeleton({ rows = 3, className }: { rows?: number; className?: string }) {
   const { t } = useLocale();
   return (
-    <div role="status" aria-label={t("common.loading")} className={cn("flex flex-col gap-3", className)}>
-      {Array.from({ length: rows }, (_, index) => (
-        <span key={index} className="h-10 animate-pulse rounded-md bg-surface" />
-      ))}
-    </div>
+    <Loading label={t("common.loading")} className={cn("flex flex-col gap-3", className)}>
+      {Array.from({ length: rows }, (_, index) => <AuiSkeleton key={index} height={40} radius={6} />)}
+    </Loading>
   );
 }
 

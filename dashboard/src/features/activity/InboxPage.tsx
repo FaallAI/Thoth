@@ -48,7 +48,7 @@ export function InboxPage({ projects }: { projects: Project[] }) {
   const open = (run: InboxRun, label: string, primary = false) => (
     <Link
       to={`/workflows/${encodeURIComponent(run.workflow_id)}`}
-      className={primary ? "rounded-md bg-copper px-3 py-2 text-sm font-medium text-[#1b1918]" : "rounded-md bg-raised px-3 py-2 text-sm text-ink"}
+      className={primary ? "rounded-md bg-copper px-3 py-2 text-sm font-medium text-primary-foreground" : "rounded-md bg-raised px-3 py-2 text-sm text-ink"}
     >
       {label}
     </Link>

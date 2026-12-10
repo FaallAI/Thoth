@@ -8,6 +8,10 @@ export type Locale = "en" | "id";
 export const LOCALES: readonly Locale[] = ["en", "id"];
 
 const en = {
+  "runs.queueTitle": "Production queue",
+  "runs.emptyTitle": "No runs yet",
+  "studio.docs.emptyTitle": "No documents yet",
+  "runs.performance": "Run metrics",
   "nav.runs": "Runs",
   "nav.inbox": "Inbox",
   "nav.studio": "Studio",
@@ -1879,6 +1883,10 @@ export type MessageKey = keyof typeof en;
 type Messages = Record<MessageKey, string>;
 
 const id: Messages = {
+  "runs.queueTitle": "Antrean produksi",
+  "runs.emptyTitle": "Belum ada run",
+  "studio.docs.emptyTitle": "Belum ada dokumen",
+  "runs.performance": "Metrik run",
   "nav.runs": "Run",
   "nav.inbox": "Kotak masuk",
   "nav.studio": "Studio",

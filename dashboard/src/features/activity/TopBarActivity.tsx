@@ -66,7 +66,7 @@ export function RunTray({ projects }: { projects: Project[] }) {
                     <Link
                       to={`/workflows/${encodeURIComponent(run.workflow_id)}`}
                       onClick={() => setOpen(false)}
-                      className="shrink-0 rounded-md bg-copper px-3 py-1.5 text-sm font-medium text-[#1b1918]"
+                      className="shrink-0 rounded-md bg-copper px-3 py-1.5 text-sm font-medium text-primary-foreground"
                     >
                       {t("tray.review")}
                     </Link>

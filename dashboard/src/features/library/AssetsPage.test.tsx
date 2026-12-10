@@ -60,9 +60,9 @@ test("filters by kind and searches names and labels", async () => {
   const names = () => within(screen.getByRole("list", { name: "Library" })).getAllByRole("listitem").map((row) => row.getAttribute("data-name"));
 
   expect(names()).toEqual(["Vine Boom", "Yea Boi", "Calm piano"]);
-  fireEvent.click(screen.getByRole("button", { name: "Clips" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Clips" }));
   expect(names()).toEqual(["Yea Boi"]);
-  fireEvent.click(screen.getByRole("button", { name: "All" }));
+  fireEvent.click(screen.getByRole("radio", { name: "All" }));
   fireEvent.change(screen.getByLabelText("Search assets"), { target: { value: "sad" } });
   expect(names()).toEqual(["Calm piano"]);
 });
@@ -107,12 +107,12 @@ test("deletes only the selected items the filter still shows", async () => {
   await act(async () => { render(<AssetsPage client={api as never} />); });
   fireEvent.click(screen.getByLabelText("Select Vine Boom"));
   fireEvent.click(screen.getByLabelText("Select Yea Boi"));
-  fireEvent.click(screen.getByRole("button", { name: "Clips" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Clips" }));
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Delete selected (1)" })); });
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Delete assets" })); });
 
   expect(api.deleteLibraryItem.mock.calls.map((call) => call[0])).toEqual(["lib_2"]);
-  fireEvent.click(screen.getByRole("button", { name: "All" }));
+  fireEvent.click(screen.getByRole("radio", { name: "All" }));
   const rows = within(screen.getByRole("list", { name: "Library" })).getAllByRole("listitem");
   expect(rows.map((row) => row.getAttribute("data-name"))).toEqual(["Vine Boom"]);
 });

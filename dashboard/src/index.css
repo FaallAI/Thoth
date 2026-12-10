@@ -134,6 +134,37 @@
     --sidebar-ring: var(--copper);
 }
 
+/* affectUI design tokens: the installed affectUI items (components/ui/*-clean.tsx) read the
+   dashboard's own palette, so they follow it instead of their light defaults. */
+:root {
+    --aui-font: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+    --aui-font-mono: 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', Consolas, monospace;
+    --aui-radius: 6px;
+    --aui-radius-sm: 4px;
+    --aui-radius-lg: var(--radius);
+    --aui-ink: var(--ink);
+    --aui-muted: var(--muted-ink);
+    --aui-placeholder: var(--faint);
+    --aui-surface: var(--surface);
+    --aui-subtle: var(--raised);
+    --aui-overlay: var(--raised);
+    --aui-border: var(--hairline);
+    --aui-border-strong: var(--faint);
+    --aui-primary: var(--primary);
+    --aui-on-primary: var(--primary-foreground);
+    --aui-focus: var(--ring);
+    --aui-danger: var(--status-failed);
+    --aui-warning: var(--status-waiting);
+    --aui-success: var(--status-done);
+    --aui-info: var(--status-running);
+    --aui-blue: var(--status-running);
+    --aui-green: var(--status-done);
+    --aui-amber: var(--status-waiting);
+    --aui-orange: var(--status-waiting);
+    --aui-red: var(--status-failed);
+    --aui-purple: var(--studio-ai);
+}
+
 @layer base {
     * {
         @apply border-border;

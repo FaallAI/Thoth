@@ -62,12 +62,12 @@ function client(items: EditDocumentListItem[], runs: WorkflowRun[] = [finished("
 /** The document cards: links into a draft, not the page's other links. */
 const cards = () => screen.getAllByRole("link").filter((link) => link.getAttribute("href")?.startsWith("/studio/p1/"));
 
-function show(fake: DocumentsClient, locale: "en" | "id" = "en"): ReactElement {
+function show(fake: DocumentsClient, locale: "en" | "id" = "en", projectId = "p1"): ReactElement {
   return (
     <LocaleProvider serverLocale={locale}>
       <MemoryRouter initialEntries={["/studio"]}>
         <Routes>
-          <Route path="/studio" element={<StudioDocumentsPage client={fake} projectId="p1" />} />
+          <Route path="/studio" element={<StudioDocumentsPage client={fake} projectId={projectId} />} />
           <Route path="/studio/:projectId/:documentId" element={<Opened />} />
           <Route path="/workflows" element={<Runs />} />
         </Routes>
@@ -111,6 +111,7 @@ test("a filtered partial page keeps the search through a pagination retry", asyn
   await screen.findByRole("link", { name: "First" });
   await user.type(screen.getByRole("searchbox"), "Second");
   expect(screen.queryByText("No documents match.")).toBeNull();
+  expect(screen.getByText("No matches on the loaded pages yet.")).toBeDefined();
   const more = await screen.findByRole("button", { name: "Search next page" });
   await user.click(more);
   await screen.findByRole("alert");
@@ -142,16 +143,72 @@ test("the state tabs and the search narrow the documents", async () => {
   const user = userEvent.setup();
   await screen.findByRole("link", { name: /Kabut asap/ });
 
-  await user.click(screen.getByRole("button", { name: "Rendered" }));
+  await user.click(screen.getByRole("radio", { name: "Rendered" }));
   expect(cards().map((link) => link.getAttribute("aria-label"))).toEqual(["Hotspot map"]);
 
-  await user.click(screen.getByRole("button", { name: "All" }));
+  await user.click(screen.getByRole("radio", { name: "All" }));
   await user.type(screen.getByRole("searchbox", { name: "Search documents" }), "warga");
   expect(cards().map((link) => link.getAttribute("aria-label"))).toEqual(["Free masks"]);
 
   await user.clear(screen.getByRole("searchbox", { name: "Search documents" }));
   await user.type(screen.getByRole("searchbox", { name: "Search documents" }), "nothing like it");
   expect(screen.getByText("No documents match.")).toBeDefined();
+});
+
+test("an empty first page with more to come is not called empty, and page two fills it", async () => {
+  const fake = client([]);
+  fake.listEditDocuments = mock(async (_project: string, cursor?: string) =>
+    cursor ? { items: [doc("edoc_b", { label: "On page two" })], next_cursor: null } : { items: [], next_cursor: "c1" },
+  );
+  render(show(fake));
+
+  await userEvent.setup().click(await screen.findByRole("button", { name: "Load more" }));
+  expect(screen.queryByText("Finish a run, then open it in Studio.")).toBeNull();
+  expect(await screen.findByRole("link", { name: "On page two" })).toBeDefined();
+});
+
+test("the state and the search survive paging, and an exhausted search says so", async () => {
+  const fake = client([]);
+  fake.listEditDocuments = mock(async (_project: string, cursor?: string) =>
+    cursor ? { items: [doc("edoc_c", { label: "Harbor later", state: "draft" })], next_cursor: null }
+      : { items: [doc("edoc_a", { label: "Harbor review", state: "in_review" })], next_cursor: "c1" },
+  );
+  render(show(fake));
+  const user = userEvent.setup();
+  await screen.findByRole("link", { name: "Harbor review" });
+  await user.click(screen.getByRole("radio", { name: "Draft" }));
+  await user.type(screen.getByRole("searchbox", { name: "Search documents" }), "harbor");
+
+  await user.click(screen.getByRole("button", { name: "Search next page" }));
+  expect(await screen.findByRole("link", { name: "Harbor later" })).toBeDefined();
+  expect(screen.getByRole("radio", { name: "Draft" }).getAttribute("aria-checked")).toBe("true");
+  expect((screen.getByRole("searchbox", { name: "Search documents" }) as HTMLInputElement).value).toBe("harbor");
+
+  await user.clear(screen.getByRole("searchbox", { name: "Search documents" }));
+  await user.type(screen.getByRole("searchbox", { name: "Search documents" }), "nowhere");
+  expect(screen.getByText("No documents match.")).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Search next page" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Clear filters" }));
+  expect(cards()).toHaveLength(2);
+  expect(screen.getByRole("radio", { name: "All" }).getAttribute("aria-checked")).toBe("true");
+});
+
+test("a page that arrives after a project switch stays out of the new project's list", async () => {
+  const late: { resolve: (value: { items: EditDocumentListItem[]; next_cursor: null }) => void } = { resolve: () => {} };
+  const fake = client([]);
+  fake.listEditDocuments = mock(async (project: string, cursor?: string) => {
+    if (project === "p2") return { items: [doc("edoc_p2", { label: "Second project" })], next_cursor: null };
+    if (cursor) return new Promise<{ items: EditDocumentListItem[]; next_cursor: null }>((resolve) => { late.resolve = resolve; });
+    return { items: [doc("edoc_p1", { label: "First project" })], next_cursor: "c1" as string | null };
+  });
+  const view = render(show(fake));
+  await userEvent.setup().click(await screen.findByRole("button", { name: "Load more" }));
+  view.rerender(show(fake, "en", "p2"));
+  expect(await screen.findByRole("link", { name: "Second project" })).toBeDefined();
+  late.resolve({ items: [doc("edoc_late", { label: "Late from p1" })], next_cursor: null });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(screen.queryByRole("link", { name: "Late from p1" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "First project" })).toBeNull();
 });
 
 test("an empty project says how to start and leads to the runs", async () => {

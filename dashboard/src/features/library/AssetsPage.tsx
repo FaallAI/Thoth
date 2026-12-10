@@ -1,5 +1,6 @@
 // The workspace asset library (spec 2026-11-13): SFX, clips, backsound and images every draft of
 // this workspace can use. Many files upload at once; one refused file never stops the others.
+import { CloudOff, Library, Search, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import {
@@ -9,8 +10,12 @@ import {
   type LibraryKind,
   type WorkspaceAsset,
 } from "@/api/control-plane";
-import { ConfirmDialog, EmptyState, Skeleton } from "@/components/Feedback";
-import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/Feedback";
+import { Button } from "@/components/ui/button-clean";
+import { EmptyState } from "@/components/ui/empty-state-clean";
+import { SegmentedControl } from "@/components/ui/segmented-control-clean";
+import { Loading, Skeleton } from "@/components/ui/skeleton-clean";
+import { TextField } from "@/components/ui/text-field-clean";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
 
@@ -210,8 +215,12 @@ export function AssetsPage({ client = controlPlaneClient }: { client?: LibraryCl
     setSelected((current) => new Set([...current].filter((id) => !ids.includes(id))));
   }
 
-  if (failed) return <EmptyState>{t("library.unavailable")}</EmptyState>;
-  if (!items) return <Skeleton rows={4} />;
+  if (failed) return <EmptyState icon={<CloudOff aria-hidden="true" />} title={t("library.unavailable")} />;
+  if (!items) return (
+    <Loading label={t("common.loading")} className="run-loading">
+      {Array.from({ length: 4 }, (_, row) => <Skeleton key={row} height={64} radius={10} />)}
+    </Loading>
+  );
   return (
     <div className="flex max-w-[1200px] flex-col gap-6">
       <p className="-mt-4 text-sm text-muted-ink">{t("library.subtitle")}</p>
@@ -250,32 +259,30 @@ export function AssetsPage({ client = controlPlaneClient }: { client?: LibraryCl
           ))}
         </ul>
       ) : null}
-      <div className="flex flex-wrap items-center gap-2">
-        {KINDS.map((entry) => (
-          <Button
-            key={entry.kind}
-            size="sm"
-            variant={kind === entry.kind ? "default" : "ghost"}
-            aria-pressed={kind === entry.kind}
-            onClick={() => setKind(entry.kind)}
-          >
-            {t(entry.label)}
-          </Button>
-        ))}
-        <input
-          type="search"
-          aria-label={t("library.search")}
-          placeholder={t("library.search")}
-          className="w-full rounded bg-raised px-3 py-1.5 text-sm text-ink sm:ml-auto sm:w-auto sm:min-w-[200px]"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
+      <div className="run-filters">
+        <SegmentedControl
+          aria-label={t("library.title")}
+          variant="tray"
+          value={kind}
+          onChange={(value) => setKind(value)}
+          options={KINDS.map((entry) => ({ value: entry.kind, label: t(entry.label) }))}
         />
-        <Button variant="destructive" size="sm" disabled={picked.length === 0} onClick={() => setConfirming(true)}>
+        <div className="run-search" role="search">
+          <TextField
+            type="search"
+            aria-label={t("library.search")}
+            placeholder={t("library.search")}
+            prefix={<Search aria-hidden="true" />}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </div>
+        <Button variant="destructive" icon={<Trash2 aria-hidden="true" />} disabled={picked.length === 0} onClick={() => setConfirming(true)}>
           {t("library.deleteSelected", { count: picked.length })}
         </Button>
       </div>
       {items.length === 0 ? (
-        <EmptyState>{t("library.empty")}</EmptyState>
+        <EmptyState icon={<Library aria-hidden="true" />} title={t("library.title")} text={t("library.empty")} />
       ) : (
         <ul aria-label={t("library.title")} className="flex flex-col gap-2">
           {shown.map((asset) => (

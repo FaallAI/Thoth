@@ -250,7 +250,7 @@ export function AppShell({
       </a>
       <header className="workspace-bar flex h-16 items-center gap-4 border-b border-hairline px-4 sm:px-6">
         <MenuSheet items={items} switcher={switcher} me={me} onSignOut={() => onSignOut(false)} />
-        <div className="flex items-center gap-2.5 text-xl font-semibold">
+        <div className="workspace-wordmark flex items-center gap-2.5 text-xl font-semibold">
           <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground"><Feather aria-hidden="true" className="size-5" /></span>
           Thoth
         </div>
@@ -262,7 +262,7 @@ export function AppShell({
           <AvatarMenu me={me} onSignOut={onSignOut} />
         </div>
       </header>
-      <div className="flex min-h-[calc(100dvh-4rem)]">
+      <div className="workspace-body">
         <nav
           aria-label={t("nav.main")}
           className={cn(

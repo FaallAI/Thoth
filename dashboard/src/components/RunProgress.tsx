@@ -2,7 +2,7 @@
 import { Check, CircleX, Hourglass, LoaderCircle, TriangleAlert } from "lucide-react";
 
 import type { components } from "@/api/generated/control-plane";
-import { Badge } from "@/components/ui/badge";
+import { Badge, type BadgeTone } from "@/components/ui/badge-clean";
 import { messages, type MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
 import { stepText } from "@/lib/steps";
@@ -46,18 +46,16 @@ const LABEL: Record<Status, MessageKey> = {
   unknown: "common.unavailable",
 };
 
-/** A dot and a label; running pulses. `muted` de-emphasises it in a quiet row. */
+/** The affectUI badge tone of each state; running pulses, failed and waiting carry an icon too. */
+const BADGE: Record<Tone, BadgeTone> = { running: "info", waiting: "warning", done: "success", failed: "danger", idle: "neutral" };
+
+/** A status badge with its word; `muted` de-emphasises it in a quiet row. */
 export function StatusPill({ status, muted = false }: { status: Status; muted?: boolean }) {
   const { t } = useLocale();
-  const shade = tone(status);
+  const shade = muted ? "idle" : tone(status);
+  const icon = shade === "failed" ? <CircleX aria-hidden="true" /> : shade === "waiting" ? <Hourglass aria-hidden="true" /> : undefined;
   return (
-    <Badge variant="secondary" className="h-6 gap-1.5 bg-raised px-2.5 text-[13px]">
-      {!muted && shade === "failed" ? <CircleX aria-hidden="true" className="size-3 text-status-failed" />
-        : !muted && shade === "waiting" ? <Hourglass aria-hidden="true" className="size-3 text-status-waiting" />
-        : <span
-        aria-hidden="true"
-        className={cn("size-2 rounded-full", muted ? DOT.idle : DOT[shade], shade === "running" && !muted && "animate-pulse")}
-      />}
+    <Badge size="md" tone={BADGE[shade]} icon={icon} dot={!icon && shade !== "idle"} live={shade === "running"}>
       {t(LABEL[status])}
     </Badge>
   );
