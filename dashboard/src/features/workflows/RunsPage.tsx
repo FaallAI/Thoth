@@ -9,7 +9,8 @@ import { PlatformIcon } from "@/components/PlatformIcon";
 import { SegmentedStageBar, StatusPill } from "@/components/RunProgress";
 import { Button } from "@/components/ui/button-clean";
 import { EmptyState } from "@/components/ui/empty-state-clean";
-import { SegmentedControl } from "@/components/ui/segmented-control-clean";
+import { HaloCard } from "@/components/ui/halo-card";
+import { HaloSegmented } from "@/components/ui/halo-segmented";
 import { Select } from "@/components/ui/select-clean";
 import { Loading, Skeleton } from "@/components/ui/skeleton-clean";
 import { TextField } from "@/components/ui/text-field-clean";
@@ -315,12 +316,12 @@ export function RunsPage({
       <section className="queue-panel">
         <h2 className="queue-heading">{t("runs.queueTitle")}</h2>
       <div className="run-filters">
-        <SegmentedControl
+        <HaloSegmented
           aria-label={t("runs.filter.label")}
-          variant="tray"
+          translucent={false}
           value={tab}
-          onChange={(key) => setFilter("status", key === "all" ? "" : key)}
-          options={(Object.keys(TABS) as Tab[]).map((key) => ({ value: key, label: t(`runs.filter.${key}`) }))}
+          onValueChange={(key) => setFilter("status", key === "all" ? "" : key)}
+          items={(Object.keys(TABS) as Tab[]).map((key) => ({ value: key, label: t(`runs.filter.${key}`) }))}
         />
         <Select
           aria-label={t("runs.filter.platform")}
@@ -432,15 +433,17 @@ export function RunsPage({
       </section>
       {tiles.length > 0 && (
         <aside className="performance-panel" aria-labelledby="run-performance-title">
-          <h2 id="run-performance-title"><Activity aria-hidden="true" />{t("runs.performance")}</h2>
-          <dl>
-            {tiles.map((tile) => (
-              <div key={tile.label}>
-                <dt>{tile.label}</dt>
-                <dd>{tile.value}</dd>
-              </div>
-            ))}
-          </dl>
+          <HaloCard translucent={false} interactive={false} role="presentation">
+            <h2 id="run-performance-title"><Activity aria-hidden="true" />{t("runs.performance")}</h2>
+            <dl>
+              {tiles.map((tile) => (
+                <div key={tile.label}>
+                  <dt>{tile.label}</dt>
+                  <dd>{tile.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </HaloCard>
         </aside>
       )}
     </div>

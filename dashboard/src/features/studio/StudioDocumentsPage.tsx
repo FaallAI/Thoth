@@ -10,7 +10,8 @@ import { PlatformIcon } from "@/components/PlatformIcon";
 import { Badge, type BadgeTone } from "@/components/ui/badge-clean";
 import { Button } from "@/components/ui/button-clean";
 import { EmptyState } from "@/components/ui/empty-state-clean";
-import { SegmentedControl } from "@/components/ui/segmented-control-clean";
+import { HaloCard } from "@/components/ui/halo-card";
+import { HaloSegmented } from "@/components/ui/halo-segmented";
 import { Loading, Skeleton } from "@/components/ui/skeleton-clean";
 import { TextField } from "@/components/ui/text-field-clean";
 import { useStudioOpener, type OpenInStudioClient } from "@/features/workflows/OpenInStudio";
@@ -67,40 +68,42 @@ export function Thumbnail({ src, platform }: { src: string | null; platform: str
   );
 }
 
-function DocumentCard({ item, projectId, client }: { item: EditDocumentListItem; projectId: string; client: DocumentsClient }) {
+function DocumentCard({ item, projectId, client, featured }: { item: EditDocumentListItem; projectId: string; client: DocumentsClient; featured: boolean }) {
   const { t, locale } = useLocale();
   const platform = item.source_platform ? (PLATFORM_NAMES[item.source_platform] ?? item.source_platform) : null;
   const card = item.source_has_post_card && item.source_workflow_id ? client.cardUrl(item.source_workflow_id, "post") : null;
   return (
-    <Link
-      to={`/studio/${encodeURIComponent(projectId)}/${encodeURIComponent(item.document_id)}`}
-      aria-label={item.label}
-      // A row with a small picture on a phone (DESIGN §13.5), a landscape card on wider screens.
-      className="document-card group flex min-w-0 gap-3 rounded-xl border border-hairline bg-surface p-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-copper md:flex-col md:p-4"
-    >
-      <Thumbnail src={card} platform={item.source_platform} />
-      <div className="document-details flex min-w-0 flex-col gap-2">
-        <p className="truncate text-[15px] font-medium text-ink group-hover:underline md:mt-1">{item.label}</p>
-        {platform && (
-          <p className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted-ink">
-            <PlatformIcon platform={item.source_platform ?? ""} className="size-3.5 shrink-0" />
-            <span className="truncate">
-              {item.source_owner_handle
-                ? t("studio.docs.source", { platform, owner: item.source_owner_handle })
-                : t("studio.docs.sourceNoOwner", { platform })}
+    <HaloCard className={cn("document-tile", featured && "document-tile-featured")} translucent={false} padding="none" role="presentation">
+      <Link
+        to={`/studio/${encodeURIComponent(projectId)}/${encodeURIComponent(item.document_id)}`}
+        aria-label={item.label}
+        className="document-card group flex min-w-0 gap-3 rounded-2xl p-3 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-copper md:flex-col"
+      >
+        <Thumbnail src={card} platform={item.source_platform} />
+        <div className="document-details flex min-w-0 flex-col gap-2">
+          {featured && <span className="document-kicker">{t("studio.docs.latestUpdated")}</span>}
+          <p className="document-title text-ink group-hover:underline">{item.label}</p>
+          {platform && (
+            <p className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted-ink">
+              <PlatformIcon platform={item.source_platform ?? ""} className="size-3.5 shrink-0" />
+              <span className="truncate">
+                {item.source_owner_handle
+                  ? t("studio.docs.source", { platform, owner: item.source_owner_handle })
+                  : t("studio.docs.sourceNoOwner", { platform })}
+              </span>
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <StatePill item={item} />
+            <span className="text-[13px] text-faint">
+              {Number.isNaN(Date.parse(item.updated_at))
+                ? t("studio.docs.revisionOnly", { revision: item.revision })
+                : t("studio.docs.revision", { revision: item.revision, when: formatDay(locale, item.updated_at) })}
             </span>
-          </p>
-        )}
-        <div className="flex flex-wrap items-center gap-2">
-          <StatePill item={item} />
-          <span className="text-[13px] text-faint">
-            {Number.isNaN(Date.parse(item.updated_at))
-              ? t("studio.docs.revisionOnly", { revision: item.revision })
-              : t("studio.docs.revision", { revision: item.revision, when: formatDay(locale, item.updated_at) })}
-          </span>
+          </div>
         </div>
-      </div>
-    </Link>
+      </Link>
+    </HaloCard>
   );
 }
 
@@ -350,12 +353,12 @@ export function StudioDocumentsPage({ client, projectId }: { client: DocumentsCl
 
       {items && (items.length > 0 || next || filtered) && (
         <div className="run-filters">
-          <SegmentedControl
+          <HaloSegmented
             aria-label={t("studio.docs.filter")}
-            variant="tray"
+            translucent={false}
             value={tab}
-            onChange={(key) => setTab(key)}
-            options={(["all", ...STATES] as const).map((key) => ({ value: key, label: t(`studio.docs.state.${key}` as MessageKey) }))}
+            onValueChange={(key) => setTab(key)}
+            items={(["all", ...STATES] as const).map((key) => ({ value: key, label: t(`studio.docs.state.${key}` as MessageKey) }))}
           />
           <div className="run-search" role="search">
             <TextField
@@ -410,8 +413,8 @@ export function StudioDocumentsPage({ client, projectId }: { client: DocumentsCl
       )}
       {shown.length > 0 && (
         <div className="document-shelf">
-          {shown.map((item) => (
-            <DocumentCard key={item.document_id} item={item} projectId={projectId} client={client} />
+          {shown.map((item, index) => (
+            <DocumentCard key={item.document_id} item={item} projectId={projectId} client={client} featured={!filtered && index === 0} />
           ))}
         </div>
       )}

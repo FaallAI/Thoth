@@ -18,7 +18,7 @@ import {
   type WorkspaceSkill,
 } from "@/api/templates-skills";
 import { ConfirmDialog, EmptyState, Skeleton } from "@/components/Feedback";
-import { SegmentedControl } from "@/components/ui/segmented-control-clean";
+import { HaloSegmented } from "@/components/ui/halo-segmented";
 import { SlotReview } from "./SlotReview";
 import { PenDialog } from "@/components/PenDialog";
 import { Badge as TemplateBadge } from "@/components/ui/badge";
@@ -650,12 +650,12 @@ function GalleryTab({ client, me }: { client: TemplatesClient; me: Props["me"] }
           ))}
         </section>
       )}
-      <SegmentedControl
+      <HaloSegmented
         aria-label={t("gallery.list")}
-        variant="tray"
+        translucent={false}
         value={kind ?? "all"}
-        onChange={(value) => setKind(value === "all" ? null : (value as GalleryKind))}
-        options={KINDS.map((entry) => ({ value: entry.kind ?? "all", label: t(entry.label) }))}
+        onValueChange={(value) => setKind(value === "all" ? null : (value as GalleryKind))}
+        items={KINDS.map((entry) => ({ value: entry.kind ?? "all", label: t(entry.label) }))}
       />
       {error && <Notice>{t(error)}</Notice>}
       {items === null && !error ? <Skeleton rows={2} /> : items?.length === 0 ? <EmptyState>{t("gallery.empty")}</EmptyState> : (

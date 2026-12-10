@@ -5,6 +5,11 @@ import { GlobalRegistrator } from "@happy-dom/global-registrator";
 // A real origin: React Router builds links with `new URL(to, location.origin)`.
 GlobalRegistrator.register({ url: "http://localhost:5173/" });
 
+// Browser tests cover Motion transitions. Happy DOM rejects canceled animation
+// promises during unmount, even when the component correctly releases the animation.
+const { MotionGlobalConfig } = await import("motion/react");
+MotionGlobalConfig.skipAnimations = true;
+
 // happy-dom doesn't implement these DOM methods that base-ui primitives
 // (ScrollArea, Select) call during render. Stub them so component tests render.
 if (!Element.prototype.getAnimations) {

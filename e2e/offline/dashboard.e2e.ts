@@ -15,6 +15,8 @@ test('the queue, document list and editor fit the viewport', async ({ app, brows
   await app.screenshot('runs');
   await app.open('/studio');
   await expect(screen.getByRole('link', 'Harbor dispatch')).toBeVisible();
+  const phone = await browser.evaluate(() => window.innerWidth < 600);
+  await expect(screen.getByText(phone ? 'Terakhir diperbarui' : 'Last updated')).toBeVisible();
   expect(await browser.evaluate(overflow)).toBeLessThanOrEqual(0);
   await browser.evaluate(settle);
   await app.screenshot('documents');
@@ -23,6 +25,26 @@ test('the queue, document list and editor fit the viewport', async ({ app, brows
   expect(await browser.evaluate(overflow)).toBeLessThanOrEqual(0);
   await browser.evaluate(settle);
   await app.screenshot('editor');
+});
+
+test('arrow keys switch the selected queue filter', async ({ app, browser, screen }) => {
+  await app.open('/workflows');
+  await expect(screen.getByRole('link', 'A morning at the harbor')).toBeVisible();
+  const phone = await browser.evaluate(() => window.innerWidth < 600);
+  await screen.getByRole('radio', phone ? 'Semua' : 'All').tap();
+  if (phone) {
+    expect(await browser.evaluate(() => {
+      const filters = document.querySelector('[role="radiogroup"][aria-label="Saring run"]');
+      return filters !== null && Array.from(filters.querySelectorAll('[role="radio"]')).every((radio) => {
+        const rect = radio.getBoundingClientRect();
+        return rect.left >= 0 && rect.right <= window.innerWidth;
+      });
+    })).toBe(true);
+  }
+  await browser.keyboard.press('ArrowRight');
+  await browser.keyboard.press('ArrowRight');
+  await expect(screen.getByRole('link', 'The overnight rail service')).toBeVisible();
+  expect(await browser.evaluate(() => new URLSearchParams(location.search).get('status'))).toBe('waiting');
 });
 
 test('the skip link moves focus and a missing asset retains its row', async ({ app, browser, screen }) => {

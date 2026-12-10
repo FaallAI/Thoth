@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-12-11 - Dashboard UI v2: Cult UI
+
+- Installed MIT-licensed Halo Segmented and Halo Card from the Cult UI registry. Runs, Studio, Assets and the template gallery use the same keyboard-operable status filters, with a two-row layout at phone widths. The Motion indicator respects reduced motion.
+- Runs uses a Halo Card for the existing metrics panel. Studio highlights its most recently updated document in a wider card when filters are clear, with the remaining documents in a compact grid. Shared page headers bring project scope and actions together.
+- Verified 2,180 dashboard tests and the TypeScript and Vite builds. Ruff passed on 689 files. The Python suite reported 5,866 passed and 263 skipped. The branch-local desktop and phone browser suite covered filter navigation, Studio entry and the asset fallback.
+- Next steps are operator visual review, then separately authorized push, merge, deployment and authenticated smoke. The browser evidence uses synthetic data.
+
 ## 2026-12-10 - Dashboard UI v2: affectUI components
 
 - At the operator's direction, the redesign now uses affectUI components instead of a palette change alone. Seven clean-style items from affectui.com live unedited under `dashboard/src/components/ui/*-clean.tsx`. Their `--aui-*` tokens in `index.css` map to the dashboard palette.

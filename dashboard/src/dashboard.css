@@ -64,11 +64,19 @@
   border-radius: 14px;
 }
 .workspace-body { display: flex; min-height: calc(100dvh - 4rem); }
+.workspace-heading {
+  min-height: 104px;
+  padding: clamp(1rem, 3vw, 1.8rem);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: linear-gradient(115deg, color-mix(in srgb, var(--primary) 15%, var(--surface)), var(--surface) 72%);
+}
 /* Runs: the queue leads; the run metrics sit beside it on wide screens and under it otherwise. */
 .production-desk { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 24px; }
 .queue-panel { display: flex; min-width: 0; flex-direction: column; gap: 16px; }
 .queue-heading { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
-.run-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.run-filters { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 10px; }
+.halo-filter { max-width: 100%; }
 .run-filters > .run-platform { width: 184px; }
 .run-search { width: min(100%, 288px); margin-left: auto; }
 .run-error {
@@ -79,26 +87,38 @@
 .run-inline-create { display: flex; width: min(100%, 440px); gap: 8px; }
 .run-inline-create > :first-child { flex: 1; }
 .run-more { display: flex; justify-content: center; padding: 12px; border-top: 1px solid var(--border); }
-.performance-panel { padding: 16px 18px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.performance-panel { min-width: 0; }
 .performance-panel h2 { display: flex; align-items: center; gap: 8px; color: var(--muted-ink); font-size: 13px; font-weight: 600; }
 .performance-panel h2 svg { width: 16px; height: 16px; }
-.performance-panel dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 14px; margin-top: 14px; }
+.performance-panel dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 14px; margin-top: 14px; }
+.performance-panel dl > div { border-top: 1px solid var(--border); padding-top: 12px; }
 .performance-panel dt { color: var(--muted-ink); font-size: 12px; }
-.performance-panel dd { font-size: 22px; font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.performance-panel dd { font-size: 30px; font-weight: 600; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
 @media (min-width: 1280px) {
   .production-desk:has(> .performance-panel) { grid-template-columns: minmax(0, 1fr) 248px; }
   .performance-panel dl { grid-template-columns: 1fr; }
 }
-.document-shelf { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-@media (min-width: 768px) { .document-shelf { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; } }
-@media (min-width: 1280px) { .document-shelf { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.document-shelf { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 14px; }
+.document-title { font-size: 1rem; font-weight: 650; overflow-wrap: anywhere; }
+.document-kicker { color: var(--primary); font-size: .75rem; font-weight: 650; }
+.document-tile-featured .document-title { font-size: clamp(1.15rem, 2.4vw, 1.9rem); line-height: 1.17; letter-spacing: -.035em; }
+.document-tile .document-cover {
+  background-color: var(--well);
+  background-image: repeating-linear-gradient(135deg, transparent 0 9px, color-mix(in srgb, var(--primary) 8%, transparent) 9px 10px);
+}
+@media (min-width: 768px) {
+  .document-shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .document-tile-featured { grid-column: span 2; }
+  .document-tile-featured .document-card { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: center; gap: clamp(1rem, 3vw, 2.5rem); }
+}
+@media (min-width: 1280px) { .document-shelf { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .run-list { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
 .run-list thead { background: var(--well); }
 .run-list tbody tr:last-child { border-bottom: 0; }
 .run-list tbody a { font-weight: 550; }
-.document-card:hover, .document-card:focus-visible { border-color: var(--primary); }
 .dashboard-login-card { padding: clamp(1.5rem, 4vw, 2.5rem); }
 @media (max-width: 767px) {
+  .halo-filter { width: 100%; }
   .run-list thead {
     position: absolute;
     width: 1px;

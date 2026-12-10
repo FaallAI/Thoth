@@ -13,7 +13,7 @@ import {
 import { ConfirmDialog } from "@/components/Feedback";
 import { Button } from "@/components/ui/button-clean";
 import { EmptyState } from "@/components/ui/empty-state-clean";
-import { SegmentedControl } from "@/components/ui/segmented-control-clean";
+import { HaloSegmented } from "@/components/ui/halo-segmented";
 import { Loading, Skeleton } from "@/components/ui/skeleton-clean";
 import { TextField } from "@/components/ui/text-field-clean";
 import type { MessageKey } from "@/lib/i18n";
@@ -260,12 +260,12 @@ export function AssetsPage({ client = controlPlaneClient }: { client?: LibraryCl
         </ul>
       ) : null}
       <div className="run-filters">
-        <SegmentedControl
+        <HaloSegmented
           aria-label={t("library.title")}
-          variant="tray"
+          translucent={false}
           value={kind}
-          onChange={(value) => setKind(value)}
-          options={KINDS.map((entry) => ({ value: entry.kind, label: t(entry.label) }))}
+          onValueChange={(value) => setKind(value)}
+          items={KINDS.map((entry) => ({ value: entry.kind, label: t(entry.label) }))}
         />
         <div className="run-search" role="search">
           <TextField
