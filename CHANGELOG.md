@@ -2,6 +2,35 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-12-10 - Photo carousels skip their title and end cards; dot2api for the harness
+
+**Why (operator):** a news photo carousel opens on a title card ("heading") and often closes on an end card. Before this change, the first image always became the main, so the outlet's own headline played under Thoth's heading.
+- **Carousel cards (`ffb07c35`, unpushed, not deployed):**
+  - **What the vision model marks:** the slide vision call, already made for every carousel, now marks each slide `cover` (a title card) or `closing` (an outro with no story content). No call was added.
+  - **Fallback:** without vision, a slide counts as a cover only by the strict OCR rule: two or more lines at least 0.06 of the slide high and 0.5 wide.
+  - **Which images the main plays:** an images main skips a cover in first place and an end card in last place; a title card in last place counts as an end card. It always keeps one image.
+  - **Studio:** the skipped cards are listed in Materials as "Cover" and "Closing", excluded and never placed; narration still reads their text. The other slides keep their carousel numbers.
+- **Evidence, OCR alone:**
+  - **Sample:** 18 carousels from 10 outlets, read with anonymous Instagram requests (operator-approved, no login or proxy). 16 open on a title card.
+  - **Strict rule:** caught 12 of 16 covers.
+  - **Loose rule:** a size rule loose enough to catch all 16 also marked 16 of 49 content slides.
+- **Evidence, `qwen/qwen3-vl-30b-a3b-instruct` vision with the final prompt:**
+  - every first slide marked a cover;
+  - the three real outro cards marked (two as title cards in last place);
+  - no content slide marked closing.
+  - The first prompt had marked a KAI reply screenshot, a photo and a story-text slide as closing; the tightened prompt fixed all three.
+- **dot2api (stage1 config only):**
+  - **Catalog:** a `dot2api` provider (`http://172.25.240.1:14327/v1`, the WSL gateway) offers `gpt-astra-6.2` with `style_harness`, priced 0.
+  - **Proxy:** dot2api is a local proxy to the ChatGPT "dot" assistant; it emulates tool calls in the prompt and accepts images.
+  - **Restarts:** api and worker were recreated; env backup in `bu/pins/env-before-dot2api-20261210-210857.env`.
+  - **Checks:** the harness model list shows both models, and the worker reaches the endpoint.
+  - **Risks:** replies take 8-23 s for tiny requests against a 120 s client timeout. The gateway IP can change after a reboot. dot2api has no API key, so anything on the WSL network can use it.
+- **Checks:** `make test` 5866 passed, 263 skipped; lint clean.
+- **Next steps:**
+  - Push and deploy `ffb07c35` with PR #176's branch; each is an operator gate.
+  - Run one harness run on `gpt-astra-6.2` to see whether its emulated tool calls hold up.
+  - Merge PR #176 after the operator's check.
+
 ## 2026-12-09 - Deploy record: feat/style-harness-prompt a2757983 (local images)
 
 **Deploy record (operator: "push branch buat pr dan deploy"; PR #176, unmerged):** stage1 runs the style harness, phases 1 and 2, from local images. Production now runs code that is not in `master` yet.
