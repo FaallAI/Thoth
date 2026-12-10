@@ -1,3 +1,4 @@
+import { CultButton, CultInput, CultNativeSelect } from "@/components/ui/cult-controls";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
 import { isPromptStageId, type ControlPlaneClient } from "@/api/control-plane";
@@ -433,9 +434,9 @@ export function PromptProposalPanel(props: Props) {
           className="flex flex-wrap items-center gap-3 border-b border-destructive/50 bg-destructive/10 px-3 py-2 text-sm"
         >
           <p>{t("studio.prompt.ai.loadFailed")}</p>
-          <button type="button" className={toolbarButton} onClick={retryLoad} disabled={!online}>
+          <CultButton type="button" className={toolbarButton} onClick={retryLoad} disabled={!online}>
             {t("studio.prompt.ai.retryLoad")}
-          </button>
+          </CultButton>
         </div>
       )}
 
@@ -450,18 +451,18 @@ export function PromptProposalPanel(props: Props) {
 
       {!props.hasBinding && (
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={toolbarButton} onClick={useStarter}>
+          <CultButton type="button" className={toolbarButton} onClick={useStarter}>
             {t("studio.prompt.ai.useStarter")}
-          </button>
-          <button type="button" className={toolbarButton} onClick={onCreateScratch}>
+          </CultButton>
+          <CultButton type="button" className={toolbarButton} onClick={onCreateScratch}>
             {t("studio.prompt.ai.scratch")}
-          </button>
+          </CultButton>
         </div>
       )}
 
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <label htmlFor="pp-provider">{t("studio.prompt.ai.provider")}</label>
-        <select
+        <CultNativeSelect
           id="pp-provider"
           className="rounded-md border border-border bg-background px-2 py-1"
           value={state.selectedProviderId ?? ""}
@@ -481,9 +482,9 @@ export function PromptProposalPanel(props: Props) {
               {item.label}
             </option>
           ))}
-        </select>
+        </CultNativeSelect>
         <label htmlFor="pp-model">{t("studio.prompt.ai.model")}</label>
-        <select
+        <CultNativeSelect
           id="pp-model"
           className="rounded-md border border-border bg-background px-2 py-1"
           value={state.selectedModelId ?? ""}
@@ -501,8 +502,8 @@ export function PromptProposalPanel(props: Props) {
               {model.label}
             </option>
           ))}
-        </select>
-        <button
+        </CultNativeSelect>
+        <CultButton
           type="button"
           className={toolbarButton}
           disabled={!online || !state.resourcesReady}
@@ -531,11 +532,11 @@ export function PromptProposalPanel(props: Props) {
           }}
         >
           {t("studio.prompt.ai.savePreference")}
-        </button>
+        </CultButton>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <button
+        <CultButton
           type="button"
           className={toolbarButton}
           disabled={
@@ -544,8 +545,8 @@ export function PromptProposalPanel(props: Props) {
           onClick={() => toggleLock("template", lockedTemplate)}
         >
           {t(lockedTemplate ? "studio.prompt.ai.unlockTemplate" : "studio.prompt.ai.lockTemplate")}
-        </button>
-        <button
+        </CultButton>
+        <CultButton
           type="button"
           className={toolbarButton}
           disabled={
@@ -556,12 +557,12 @@ export function PromptProposalPanel(props: Props) {
           onClick={() => toggleLock("project_override", lockedOverride)}
         >
           {t(lockedOverride ? "studio.prompt.ai.unlockOverride" : "studio.prompt.ai.lockOverride")}
-        </button>
+        </CultButton>
       </div>
 
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <label htmlFor="pp-improve-layer">{t("studio.prompt.ai.target")}</label>
-        <select
+        <CultNativeSelect
           id="pp-improve-layer"
           className="rounded-md border border-border bg-background px-2 py-1"
           value={improveLayer}
@@ -571,9 +572,9 @@ export function PromptProposalPanel(props: Props) {
         >
           <option value="template">{t("studio.prompt.ai.targetTemplate")}</option>
           <option value="project_override">{t("studio.prompt.ai.targetOverride")}</option>
-        </select>
+        </CultNativeSelect>
         <label htmlFor="pp-instructions">{t("studio.prompt.ai.instructions")}</label>
-        <input
+        <CultInput
           id="pp-instructions"
           className="min-w-48 rounded-md border border-border bg-background px-2 py-1"
           maxLength={2000}
@@ -581,7 +582,7 @@ export function PromptProposalPanel(props: Props) {
           onChange={(event) => setInstructions(event.target.value)}
         />
         <label htmlFor="pp-language">{t("studio.prompt.ai.language")}</label>
-        <input
+        <CultInput
           id="pp-language"
           className="w-24 rounded-md border border-border bg-background px-2 py-1"
           value={targetLanguage}
@@ -590,22 +591,22 @@ export function PromptProposalPanel(props: Props) {
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <button
+        <CultButton
           type="button"
           className={toolbarButton}
           disabled={!improveGate.allowed || identityMissing}
           onClick={() => generate("improve", improveGate)}
         >
           {t("studio.prompt.ai.improve")}
-        </button>
-        <button
+        </CultButton>
+        <CultButton
           type="button"
           className={toolbarButton}
           disabled={!translateGate.allowed || identityMissing}
           onClick={() => generate("translate", translateGate)}
         >
           {t("studio.prompt.ai.translate")}
-        </button>
+        </CultButton>
         {!improveGate.allowed && generateReasonText(improveGate.reason) && (
           <p className="text-xs text-muted-foreground">
             {generateReasonText(improveGate.reason)}
@@ -664,7 +665,7 @@ export function PromptProposalPanel(props: Props) {
           {proposal.kind === "improve" &&
             proposal.changes.map((change) => (
               <label key={change.change_id} className="flex items-start gap-2 text-xs">
-                <input
+                <CultInput
                   type="checkbox"
                   checked={state.selectedChangeIds.includes(change.change_id)}
                   onChange={() =>
@@ -678,41 +679,41 @@ export function PromptProposalPanel(props: Props) {
             ))}
           <div className="flex flex-wrap gap-2">
             {proposal.kind === "improve" && (
-              <button
+              <CultButton
                 type="button"
                 className={toolbarButton}
                 disabled={!applyCheck.allowed}
                 onClick={apply}
               >
                 {t("studio.prompt.ai.applySelected")}
-              </button>
+              </CultButton>
             )}
             {proposal.kind === "translate" && (
-              <button
+              <CultButton
                 type="button"
                 className={toolbarButton}
                 disabled={!applyCheck.allowed}
                 onClick={apply}
               >
                 {t("studio.prompt.ai.applyTranslation")}
-              </button>
+              </CultButton>
             )}
-            <button
+            <CultButton
               type="button"
               className={toolbarButton}
               disabled={!online || proposal.status !== "succeeded"}
               onClick={reject}
             >
               {t("studio.prompt.ai.reject")}
-            </button>
-            <button
+            </CultButton>
+            <CultButton
               type="button"
               className={toolbarButton}
               disabled={!regenerateGate.allowed || props.savedTemplateId === null}
               onClick={() => generate(proposal.kind, regenerateGate, proposal.target_layers[0])}
             >
               {t("studio.prompt.ai.regenerate")}
-            </button>
+            </CultButton>
           </div>
           {!applyCheck.allowed && applyCheck.reason === "source_changed" && (
             <p className="text-xs text-status-failed">{t("studio.prompt.ai.sourceChanged")}</p>
@@ -738,13 +739,13 @@ export function PromptProposalPanel(props: Props) {
         <ul className="mt-1 flex flex-col gap-1 text-xs">
           {state.history.map((item) => (
             <li key={item.proposal_id}>
-              <button
+              <CultButton
                 type="button"
                 className={toolbarButton}
                 onClick={() => dispatch({ type: "proposal_loaded", proposal: item })}
               >
                 {`${item.kind} · ${item.status} · ${item.created_at}`}
-              </button>
+              </CultButton>
             </li>
           ))}
         </ul>

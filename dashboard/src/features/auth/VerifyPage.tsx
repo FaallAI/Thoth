@@ -1,3 +1,4 @@
+import { CultInput } from "@/components/ui/cult-controls";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 
@@ -85,7 +86,7 @@ export function VerifyPage({
         <h1>{t("signin.verifyTitle")}</h1>
         <p>{t("signin.verifyBody")}</p>
         <label htmlFor="sign-in-code">{t("signin.code")}</label>
-        <input
+        <CultInput
           id="sign-in-code"
           inputMode="numeric"
           autoComplete="one-time-code"
@@ -96,7 +97,7 @@ export function VerifyPage({
           aria-describedby={error ? "sign-in-error" : undefined}
         />
         <label className="dashboard-login-trust">
-          <input type="checkbox" checked={trust} onChange={(event) => setTrust(event.target.checked)} />
+          <CultInput type="checkbox" checked={trust} onChange={(event) => setTrust(event.target.checked)} />
           {t("signin.trust")}
         </label>
         {error && <p id="sign-in-error" role="alert">{t(CODE_ERRORS[error] ?? CODE_ERRORS.unavailable)}</p>}

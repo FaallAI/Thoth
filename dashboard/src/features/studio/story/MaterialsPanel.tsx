@@ -1,3 +1,4 @@
+import { CultButton, CultInput } from "@/components/ui/cult-controls";
 import { useContextMenu, type MenuEntry } from "@/components/ContextMenu";
 import { useState } from "react";
 import { AudioLines, ChevronDown, Film, ImageIcon, Info, Quote } from "lucide-react";
@@ -129,7 +130,7 @@ export function MaterialsPanel({ materials, uploads, beats, document, previews, 
   return (
     <aside aria-label={t("studio.materials.title")} className="flex min-h-0 min-w-0 flex-col gap-3 overflow-auto border-r border-hairline bg-bg p-3">
       <h2 className="text-[15px] font-semibold text-ink">{t("studio.materials.title")}</h2>
-      <input
+      <CultInput
         type="search"
         aria-label={t("studio.materials.search")}
         placeholder={t("studio.materials.search")}
@@ -146,7 +147,7 @@ export function MaterialsPanel({ materials, uploads, beats, document, previews, 
         const title = t(`studio.materials.group.${id}`);
         return (
           <section key={id} aria-label={title} className="flex flex-col gap-1">
-            <button
+            <CultButton
               type="button"
               aria-expanded={open}
               onClick={() =>
@@ -161,18 +162,18 @@ export function MaterialsPanel({ materials, uploads, beats, document, previews, 
             >
               <span>{title}</span> <span className="font-mono">{rows.length}</span>
               <ChevronDown aria-hidden="true" size={14} className={open ? "" : "-rotate-90"} />
-            </button>
+            </CultButton>
             {open ? (
               <>
                 <ul className="flex flex-col">{rows.slice(0, limit)}</ul>
                 {rows.length > limit ? (
-                  <button
+                  <CultButton
                     type="button"
                     onClick={() => setShown((current) => ({ ...current, [id]: rows.length }))}
                     className="self-start px-2 text-xs text-copper hover:underline"
                   >
                     {t("studio.materials.more", { count: rows.length - limit })}
-                  </button>
+                  </CultButton>
                 ) : null}
               </>
             ) : null}
@@ -286,7 +287,7 @@ function MaterialRow({
           ) : null}
         </div>
         {provenance && reasons.length ? (
-          <button
+          <CultButton
             type="button"
             aria-label={t("studio.materials.why")}
             aria-expanded={why}
@@ -294,7 +295,7 @@ function MaterialRow({
             className="grid size-7 shrink-0 place-items-center rounded text-muted-ink hover:text-ink focus-visible:outline-2 focus-visible:outline-copper"
           >
             <Info aria-hidden="true" size={14} />
-          </button>
+          </CultButton>
         ) : null}
       </div>
       {why ? (

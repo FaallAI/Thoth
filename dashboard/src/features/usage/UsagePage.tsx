@@ -1,3 +1,4 @@
+import { CultTable } from "@/components/ui/cult-controls";
 // Usage (DESIGN §8.10): this month's counts, bars per day, and today's source-account sessions.
 import { useEffect, useState } from "react";
 
@@ -101,7 +102,7 @@ export function UsagePage({ client = usageClient, now }: { client?: Pick<UsageCl
           <h2 className="text-base font-semibold text-ink">{t("usage.sessions")}</h2>
           <span className="text-sm text-muted-ink">{t("usage.pricesNote")}</span>
         </div>
-        <table className="w-full border-collapse text-left text-sm">
+        <CultTable className="w-full border-collapse text-left text-sm">
           <thead>
             <tr className="border-b border-hairline text-[13px] text-muted-ink">
               <th className="py-3 pl-3 font-medium">{t("usage.col.platform")}</th>
@@ -122,7 +123,7 @@ export function UsagePage({ client = usageClient, now }: { client?: Pick<UsageCl
               </tr>
             ))}
           </tbody>
-        </table>
+        </CultTable>
         <p className="text-xs text-muted-ink">{t("usage.poolNote")}</p>
       </section>
     </div>

@@ -1,10 +1,11 @@
+import { CultButton, CultInput } from "@/components/ui/cult-controls";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { LockKeyhole, Upload } from "lucide-react";
 import { PenDialog } from "@/components/PenDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { HaloSelect as Select, HaloSelectContent as SelectContent, HaloSelectItem as SelectItem, HaloSelectTrigger as SelectTrigger, HaloSelectValue as SelectValue } from "@/components/ui/halo-select";
 import {
   PLATFORMS,
   REQUIRED_COOKIES,
@@ -92,15 +93,15 @@ function CookieInput({ platform, client, onChange }: {
 
   return <div className="sa-cookie-input">
     <div className="sa-segmented" role="group" aria-label={t("sa.cookieSource")}>
-      {(["file", "paste"] as const).map((option) => <button key={option} type="button"
+      {(["file", "paste"] as const).map((option) => <CultButton key={option} type="button"
         aria-pressed={mode === option} onClick={() => setMode(option)}>
-        {t(option === "file" ? "sa.file" : "sa.paste")}</button>)}
+        {t(option === "file" ? "sa.file" : "sa.paste")}</CultButton>)}
     </div>
     {mode === "file" ? <label className="sa-dropzone">
       <Upload aria-hidden="true" />
       <strong>{fileName || t("sa.chooseFile")}</strong>
       <small>{t("sa.fileHint")}</small>
-      <input type="file" accept=".txt,.json,text/plain,application/json" aria-label={t("sa.fileLabel")}
+      <CultInput type="file" accept=".txt,.json,text/plain,application/json" aria-label={t("sa.fileLabel")}
         onChange={async (event) => {
           const file = event.target.files?.[0];
           if (!file) return;
@@ -146,7 +147,7 @@ function ProxySelect({ proxies, value, onChange, currentProxyId, currentDisplay,
       </SelectContent>
     </Select>
     {proxies.length ? <p className="sa-field-hint">{t("sa.proxyHint")}</p>
-      : <p className="sa-field-hint">{t("sa.noProxies")} <button type="button" className="sa-link" onClick={onImportProxies}>{t("sa.importFirst")}</button></p>}
+      : <p className="sa-field-hint">{t("sa.noProxies")} <CultButton type="button" className="sa-link" onClick={onImportProxies}>{t("sa.importFirst")}</CultButton></p>}
   </div>;
 }
 

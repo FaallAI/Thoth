@@ -1,3 +1,4 @@
+import { CultButton, CultNativeSelect } from "@/components/ui/cult-controls";
 import { useEffect, useId, useRef, useState } from "react";
 
 import type { AppliedStyleResult, EditDocumentV2, StyleSummary } from "@/api/control-plane";
@@ -99,7 +100,7 @@ export function StyleControl({
         <label htmlFor={id} className="text-xs text-muted-ink">
           {t("studio.style.label")}
         </label>
-        <select
+        <CultNativeSelect
           id={id}
           className="rounded-md border border-hairline bg-well px-2 py-1 text-xs text-ink focus-visible:outline-2 focus-visible:outline-copper disabled:opacity-40"
           value={current}
@@ -117,7 +118,7 @@ export function StyleControl({
               {style.name}
             </option>
           ))}
-        </select>
+        </CultNativeSelect>
       </div>
       {asking ? (
         <div
@@ -135,7 +136,7 @@ export function StyleControl({
           <p id={`${id}-rebuild`}>{t("studio.style.confirmRebuild")}</p>
           <p id={`${id}-script`}>{t("studio.style.confirmScript")}</p>
           <div className="flex gap-2">
-            <button
+            <CultButton
               ref={applyButton}
               type="button"
               className="rounded-md bg-copper px-3 py-1 text-[13px] text-bg disabled:opacity-40"
@@ -143,10 +144,10 @@ export function StyleControl({
               onClick={() => apply(asking)}
             >
               {t("studio.style.apply")}
-            </button>
-            <button type="button" className="rounded-md border border-hairline px-3 py-1 text-[13px] text-ink" onClick={() => setAsking(null)}>
+            </CultButton>
+            <CultButton type="button" className="rounded-md border border-hairline px-3 py-1 text-[13px] text-ink" onClick={() => setAsking(null)}>
               {t("studio.style.cancel")}
-            </button>
+            </CultButton>
           </div>
         </div>
       ) : null}
@@ -161,7 +162,7 @@ export function StyleControl({
               })}
             </p>
           ) : null}
-          <button
+          <CultButton
             type="button"
             className="self-end rounded-md border border-hairline px-3 py-1 text-[13px] text-ink"
             onClick={() => {
@@ -170,7 +171,7 @@ export function StyleControl({
             }}
           >
             {t("studio.style.dismiss")}
-          </button>
+          </CultButton>
         </div>
       ) : null}
     </div>

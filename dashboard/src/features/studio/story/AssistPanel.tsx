@@ -1,3 +1,4 @@
+import { CultButton } from "@/components/ui/cult-controls";
 import { useState, type Dispatch } from "react";
 import { Sparkles, TriangleAlert, X } from "lucide-react";
 import { headingFitChars } from "@thoth/remotion-composition";
@@ -84,9 +85,9 @@ export function AssistPanel({ request, baseRevision, beat, document, ready, disp
           <Sparkles aria-hidden="true" size={15} /> {t("studio.assist.title")}
         </h2>
         {onClose ? (
-          <button type="button" aria-label={t("studio.assist.close")} onClick={onClose} className="grid size-7 place-items-center rounded-md text-muted-ink hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-copper">
+          <CultButton type="button" aria-label={t("studio.assist.close")} onClick={onClose} className="grid size-7 place-items-center rounded-md text-muted-ink hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-copper">
             <X aria-hidden="true" size={15} />
-          </button>
+          </CultButton>
         ) : null}
       </div>
       <p className="text-xs text-muted-ink">{t("studio.assist.intro")}</p>
@@ -103,7 +104,7 @@ export function AssistPanel({ request, baseRevision, beat, document, ready, disp
             </p>
           ) : null}
           <div className="flex gap-2">
-            <button
+            <CultButton
               type="button"
               onClick={() => {
                 dispatch({ type: "commit_operations", operations: proposal.operations });
@@ -112,14 +113,14 @@ export function AssistPanel({ request, baseRevision, beat, document, ready, disp
               className="rounded-md bg-studio-ai px-3 py-1.5 text-[13px] font-medium text-bg focus-visible:outline-2 focus-visible:outline-copper"
             >
               {t("studio.assist.apply")}
-            </button>
-            <button
+            </CultButton>
+            <CultButton
               type="button"
               onClick={() => setProposal(null)}
               className="rounded-md border border-hairline px-3 py-1.5 text-[13px] text-muted-ink hover:text-ink focus-visible:outline-2 focus-visible:outline-copper"
             >
               {t("studio.assist.dismiss")}
-            </button>
+            </CultButton>
           </div>
         </div>
       ) : thinking ? (
@@ -129,14 +130,14 @@ export function AssistPanel({ request, baseRevision, beat, document, ready, disp
         </p>
       ) : (
         <>
-          <button
+          <CultButton
             type="button"
             disabled={!ready}
             onClick={() => void suggest()}
             className="self-start rounded-md border border-studio-ai/60 px-3 py-1.5 text-[13px] text-studio-ai hover:bg-studio-ai/10 focus-visible:outline-2 focus-visible:outline-copper disabled:opacity-40"
           >
             {t("studio.assist.suggest", { beat: beatName })}
-          </button>
+          </CultButton>
           {ready ? null : <p className="text-xs text-muted-ink">{t("studio.assist.waitSave")}</p>}
         </>
       )}

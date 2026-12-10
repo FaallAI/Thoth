@@ -1,3 +1,4 @@
+import { CultButton } from "@/components/ui/cult-controls";
 // One right-click menu for Studio (spec 2026-11-08 §5.3): a right click, Shift+F10 or the Menu key,
 // or a long touch press opens it; Escape, a click outside, scroll or a choice closes it.
 import {
@@ -169,7 +170,7 @@ function MenuView({ state, onClose }: { state: Open; onClose: () => void }) {
           </div>
         );
       return (
-        <button
+        <CultButton
           key={entry.id}
           type="button"
           role="menuitem"
@@ -182,7 +183,7 @@ function MenuView({ state, onClose }: { state: Open; onClose: () => void }) {
         >
           <span className="grow">{entry.label}</span>
           {entry.shortcut ? <kbd className="font-mono text-[11px] text-faint">{entry.shortcut}</kbd> : null}
-        </button>
+        </CultButton>
       );
     });
 
@@ -194,7 +195,7 @@ function MenuView({ state, onClose }: { state: Open; onClose: () => void }) {
       onKeyDown={onKeyDown}
       onContextMenu={(event) => event.preventDefault()}
       style={{ left: `${place.left}px`, top: `${place.top}px` }}
-      className="fixed z-50 flex min-w-48 flex-col rounded-md border border-hairline bg-raised p-1 shadow-lg outline-none"
+      className="context-menu cult-popover fixed z-50 flex min-w-48 flex-col rounded-md border border-hairline bg-raised p-1 shadow-lg outline-none"
     >
       {render(state.entries)}
     </div>

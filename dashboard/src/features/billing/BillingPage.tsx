@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 
 import { billingClient, BillingRequestError, type BillingClient, type BillingView } from "@/api/billing";
 import { EmptyState, Skeleton } from "@/components/Feedback";
+import { Progress } from "@/components/ui/halo-feedback";
+import { HaloCard } from "@/components/ui/halo-card";
 import { Button } from "@/components/ui/button";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
@@ -25,9 +27,7 @@ function Limit({ label, used, allowed }: { label: string; used: number; allowed:
     <div className="flex items-center gap-4 border-b border-hairline py-4 text-sm">
       <span className="flex-1 text-ink">{label}</span>
       {allowed ? (
-        <span aria-hidden="true" className="h-1.5 w-40 overflow-hidden rounded-full bg-well max-sm:hidden">
-          <span className="block h-full rounded-full bg-copper" style={{ width: `${share * 100}%` }} />
-        </span>
+        <Progress aria-label={label} value={share * 100} className="w-40 max-sm:hidden" />
       ) : null}
       <span className="w-28 text-right font-mono text-ink">
         {number(used)} / {allowed == null ? "∞" : number(allowed)}
@@ -78,7 +78,7 @@ export function BillingPage({
         </div>
       )}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <section className="flex flex-col gap-4 rounded-[10px] bg-surface p-6">
+        <HaloCard interactive={false} translucent={false}>
           <div className="flex items-center justify-between text-sm">
             <span className="text-muted-ink">{t("billing.currentPlan")}</span>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-raised px-2.5 py-0.5 text-ink">
@@ -100,12 +100,12 @@ export function BillingPage({
             </div>
           </dl>
           {!live && <p className="text-sm text-muted-ink">{t("billing.plansLater")}</p>}
-        </section>
-        <section className="rounded-[10px] bg-surface p-6">
+        </HaloCard>
+        <HaloCard interactive={false} translucent={false}>
           <h2 className="mb-2 text-base font-semibold text-ink">{t("billing.limits")}</h2>
           <Limit label={t("billing.workflows")} used={view.workflows_used} allowed={view.workflows_allowed} />
           <Limit label={t("billing.videos")} used={view.videos_used} allowed={view.videos_allowed} />
-        </section>
+        </HaloCard>
       </div>
       {error && (
         <p role="alert" className="text-sm text-status-failed">

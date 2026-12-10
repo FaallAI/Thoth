@@ -2,7 +2,7 @@
 import { Check, CircleX, Hourglass, LoaderCircle, TriangleAlert } from "lucide-react";
 
 import type { components } from "@/api/generated/control-plane";
-import { Badge, type BadgeTone } from "@/components/ui/badge-clean";
+import { Badge, type BadgeTone } from "@/components/ui/status-badge";
 import { messages, type MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
 import { stepText } from "@/lib/steps";

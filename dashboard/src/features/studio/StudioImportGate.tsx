@@ -1,6 +1,7 @@
+import { CultInput, CultNativeSelect } from "@/components/ui/cult-controls";
 // The source inventory of a Studio draft (DESIGN §13.3): every item a run collected, as it
 // arrives in Studio, each attached, excluded or still waiting for that decision.
-import { Dialog } from "@base-ui/react/dialog";
+import { Dialog } from "@/components/ui/halo-overlays";
 import { CircleAlert, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -177,7 +178,7 @@ export function StudioImportGate({ client, projectId, documentId, onOpen, onClos
       <div className="col-span-full mt-2 flex flex-col gap-3 rounded-md bg-well p-3 text-sm">
         <label className="inline-flex h-9 w-fit cursor-pointer items-center rounded-md bg-raised px-3 text-ink focus-within:outline-2 focus-within:outline-copper">
           {t("studio.inventory.upload")}
-          <input
+          <CultInput
             type="file"
             className="sr-only"
             accept={UPLOAD_TYPES[kind]}
@@ -195,7 +196,7 @@ export function StudioImportGate({ client, projectId, documentId, onOpen, onClos
               <label htmlFor={`${id}-${item.item_id}-asset`} className="block text-xs text-muted-ink">
                 {t("studio.inventory.readyAsset")}
               </label>
-              <select
+              <CultNativeSelect
                 id={`${id}-${item.item_id}-asset`}
                 className="mt-1 h-9 w-full rounded-md border border-hairline bg-bg px-3 text-sm text-ink"
                 value={chosen}
@@ -207,7 +208,7 @@ export function StudioImportGate({ client, projectId, documentId, onOpen, onClos
                     {asset.asset_id}
                   </option>
                 ))}
-              </select>
+              </CultNativeSelect>
             </div>
             <Button variant="secondary" disabled={busy} onClick={() => void resolve(item, { kind: "attach_asset", asset_id: chosen })}>
               {t("studio.inventory.attachSelected")}

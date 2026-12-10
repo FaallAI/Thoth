@@ -1,3 +1,4 @@
+import { CultButton, CultInput, CultNativeSelect } from "@/components/ui/cult-controls";
 import { useId, useState } from "react";
 
 import type { EditDocumentOperation, EditDocumentV2, EditorAsset } from "@/api/control-plane";
@@ -92,7 +93,7 @@ export function SceneAudioInspector({
               <label htmlFor={`${id}-${clip.clip_id}`} className="block text-xs text-muted-foreground">
                 Volume
               </label>
-              <input
+              <CultInput
                 id={`${id}-${clip.clip_id}`}
                 type="range"
                 className="w-full"
@@ -112,7 +113,7 @@ export function SceneAudioInspector({
               />
               {track ? (
                 <label className="flex items-center gap-2 text-xs">
-                  <input
+                  <CultInput
                     type="checkbox"
                     checked={track.muted === true}
                     disabled={disabled || track.locked === true}
@@ -149,7 +150,7 @@ export function SceneAudioInspector({
           <label htmlFor={`${id}-asset`} className="block text-xs text-muted-foreground">
             Audio asset
           </label>
-          <select
+          <CultNativeSelect
             id={`${id}-asset`}
             className={fieldClass}
             value={asset.asset_id}
@@ -163,11 +164,11 @@ export function SceneAudioInspector({
                   : entry.asset_id}
               </option>
             ))}
-          </select>
+          </CultNativeSelect>
           <label htmlFor={`${id}-lane`} className="block text-xs text-muted-foreground">
             Audio lane
           </label>
-          <select
+          <CultNativeSelect
             id={`${id}-lane`}
             className={fieldClass}
             value={lane}
@@ -179,8 +180,8 @@ export function SceneAudioInspector({
                 {label(laneId)}
               </option>
             ))}
-          </select>
-          <button
+          </CultNativeSelect>
+          <CultButton
             type="button"
             className="rounded-md border border-border px-3 py-1.5 text-sm disabled:opacity-50"
             disabled={disabled}
@@ -206,7 +207,7 @@ export function SceneAudioInspector({
             }
           >
             Add audio to scene
-          </button>
+          </CultButton>
         </div>
       )}
     </section>

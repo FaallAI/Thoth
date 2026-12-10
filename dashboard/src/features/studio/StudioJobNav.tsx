@@ -1,3 +1,4 @@
+import { CultButton } from "@/components/ui/cult-controls";
 import { useLocale } from "@/lib/locale";
 
 import type { StudioJob } from "./studio_viewport";
@@ -10,7 +11,7 @@ export function StudioJobNav({ selected, onSelect }: { selected: StudioJob; onSe
   return (
     <nav aria-label={t("studio.job.nav")} className="flex shrink-0 flex-nowrap gap-1">
       {jobs.map((id) => (
-        <button
+        <CultButton
           key={id}
           type="button"
           aria-current={selected === id ? "page" : undefined}
@@ -18,7 +19,7 @@ export function StudioJobNav({ selected, onSelect }: { selected: StudioJob; onSe
           className="min-h-11 px-3 text-sm whitespace-nowrap text-muted-ink transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-copper aria-[current=page]:font-semibold aria-[current=page]:text-ink aria-[current=page]:shadow-[inset_0_-2px_0_var(--copper)]"
         >
           {t(`studio.job.${id}`)}
-        </button>
+        </CultButton>
       ))}
     </nav>
   );

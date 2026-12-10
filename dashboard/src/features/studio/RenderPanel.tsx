@@ -1,3 +1,4 @@
+import { CultButton } from "@/components/ui/cult-controls";
 import { useCallback, useEffect, useId, useReducer, useRef, useState, type ReactNode } from "react";
 import { CircleAlert, CircleCheck, Film, Info, X } from "lucide-react";
 
@@ -9,6 +10,7 @@ import {
   type RenderJobStatus,
   type StudioImportInventory,
 } from "@/api/control-plane";
+import { Badge } from "@/components/ui/status-badge";
 import { StageStepper } from "@/components/RunProgress";
 import { Button } from "@/components/ui/button";
 import { formatDay, formatDuration, type MessageKey } from "@/lib/i18n";
@@ -723,26 +725,12 @@ function RenderSurface({
           <div className="flex flex-col gap-4" aria-label={t("studio.render.current")}>
             <header className="flex flex-wrap items-center gap-3">
               <h2 className="text-lg font-semibold">{heading(selected)}</h2>
-              <p
-                role="status"
-                className="inline-flex h-6 items-center gap-1.5 rounded-full bg-raised px-2.5 text-[13px] font-medium text-ink"
-              >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "size-2 rounded-full",
-                    running
-                      ? "animate-pulse bg-status-running"
-                      : selected.status === "completed"
-                        ? "bg-status-done"
-                        : selected.status === "failed"
-                          ? "bg-status-failed"
-                          : "bg-status-idle",
-                  )}
-                />
-                {statusLabel(selected.status)}
+              <span role="status">
+                <Badge tone={running ? "info" : selected.status === "failed" ? "danger" : selected.status === "completed" ? "success" : "neutral"} live={running}>
+                  {statusLabel(selected.status)}
                 {typeof selected.progress_percent === "number" ? ` · ${selected.progress_percent}%` : ""}
-              </p>
+                </Badge>
+              </span>
               {secondsLeft !== null ? (
                 <span className="ml-auto text-sm text-muted-ink">
                   {t("studio.render.left", { time: formatDuration(locale, secondsLeft) })}
@@ -836,7 +824,7 @@ function RenderSurface({
               const output = entry.status === "completed" ? entry.output : null;
               return (
                 <li key={entry.render_job_id}>
-                  <button
+                  <CultButton
                     type="button"
                     className={cn(
                       "flex w-full items-center gap-3 rounded-md px-2 py-3 text-left transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-copper",
@@ -869,7 +857,7 @@ function RenderSurface({
                           .join(" · ")}
                       </span>
                     </span>
-                  </button>
+                  </CultButton>
                 </li>
               );
             })}

@@ -1,3 +1,4 @@
+import { CultButton } from "@/components/ui/cult-controls";
 // Studio's top bar (spec 2026-11-01, Studio shell v2): one 56 px row from 1024 up; whatever does
 // not fit lives in the overflow menu, so nothing wraps or stacks.
 import { useId, type ReactNode } from "react";
@@ -52,7 +53,7 @@ export function StudioHeader({
         oneRow ? "h-14 flex-nowrap" : "min-h-14 flex-wrap gap-y-1 py-1"
       }`}
     >
-      <button
+      <CultButton
         type="button"
         className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm text-muted-ink hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-copper disabled:cursor-not-allowed disabled:opacity-40"
         onClick={onBack}
@@ -62,7 +63,7 @@ export function StudioHeader({
       >
         <ArrowLeft aria-hidden="true" size={16} />
         {viewport === "compact_desktop" ? null : t("studio.editor.back")}
-      </button>
+      </CultButton>
       <span id={backDescriptionId} className="sr-only">
         {t("studio.editor.backDisabled")}
       </span>
@@ -99,7 +100,7 @@ export function StudioHeader({
             <span data-testid="menu-attention" aria-hidden="true" className="absolute top-1 right-1 size-2 rounded-full bg-status-waiting" />
           ) : null}
         </summary>
-        <div className="absolute top-11 right-0 z-40 flex w-80 flex-col gap-3 rounded-[10px] border border-hairline bg-raised p-4 text-sm shadow-xl">
+        <div className="cult-popover absolute top-11 right-0 z-40 flex w-[min(20rem,calc(100vw-2rem))] flex-col gap-3 rounded-[10px] border border-hairline bg-raised p-4 text-sm shadow-xl">
           {inlineNarration ? null : narration}
           {menu}
           {viewport === "phone" ? primary : null}

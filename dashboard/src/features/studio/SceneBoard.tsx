@@ -1,3 +1,4 @@
+import { CultButton } from "@/components/ui/cult-controls";
 import { formatSceneSeconds } from "./studio_time";
 import { ChevronDown, Image, PanelBottom, Play } from "lucide-react";
 
@@ -27,7 +28,7 @@ export function SceneBoard({ document, selectedSceneId, onSelect, onMove, moveDi
         <h2>Scenes ({document.scenes.length})</h2>
         <div>
           {onMove ? <span>Reorder scenes by dragging</span> : null}
-          {onPreview ? <button type="button" onClick={onPreview} disabled={previewDisabled}>Preview changes <Play size={15} /></button> : null}
+          {onPreview ? <CultButton type="button" onClick={onPreview} disabled={previewDisabled}>Preview changes <Play size={15} /></CultButton> : null}
         </div>
       </div>
       <ol className="flex gap-2 overflow-x-auto pb-1">
@@ -49,7 +50,7 @@ export function SceneBoard({ document, selectedSceneId, onSelect, onMove, moveDi
                 const source = event.dataTransfer.getData("text/plain");
                 if (onMove && !moveDisabled && source !== scene.scene_id && document.scenes.some((entry) => entry.scene_id === source)) onMove(source, index);
               }}>
-              <button
+              <CultButton
                 type="button"
                 aria-pressed={selected}
                 onClick={() => onSelect(scene.scene_id)}
@@ -70,7 +71,7 @@ export function SceneBoard({ document, selectedSceneId, onSelect, onMove, moveDi
                 <span className="studio-scene-ownership sr-only">
                   {clip?.ownership === "user_edited" ? "Edited" : clip?.ownership?.replace("_", " ")}
                 </span>
-              </button>
+              </CultButton>
               {onMove && (
                 <span className="studio-scene-moves mt-1 flex gap-1">
                   {([
@@ -79,7 +80,7 @@ export function SceneBoard({ document, selectedSceneId, onSelect, onMove, moveDi
                   ] as const).map(([direction, step, arrow]) => {
                     const toIndex = index + step;
                     return (
-                      <button
+                      <CultButton
                         key={direction}
                         type="button"
                         aria-label={`Move ${label} ${direction}`}
@@ -88,7 +89,7 @@ export function SceneBoard({ document, selectedSceneId, onSelect, onMove, moveDi
                         className="min-h-8 flex-1 rounded border border-border text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
                       >
                         {arrow}
-                      </button>
+                      </CultButton>
                     );
                   })}
                 </span>
@@ -97,9 +98,9 @@ export function SceneBoard({ document, selectedSceneId, onSelect, onMove, moveDi
           );
         })}
       </ol>
-      {onAdvanced ? <button className="studio-advanced-affordance" type="button" onClick={onAdvanced}>
+      {onAdvanced ? <CultButton className="studio-advanced-affordance" type="button" onClick={onAdvanced}>
         <PanelBottom size={16} /><strong>Advanced timeline</strong><span>Get finer control with a full timeline</span><ChevronDown size={15} />
-      </button> : null}
+      </CultButton> : null}
     </aside>
   );
 }

@@ -1,3 +1,5 @@
+import { HaloField, HaloFieldLabel } from "@/components/ui/halo-field";
+import { CultButton, CultInput, CultTextarea, CultNativeSelect } from "@/components/ui/cult-controls";
 import { useId, useState, type ReactNode } from "react";
 
 import { useLocale } from "@/lib/locale";
@@ -57,12 +59,12 @@ export function Inspector({
     <aside className={`studio-copy-inspector min-h-0 overflow-auto border-l border-border bg-card/60 p-4 ${sceneIndex === undefined ? "" : "studio-copy-designed"}`} aria-label="Inspector">
       {sceneIndex === undefined ? <h2 className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
         Inspector
-      </h2> : <div className="studio-inspector-heading"><div><span>Scene {String(sceneIndex + 1).padStart(2, "0")} / {String(sceneCount).padStart(2, "0")}</span><h2 className="line-clamp-2 break-words" title={clip?.heading || undefined}>{clip?.heading || `Scene ${sceneIndex + 1}`}</h2>{clip ? <button type="button" className="mt-1 text-xs text-copper hover:underline focus-visible:outline-2 focus-visible:outline-copper" onClick={() => document.getElementById(headingId)?.focus()}>{t("studio.inspector.editHeading")}</button> : null}</div><small>{scene ? formatSceneSeconds(scene.duration_in_frames, fps) : "—"}s</small></div>}
+      </h2> : <div className="studio-inspector-heading"><div><span>Scene {String(sceneIndex + 1).padStart(2, "0")} / {String(sceneCount).padStart(2, "0")}</span><h2 className="line-clamp-2 break-words" title={clip?.heading || undefined}>{clip?.heading || `Scene ${sceneIndex + 1}`}</h2>{clip ? <CultButton type="button" className="mt-1 text-xs text-copper hover:underline focus-visible:outline-2 focus-visible:outline-copper" onClick={() => document.getElementById(headingId)?.focus()}>{t("studio.inspector.editHeading")}</CultButton> : null}</div><small>{scene ? formatSceneSeconds(scene.duration_in_frames, fps) : "—"}s</small></div>}
       {scene ? (
         <div className="mt-4 space-y-5">
-          <div>
-            <label htmlFor={headingId} className="text-sm font-medium">{t("studio.scene.heading")}</label>
-            <input
+          <HaloField>
+            <HaloFieldLabel htmlFor={headingId} className="text-sm font-medium">{t("studio.scene.heading")}</HaloFieldLabel>
+            <CultInput
               id={headingId}
               className={fieldClass}
               value={clip?.heading ?? ""}
@@ -78,10 +80,10 @@ export function Inspector({
                 {t("studio.scene.headingRequired")}
               </p>
             )}
-          </div>
+          </HaloField>
           <div>
-            <label htmlFor={bodyId} className="text-sm font-medium">{t("studio.scene.body")}</label>
-            <textarea
+            <HaloFieldLabel htmlFor={bodyId} className="text-sm font-medium">{t("studio.scene.body")}</HaloFieldLabel>
+            <CultTextarea
               id={bodyId}
               className={`${fieldClass} min-h-28 resize-y`}
               value={clip?.body ?? ""}
@@ -96,8 +98,8 @@ export function Inspector({
             <details className="studio-scene-settings" open={sceneIndex === undefined ? true : undefined}>
             <summary>{t("studio.scene.settings")}</summary>
             <div>
-              <label htmlFor={ownershipId} className="text-sm font-medium">{t("studio.scene.ownership")}</label>
-              <select
+              <HaloFieldLabel htmlFor={ownershipId} className="text-sm font-medium">{t("studio.scene.ownership")}</HaloFieldLabel>
+              <CultNativeSelect
                 id={ownershipId}
                 className={fieldClass}
                 value={clip?.ownership ?? "ai_managed"}
@@ -107,7 +109,7 @@ export function Inspector({
                 <option value="ai_managed">{t("studio.scene.ownership.ai_managed")}</option>
                 <option value="user_edited">{t("studio.scene.ownership.user_edited")}</option>
                 <option value="locked">{t("studio.scene.ownership.locked")}</option>
-              </select>
+              </CultNativeSelect>
             </div>
             <DurationField
               key={scene.scene_id}
@@ -164,7 +166,7 @@ function DurationField({
   return (
     <div>
       <label htmlFor={inputId} className="text-sm font-medium">{t("studio.scene.duration")}</label>
-      <input
+      <CultInput
         id={inputId}
         type="text"
         inputMode="decimal"

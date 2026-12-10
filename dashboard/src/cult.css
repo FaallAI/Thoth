@@ -1,0 +1,127 @@
+/* Dashboard composition and compact variants for the Cult UI surfaces. */
+.cult-action {
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+.cult-action:focus-visible, .cult-native:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+.cult-field:not([type="hidden"]) {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background-color: var(--well);
+  color: var(--foreground);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.cult-field:focus-visible { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 18%, transparent); }
+.cult-field[aria-invalid="true"] { border-color: var(--destructive); }
+.cult-native { accent-color: var(--primary); }
+.cult-label { font-weight: 550; }
+.cult-switch-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; font-size: .875rem; }
+.cult-table th { text-align: start; }
+.cult-table tbody tr:focus-within { background-color: var(--raised); }
+.cult-status { color: var(--muted-foreground); }
+.cult-status-lg { font-size: .75rem; }
+.cult-status [data-slot="halo-badge-surface"] { color: inherit; }
+.cult-status[data-tone="success"] { color: var(--status-done); }
+.cult-status[data-tone="warning"] { color: var(--status-waiting); }
+.cult-status[data-tone="danger"] { color: var(--status-failed); }
+.cult-status[data-tone="info"] { color: var(--status-running); }
+.cult-status[data-tone="purple"] { color: var(--studio-ai); }
+.cult-status-icon { display: inline-flex; margin-inline-end: .25rem; }
+.cult-status-icon svg { width: .8em; height: .8em; }
+.cult-status-dot { width: .4rem; height: .4rem; margin-inline-end: .3rem; border-radius: 100%; background: currentColor; }
+.cult-empty-body { display: grid; justify-items: center; gap: .8rem; padding: clamp(.75rem, 4vw, 2rem); text-align: center; }
+.cult-empty-icon { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 12px; color: var(--primary); background: var(--well); }
+.cult-empty-title { font-size: 1rem; font-weight: 600; }
+.cult-skeleton { background: linear-gradient(105deg, var(--surface), var(--raised), var(--surface)); background-size: 200% 100%; }
+.cult-backdrop { backdrop-filter: blur(5px); }
+.cult-dialog, .cult-popover, .context-menu {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ring) 12%, transparent), 0 22px 64px #0008;
+}
+.cult-dialog { border-radius: 18px; }
+.cult-popover { border-radius: 14px; }
+
+.workspace-rail-items { display: flex; flex-direction: column; gap: 1.25rem; }
+.workspace-rail-brand { display: none; }
+.workspace-mark {
+  display: grid;
+  place-items: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  flex: none;
+  border-radius: 12px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.workspace-mark svg { width: 1.25rem; height: 1.25rem; }
+.workspace-heading {
+  min-height: 0;
+  padding: 0 0 1.3rem;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+}
+.workspace-heading h1 { font-size: clamp(1.9rem, 4vw, 3.2rem); font-weight: 660; }
+.workspace-nav { background: var(--well); }
+.workspace-nav a[aria-current="page"] { color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, var(--well)); }
+.pen-project-picker .pen-project-trigger { width: clamp(152px, 15vw, 220px); }
+.workspace-shell [data-slot="halo-card-surface"] { border-color: var(--border); }
+
+.queue-panel { padding: clamp(.75rem, 2vw, 1.35rem); border: 1px solid var(--border); border-radius: 20px; background: var(--well); }
+.queue-heading { font-size: 1.08rem; font-weight: 650; }
+.run-list { border-radius: 12px; }
+.run-list thead { background: var(--raised); }
+.run-list tbody td { padding-block: .95rem; }
+.run-detail-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 1.1rem; }
+.run-detail-summary h2 { font-size: clamp(1.35rem, 3vw, 2.35rem); letter-spacing: -.045em; }
+.run-detail-card [data-slot="halo-card-surface"] {
+  border-top-color: var(--primary);
+  background: linear-gradient(115deg, color-mix(in srgb, var(--primary) 9%, var(--surface)), var(--surface)) !important;
+}
+.performance-panel [data-slot="halo-card-surface"] { border-top-color: var(--primary); }
+.document-tile-featured .document-card { padding: clamp(1rem, 2vw, 1.5rem); }
+.document-tile-featured .document-cover {
+  background-image: radial-gradient(ellipse at 28% 76%, color-mix(in srgb, var(--primary) 24%, transparent), transparent 68%),
+    repeating-linear-gradient(135deg, transparent 0 14px, color-mix(in srgb, var(--primary) 9%, transparent) 14px 15px);
+}
+
+.studio-shell.pen-studio .studio-topbar { background: var(--surface); }
+.studio-shell.pen-studio [aria-label="Guided editing workstation"] > main {
+  background: radial-gradient(ellipse at 50% 40%, var(--raised), var(--well) 66%);
+}
+.studio-shell.pen-studio #studio-region-inspector > div { background: var(--surface); }
+.studio-shell.pen-studio .studio-inspector-heading {
+  margin-bottom: .5rem;
+  border-bottom-color: var(--border);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--primary) 9%, transparent), transparent);
+  border-radius: 10px;
+  padding: .75rem;
+}
+.studio-shell.pen-studio .studio-scene-item > button { border-radius: 12px; }
+
+@media (min-width: 768px) {
+  .workspace-shell { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .workspace-body { display: contents; }
+  .workspace-bar { grid-column: 2; grid-row: 1; padding-inline: clamp(1.25rem, 3vw, 2.6rem); background: var(--bg); }
+  .workspace-nav { grid-column: 1; grid-row: 1 / span 2; }
+  .workspace-body > main { grid-column: 2; grid-row: 2; padding-top: clamp(1.6rem, 3vw, 2.8rem); }
+  .workspace-rail-brand { display: flex; align-items: center; gap: .7rem; min-height: 3rem; padding-inline: .27rem; font-size: 1.2rem; font-weight: 670; letter-spacing: -.05em; }
+}
+@media (min-width: 1025px) {
+  .workspace-nav:not([data-collapsed]) .workspace-rail-brand { padding-inline: .6rem; }
+}
+@media (max-width: 767px) {
+  .queue-panel { border: 0; background: transparent; padding: 0; }
+  .workspace-heading { padding-bottom: 1rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cult-skeleton { animation: cult-loading 1.8s linear infinite; }
+  .cult-dialog, .cult-popover { animation: cult-overlay 160ms ease-out; }
+  @keyframes cult-loading { from { background-position: 100% 50%; } to { background-position: -100% 50%; } }
+  @keyframes cult-overlay { from { opacity: 0; } to { opacity: 1; } }
+}

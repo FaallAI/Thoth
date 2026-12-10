@@ -1,3 +1,4 @@
+import { CultNativeSelect, CultTable } from "@/components/ui/cult-controls";
 // Runs (DESIGN §8.1): metrics when real, filters kept in the URL, and live rows.
 import { Activity, FolderOpen, Link2, Plus, Search, SearchX, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
@@ -7,13 +8,13 @@ import type { ControlPlaneClient, Project, RunMetrics, RunStatus, WorkflowRun } 
 import { PageActions } from "@/components/PageActions";
 import { PlatformIcon } from "@/components/PlatformIcon";
 import { SegmentedStageBar, StatusPill } from "@/components/RunProgress";
-import { Button } from "@/components/ui/button-clean";
-import { EmptyState } from "@/components/ui/empty-state-clean";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/halo-feedback";
 import { HaloCard } from "@/components/ui/halo-card";
 import { HaloSegmented } from "@/components/ui/halo-segmented";
-import { Select } from "@/components/ui/select-clean";
-import { Loading, Skeleton } from "@/components/ui/skeleton-clean";
-import { TextField } from "@/components/ui/text-field-clean";
+import { Select } from "@/components/ui/cult-controls";
+import { Loading, Skeleton } from "@/components/ui/halo-feedback";
+import { TextField } from "@/components/ui/cult-controls";
 import { ALL_PROJECTS } from "@/lib/active-project";
 import { formatClock, messages, type MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
@@ -126,7 +127,7 @@ function RunRow({
           {project ? (
             project.name
           ) : (
-            <select
+            <CultNativeSelect
               aria-label={t("runs.row.moveLabel", { name: title })}
               defaultValue=""
               onChange={(event) => event.target.value && onMove(run.workflow_id, event.target.value)}
@@ -138,7 +139,7 @@ function RunRow({
                   {item.name}
                 </option>
               ))}
-            </select>
+            </CultNativeSelect>
           )}
         </td>
       )}
@@ -401,7 +402,7 @@ export function RunsPage({
         ))}
       {runs && runs.length > 0 && (
         <div className="run-list overflow-x-auto">
-          <table className="w-full border-collapse text-left">
+          <CultTable className="w-full border-collapse text-left">
             <thead>
               <tr className="border-b border-hairline text-[13px] text-muted-ink">
                 <th className="py-3 pr-4 pl-3 font-medium">{t("runs.col.status")}</th>
@@ -420,7 +421,7 @@ export function RunsPage({
                 <RunRow key={run.workflow_id} run={run} client={client} now={now} projects={projects} allProjects={allProjects} onMove={(id, target) => void move(id, target)} />
               ))}
             </tbody>
-          </table>
+          </CultTable>
           {next && (
             <div className="run-more">
               <Button variant="secondary" onClick={() => void more()}>

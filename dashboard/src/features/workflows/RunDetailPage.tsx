@@ -1,3 +1,5 @@
+import { HaloCard } from "@/components/ui/halo-card";
+import { CultButton } from "@/components/ui/cult-controls";
 // Run detail (DESIGN §8.3-8.6): the live stepper and log, the approval card, the failure, the results.
 import { Bell, Check } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -209,7 +211,9 @@ export function RunDetailPage({
       <p aria-live="polite" className="sr-only">
         {announcement}
       </p>
-      <header className="flex flex-wrap items-start gap-4">
+      <header className="run-detail-header">
+        <HaloCard className="run-detail-card" translucent={false} interactive={false}>
+        <div className="run-detail-summary">
         {summary.has_post_card ? (
           <img src={client.cardUrl(workflowId, "post")} alt="" className="size-16 shrink-0 rounded-md bg-well object-cover object-top" />
         ) : (
@@ -253,6 +257,8 @@ export function RunDetailPage({
             <OpenInStudio client={client} projectId={summary.project_id ?? null} workflowId={workflowId} summary={summary} onOpen={onOpenStudio} />
           )}
         </div>
+        </div>
+        </HaloCard>
       </header>
       <ConfirmDialog
         open={confirming}
@@ -297,14 +303,15 @@ export function RunDetailPage({
 
       {status === "awaiting_approval" && summary.approval?.kind === "choose_subject" && (
         // Spec 2026-11-15, 10.12: the main's faces leave the subject unclear; the operator picks.
-        <section aria-labelledby="subject-title" className="rounded-[10px] bg-surface p-6">
+        <section aria-labelledby="subject-title" className="min-w-0">
+          <HaloCard translucent={false} interactive={false}>
           <h2 id="subject-title" className="mb-5 text-base font-semibold text-ink">
             {t("approval.subjectTitle")}
           </h2>
           <ul className="flex flex-wrap gap-4">
             {(summary.approval.choices ?? []).map((choice) => (
               <li key={choice.choice_id}>
-                <button
+                <CultButton
                   type="button"
                   disabled={busy}
                   aria-label={t("approval.subjectSeconds", { n: choice.seconds })}
@@ -321,7 +328,7 @@ export function RunDetailPage({
                 >
                   <img src={choice.image} alt="" className="size-24 rounded-md bg-well object-cover" />
                   <span className="text-sm text-muted-ink">{t("approval.subjectSeconds", { n: choice.seconds })}</span>
-                </button>
+                </CultButton>
               </li>
             ))}
           </ul>
@@ -335,11 +342,13 @@ export function RunDetailPage({
               {t("approval.subjectNone")}
             </Button>
           </div>
+          </HaloCard>
         </section>
       )}
 
       {status === "awaiting_approval" && summary.approval && summary.approval.kind !== "choose_subject" && (
-        <section aria-labelledby="approval-title" className="rounded-[10px] bg-surface p-6">
+        <section aria-labelledby="approval-title" className="min-w-0">
+          <HaloCard translucent={false} interactive={false}>
           <h2 id="approval-title" className="mb-5 text-base font-semibold text-ink">
             {t("approval.title")}
           </h2>
@@ -383,11 +392,13 @@ export function RunDetailPage({
             )}
             <span className="text-sm text-muted-ink">{t("approval.kept")}</span>
           </div>
+          </HaloCard>
         </section>
       )}
 
       <div className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <section aria-labelledby="progress-title" className="flex flex-col gap-5">
+        <section aria-labelledby="progress-title" className="min-w-0">
+          <HaloCard translucent={false} interactive={false}>
           <h2 id="progress-title" className="text-base font-semibold text-ink">
             {t("detail.progress")}
           </h2>
@@ -398,8 +409,10 @@ export function RunDetailPage({
               <span className="font-mono">{duration(totalSeconds)}</span>
             </p>
           )}
+          </HaloCard>
         </section>
-        <section aria-labelledby="activity-title" className="flex min-w-0 flex-col gap-5">
+        <section aria-labelledby="activity-title" className="min-w-0">
+          <HaloCard translucent={false} interactive={false}>
           <h2 id="activity-title" className="text-base font-semibold text-ink">
             {t(status === "succeeded" ? "detail.results" : "detail.activity")}
           </h2>
@@ -426,6 +439,7 @@ export function RunDetailPage({
               {log}
             </>
           )}
+          </HaloCard>
         </section>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { CultButton, CultInput } from "@/components/ui/cult-controls";
 // A marker's name (Tier 3a): at most 60 characters, saved only on Save.
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -29,7 +30,7 @@ export function MarkerNameDialog({ label, onSave, onClose }: Props) {
   }, []);
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-bg/70 p-4" onPointerDown={(event) => event.target === event.currentTarget && onClose()}>
+    <div className="cult-backdrop fixed inset-0 z-50 grid place-items-center bg-bg/70 p-4" onPointerDown={(event) => event.target === event.currentTarget && onClose()}>
       <form
         role="dialog"
         aria-modal="true"
@@ -45,13 +46,13 @@ export function MarkerNameDialog({ label, onSave, onClose }: Props) {
           event.preventDefault();
           onSave(text.trim());
         }}
-        className="flex w-full max-w-sm flex-col gap-3 rounded-lg border border-hairline bg-raised p-5"
+        className="cult-dialog flex w-full max-w-sm flex-col gap-3 rounded-lg border border-hairline bg-raised p-5"
       >
         <h2 className="text-sm font-semibold text-ink">{t("studio.marker.renameTitle")}</h2>
         <label htmlFor={fieldId} className="text-xs text-muted-ink">
           {t("studio.marker.name")}
         </label>
-        <input
+        <CultInput
           ref={field}
           id={fieldId}
           type="text"
@@ -61,12 +62,12 @@ export function MarkerNameDialog({ label, onSave, onClose }: Props) {
           className="rounded-md border border-hairline bg-well px-2 py-1.5 text-sm text-ink focus-visible:outline-2 focus-visible:outline-copper"
         />
         <div className="flex justify-end gap-2">
-          <button type="button" className={button} onClick={onClose}>
+          <CultButton type="button" className={button} onClick={onClose}>
             {t("studio.marker.cancel")}
-          </button>
-          <button type="submit" className={`${button} text-copper`}>
+          </CultButton>
+          <CultButton type="submit" className={`${button} text-copper`}>
             {t("studio.marker.save")}
-          </button>
+          </CultButton>
         </div>
       </form>
     </div>

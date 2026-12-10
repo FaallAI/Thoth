@@ -1,3 +1,4 @@
+import { CultInput, CultTextarea } from "@/components/ui/cult-controls";
 import { MapPin } from "lucide-react";
 import { useCallback, useEffect, useId, useReducer, useRef } from "react";
 
@@ -329,7 +330,7 @@ export function StudioReviewPanel({
         <label htmlFor={commentId} className="text-sm font-medium">
           {t("studio.review.comment")}
         </label>
-        <textarea
+        <CultTextarea
           ref={commentRef}
           id={commentId}
           className={field}
@@ -340,7 +341,7 @@ export function StudioReviewPanel({
         />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label className="flex items-center gap-2 font-mono text-[12.5px] text-muted-ink">
-            <input
+            <CultInput
               type="checkbox"
               className="size-4 accent-[var(--copper)]"
               checked={state.pinToFrame}
@@ -358,7 +359,7 @@ export function StudioReviewPanel({
         <label htmlFor={reasonId} className="text-sm font-medium">
           {t("studio.review.reason")}
         </label>
-        <textarea
+        <CultTextarea
           id={reasonId}
           className={field}
           rows={2}

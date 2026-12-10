@@ -1,6 +1,6 @@
+import { Dialog, Popover } from "@/components/ui/halo-overlays";
+import { CultButton } from "@/components/ui/cult-controls";
 // The app shell: top bar, sidebar, avatar menu and the narrow-screen sheet (DESIGN §4, §5.4).
-import { Dialog } from "@base-ui/react/dialog";
-import { Popover } from "@base-ui/react/popover";
 import {
   Clapperboard,
   CreditCard,
@@ -135,7 +135,7 @@ function AvatarMenu({ me, onSignOut }: { me: Me; onSignOut: (forgetBrowser: bool
             <p id="avatar-language" className="px-3 pb-2 text-muted-ink">{t("avatar.language")}</p>
             <div role="group" aria-labelledby="avatar-language" className="mx-3 mb-2 grid grid-cols-2 rounded-md bg-well p-0.5">
               {LOCALES.map((option) => (
-                <button
+                <CultButton
                   key={option}
                   type="button"
                   aria-pressed={locale === option}
@@ -143,7 +143,7 @@ function AvatarMenu({ me, onSignOut }: { me: Me; onSignOut: (forgetBrowser: bool
                   className={cn("rounded px-2 py-1.5 text-ink", locale === option && "bg-raised")}
                 >
                   {t(`language.${option}`)}
-                </button>
+                </CultButton>
               ))}
             </div>
             <hr className="my-2 border-hairline" />
@@ -155,13 +155,13 @@ function AvatarMenu({ me, onSignOut }: { me: Me; onSignOut: (forgetBrowser: bool
               <Settings className="size-4" />
               {t("avatar.settings")}
             </NavLink>
-            <button type="button" onClick={signOut(false)} className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-ink hover:bg-surface">
+            <CultButton type="button" onClick={signOut(false)} className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-ink hover:bg-surface">
               <LogOut className="size-4" />
               {t("avatar.signOut")}
-            </button>
-            <button type="button" onClick={signOut(true)} className="w-full rounded-md px-3 py-2 text-left text-muted-ink hover:bg-surface">
+            </CultButton>
+            <CultButton type="button" onClick={signOut(true)} className="w-full rounded-md px-3 py-2 text-left text-muted-ink hover:bg-surface">
               {t("avatar.signOutForget")}
-            </button>
+            </CultButton>
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>
@@ -197,9 +197,9 @@ function MenuSheet({ items, switcher, me, onSignOut }: { items: NavItem[]; switc
               <p className="truncate text-ink">{me.display_name ?? me.workspace.name}</p>
               {me.email && <p className="truncate text-sm text-muted-ink">{me.email}</p>}
             </div>
-            <button type="button" onClick={onSignOut} className="px-2 py-1 text-ink">
+            <CultButton type="button" onClick={onSignOut} className="px-2 py-1 text-ink">
               {t("avatar.signOut")}
-            </button>
+            </CultButton>
           </div>
         </Dialog.Popup>
       </Dialog.Portal>
@@ -244,19 +244,19 @@ export function AppShell({
   };
   if (!chrome) return <div className="dashboard-shell dashboard-shell--studio min-h-dvh bg-bg">{children}</div>;
   return (
-    <div className="dashboard-shell min-h-dvh bg-bg text-ink">
+    <div className="dashboard-shell workspace-shell min-h-dvh bg-bg text-ink">
       <a href="#workspace" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-raised focus:px-3 focus:py-2">
         {t("nav.skip")}
       </a>
       <header className="workspace-bar flex h-16 items-center gap-4 border-b border-hairline px-4 sm:px-6">
         <MenuSheet items={items} switcher={switcher} me={me} onSignOut={() => onSignOut(false)} />
-        <div className="workspace-wordmark flex items-center gap-2.5 text-xl font-semibold">
+        <div className="workspace-wordmark flex items-center gap-2.5 text-xl font-semibold md:hidden">
           <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground"><Feather aria-hidden="true" className="size-5" /></span>
           Thoth
         </div>
-        <span aria-hidden="true" className="hidden h-6 w-px bg-hairline sm:block" />
+        <span aria-hidden="true" className="hidden h-6 w-px bg-hairline sm:block md:hidden" />
         <div className="hidden sm:block">{switcher}</div>
-        <div className="hidden flex-1 justify-center md:flex">{palette}</div>
+        <div className="hidden flex-1 justify-start md:flex">{palette}</div>
         <div className="ml-auto flex items-center gap-3 md:ml-0">
           {activity}
           <AvatarMenu me={me} onSignOut={onSignOut} />
@@ -265,20 +265,27 @@ export function AppShell({
       <div className="workspace-body">
         <nav
           aria-label={t("nav.main")}
+          data-collapsed={collapsed || undefined}
           className={cn(
             "workspace-nav hidden shrink-0 flex-col justify-between border-r border-hairline px-4 py-4 sm:flex",
             collapsed ? "w-16 px-2" : "w-16 px-2 min-[1025px]:w-[232px] min-[1025px]:px-4",
           )}
         >
-          <NavLinks items={items} collapsed={collapsed} />
-          <button
+          <div className="workspace-rail-items">
+            <div className="workspace-rail-brand">
+              <span className="workspace-mark"><Feather aria-hidden="true" /></span>
+              {!collapsed && <span className="hidden min-[1025px]:inline">Thoth</span>}
+            </div>
+            <NavLinks items={items} collapsed={collapsed} />
+          </div>
+          <CultButton
             type="button"
             onClick={toggle}
             aria-label={t(collapsed ? "nav.expand" : "nav.collapse")}
             className="hidden h-10 items-center justify-center rounded-md text-muted-ink hover:bg-raised min-[1025px]:flex"
           >
             {collapsed ? <PanelLeftOpen className="size-5" /> : <PanelLeftClose className="size-5" />}
-          </button>
+          </CultButton>
         </nav>
         {children}
       </div>

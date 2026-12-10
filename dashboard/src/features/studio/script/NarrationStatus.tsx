@@ -1,3 +1,4 @@
+import { CultButton } from "@/components/ui/cult-controls";
 // The narration's status in Studio's header (spec 2026-11-01, Studio shell v2, goal 2): it says
 // where the narration stands and what can be done next, instead of a button that looks dead.
 import type { MessageKey } from "@/lib/i18n";
@@ -175,42 +176,42 @@ export function NarrationStatus({ client, projectId, documentId, state, variant,
       ) : null}
       {state?.status === "cancelled" ? <p className="px-2 text-xs text-muted-ink">{t("studio.narration.cancelled")}</p> : null}
       {summary === null ? (
-        <button type="button" className="self-start rounded-md bg-copper px-3 py-1.5 text-[13px] font-medium text-bg disabled:opacity-40" disabled={busy} onClick={create}>
+        <CultButton type="button" className="self-start rounded-md bg-copper px-3 py-1.5 text-[13px] font-medium text-bg disabled:opacity-40" disabled={busy} onClick={create}>
           {t("studio.narration.create")}
-        </button>
+        </CultButton>
       ) : null}
       {state?.status === "awaiting_approval" && !scriptOpen ? (
-        <button type="button" className={action} onClick={(event) => toggleScript(event, onOpenScript)}>
+        <CultButton type="button" className={action} onClick={(event) => toggleScript(event, onOpenScript)}>
           {t("studio.narration.readyToApprove")}
-        </button>
+        </CultButton>
       ) : null}
       {state?.status === "completed" ? (
         <>
           {stale.length && confirmingRevoice && state ? (
             <RevoiceConfirm state={state} beats={stale} busy={busy} onConfirm={revoiceChanged} onCancel={() => setConfirmingRevoice(false)} />
           ) : stale.length ? (
-            <button type="button" className={action} disabled={busy} onClick={() => setConfirmingRevoice(true)}>
+            <CultButton type="button" className={action} disabled={busy} onClick={() => setConfirmingRevoice(true)}>
               {t("studio.narration.revoiceChanged", { count: stale.length })}
-            </button>
+            </CultButton>
           ) : null}
           {confirming ? (
             <div className="flex flex-col gap-2 rounded-md bg-surface p-2 text-xs text-muted-ink">
               <p>{t("studio.narration.restartWarning")}</p>
-              <button type="button" className="self-start rounded-md bg-copper px-3 py-1 text-[13px] text-bg" disabled={busy} onClick={recreate}>
+              <CultButton type="button" className="self-start rounded-md bg-copper px-3 py-1 text-[13px] text-bg" disabled={busy} onClick={recreate}>
                 {t("studio.narration.restartConfirm")}
-              </button>
+              </CultButton>
             </div>
           ) : (
-            <button type="button" className={action} disabled={busy} onClick={() => setConfirming(true)}>
+            <CultButton type="button" className={action} disabled={busy} onClick={() => setConfirming(true)}>
               {t("studio.narration.restartMenu")}
-            </button>
+            </CultButton>
           )}
         </>
       ) : null}
       {state && (scriptOpen || state.status !== "awaiting_approval") ? (
-        <button type="button" className={action} onClick={(event) => toggleScript(event, scriptOpen ? onCloseScript : onOpenScript)}>
+        <CultButton type="button" className={action} onClick={(event) => toggleScript(event, scriptOpen ? onCloseScript : onOpenScript)}>
           {t(scriptOpen ? "studio.narration.closeScript" : "studio.narration.openScript")}
-        </button>
+        </CultButton>
       ) : null}
       {problem ? (
         <p role="status" className="px-2 text-xs text-danger">

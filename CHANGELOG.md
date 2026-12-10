@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-12-11 - Rebuild dashboard surfaces and controls on Cult UI
+
+- Rebuilt the dashboard shell with a dedicated desktop rail, a shared graphite palette, and a Halo queue and run detail. Applied the same system to Studio documents, editor tools, approval and render states, the asset library, and remaining workspace routes.
+- Replaced the affectUI controls and legacy presentation with Cult UI Halo buttons, fields, selects, switches, tabs, badges, cards, and progress. Adapted Halo styling to dialogs, compact menus, and native precision controls while keeping their accessibility and event contracts. Kept project workflows, API calls, permissions, and editor behavior.
+- Verified 2,180 dashboard tests, the TypeScript and Vite builds, and dashboard lint with warnings. Python reported 5,866 passed and 263 skipped. Ruff passed on 689 files.
+- Ten deterministic browser tests passed on the branch fixture at 1440×900 English and 390×844 Indonesian with reduced motion. Screenshots show Runs, Run detail, confirmation, Studio documents, the editor, and Assets. Separately authorized live verification remains pending.
+- Next steps are operator visual review, then separately authorized push, merge, deploy, and an authenticated smoke with real media.
+
 ## 2026-12-11 - Dashboard UI v2: Cult UI
 
 - Installed MIT-licensed Halo Segmented and Halo Card from the Cult UI registry. Runs, Studio, Assets and the template gallery use the same keyboard-operable status filters, with a two-row layout at phone widths. The Motion indicator respects reduced motion.

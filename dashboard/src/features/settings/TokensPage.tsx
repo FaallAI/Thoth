@@ -1,5 +1,6 @@
+import { CultInput, CultNativeSelect, CultTable } from "@/components/ui/cult-controls";
 // Developer tokens (DESIGN §8.10): a list, a create dialog that shows the secret once, and revoke.
-import { Dialog } from "@base-ui/react/dialog";
+import { Dialog } from "@/components/ui/halo-overlays";
 import { X } from "lucide-react";
 import { useEffect, useState, type SyntheticEvent } from "react";
 
@@ -78,7 +79,7 @@ export function TokensPage({ client = authClient }: { client?: TokensClient }) {
           {t(error)}
         </p>
       )}
-      <table className="w-full border-collapse text-left text-sm">
+      <CultTable className="w-full border-collapse text-left text-sm">
         <thead>
           <tr className="border-b border-hairline text-[13px] text-muted-ink">
             <th className="py-3 pl-3 font-medium">{t("tokens.col.name")}</th>
@@ -106,7 +107,7 @@ export function TokensPage({ client = authClient }: { client?: TokensClient }) {
             </tr>
           ))}
         </tbody>
-      </table>
+      </CultTable>
       {!tokens.length && !error && <p className="text-sm text-muted-ink">{t("tokens.empty")}</p>}
 
       <ConfirmDialog
@@ -136,7 +137,7 @@ export function TokensPage({ client = authClient }: { client?: TokensClient }) {
                   {t("tokens.new")}
                 </label>
                 <div className="flex gap-2">
-                  <input id="new-token" readOnly value={created.secret} onFocus={(event) => event.target.select()} className={`${FIELD} font-mono`} />
+                  <CultInput id="new-token" readOnly value={created.secret} onFocus={(event) => event.target.select()} className={`${FIELD} font-mono`} />
                   <Button variant="secondary" size="lg" onClick={() => void navigator.clipboard?.writeText(created.secret)}>
                     {t("tokens.copy")}
                   </Button>
@@ -147,26 +148,26 @@ export function TokensPage({ client = authClient }: { client?: TokensClient }) {
               <form className="flex flex-col gap-4" onSubmit={(event) => void create(event)}>
                 <label className="flex flex-col gap-2 text-sm text-ink">
                   {t("tokens.name")}
-                  <input autoFocus value={name} maxLength={100} onChange={(event) => setName(event.target.value)} className={FIELD} />
+                  <CultInput autoFocus value={name} maxLength={100} onChange={(event) => setName(event.target.value)} className={FIELD} />
                 </label>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className="flex flex-col gap-2 text-sm text-ink">
                     {t("tokens.access")}
-                    <select value={scope} onChange={(event) => setScope(event.target.value as typeof scope)} className={FIELD}>
+                    <CultNativeSelect value={scope} onChange={(event) => setScope(event.target.value as typeof scope)} className={FIELD}>
                       <option value="read">{t("tokens.read")}</option>
                       <option value="write">{t("tokens.write")}</option>
                       <option value="admin">{t("tokens.admin")}</option>
-                    </select>
+                    </CultNativeSelect>
                   </label>
                   <label className="flex flex-col gap-2 text-sm text-ink">
                     {t("tokens.expires")}
-                    <select value={days} onChange={(event) => setDays(Number(event.target.value))} className={FIELD}>
+                    <CultNativeSelect value={days} onChange={(event) => setDays(Number(event.target.value))} className={FIELD}>
                       {[30, 90, 180, 365].map((value) => (
                         <option key={value} value={value}>
                           {t("tokens.days", { days: value })}
                         </option>
                       ))}
-                    </select>
+                    </CultNativeSelect>
                   </label>
                 </div>
                 {error && (

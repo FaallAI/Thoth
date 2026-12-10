@@ -1,3 +1,4 @@
+import { CultButton } from "@/components/ui/cult-controls";
 // Replace media (spec 2026-11-08 §5.1): another ready asset of this project behind the same clip.
 // The server swaps media only for media of the same kind, so only that kind is offered.
 import { useEffect, useRef } from "react";
@@ -25,7 +26,7 @@ export function ReplaceMediaDialog({ currentAssetId, kind = "video", assets, nam
   useEffect(() => panel.current?.focus(), []);
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-bg/70 p-4" onPointerDown={(event) => event.target === event.currentTarget && onClose()}>
+    <div className="cult-backdrop fixed inset-0 z-50 grid place-items-center bg-bg/70 p-4" onPointerDown={(event) => event.target === event.currentTarget && onClose()}>
       <div
         ref={panel}
         role="dialog"
@@ -38,13 +39,13 @@ export function ReplaceMediaDialog({ currentAssetId, kind = "video", assets, nam
           event.stopPropagation();
           onClose();
         }}
-        className="flex max-h-[80vh] w-full max-w-md flex-col gap-3 rounded-lg border border-hairline bg-raised p-4 outline-none"
+        className="cult-dialog flex max-h-[80vh] w-full max-w-md flex-col gap-3 rounded-lg border border-hairline bg-raised p-4 outline-none"
       >
         <header className="flex items-center justify-between">
           <h2 className="text-sm font-semibold text-ink">{t("studio.replace.title")}</h2>
-          <button type="button" aria-label={t("studio.media.close")} onClick={onClose} className="rounded p-1 text-faint hover:text-ink">
+          <CultButton type="button" aria-label={t("studio.media.close")} onClick={onClose} className="rounded p-1 text-faint hover:text-ink">
             <X aria-hidden="true" size={16} />
-          </button>
+          </CultButton>
         </header>
         {offered.length ? (
           <ul className="flex min-h-0 flex-col gap-1 overflow-auto">
@@ -52,7 +53,7 @@ export function ReplaceMediaDialog({ currentAssetId, kind = "video", assets, nam
               const name = nameOf(asset);
               return (
                 <li key={asset.asset_id}>
-                  <button
+                  <CultButton
                     type="button"
                     aria-label={t("studio.replace.use", { name })}
                     onClick={() => onReplace(asset.asset_id)}
@@ -64,7 +65,7 @@ export function ReplaceMediaDialog({ currentAssetId, kind = "video", assets, nam
                       <Film aria-hidden="true" size={15} className="shrink-0 text-muted-ink" />
                     )}
                     <span className="truncate">{name}</span>
-                  </button>
+                  </CultButton>
                 </li>
               );
             })}
@@ -73,9 +74,9 @@ export function ReplaceMediaDialog({ currentAssetId, kind = "video", assets, nam
           <p className="text-sm text-muted-ink">{t(kind === "image" ? "studio.replace.noneImage" : "studio.replace.none")}</p>
         )}
         <footer className="flex justify-end">
-          <button type="button" onClick={onClose} className="rounded-md border border-hairline px-3 py-1.5 text-[13px] text-ink">
+          <CultButton type="button" onClick={onClose} className="rounded-md border border-hairline px-3 py-1.5 text-[13px] text-ink">
             {t("studio.media.cancel")}
-          </button>
+          </CultButton>
         </footer>
       </div>
     </div>

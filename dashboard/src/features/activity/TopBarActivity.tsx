@@ -1,5 +1,5 @@
 // The run tray and the inbox bell in the top bar (DESIGN §4, §7.6).
-import { Popover } from "@base-ui/react/popover";
+import { Popover } from "@/components/ui/halo-overlays";
 import { ArrowRight, Bell } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";

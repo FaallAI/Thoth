@@ -1,3 +1,4 @@
+import { CultButton } from "@/components/ui/cult-controls";
 import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from "react";
 import { Lock, Sparkles } from "lucide-react";
 
@@ -246,7 +247,7 @@ export function TimelineClip({
         width: `${Math.max(8, framesToPixels(clip.duration_in_frames, zoom))}px`,
       }}
     >
-      <button
+      <CultButton
         type="button"
         id={`timeline-clip-${clip.clip_id}`}
         aria-label={name}
@@ -290,20 +291,20 @@ export function TimelineClip({
             <Sparkles aria-hidden="true" size={11} />
           </span>
         ) : null}
-      </button>
+      </CultButton>
       {!readOnly && !locked && onVolume && clip.kind === "audio" ? (
         <VolumeLine volume={clip.volume ?? 1} label={t("studio.timeline.volumeOf", { clip: name })} onVolume={onVolume} />
       ) : null}
       {readOnly ? null : (
         <>
-          <button
+          <CultButton
             type="button"
             aria-label={t("studio.timeline.trimStartOf", { clip: name })}
             disabled={locked}
             className={`${handle} left-0 rounded-l-md ${selected ? "bg-copper/40" : ""}`}
             onPointerDown={start("trim_start")}
           />
-          <button
+          <CultButton
             type="button"
             aria-label={t("studio.timeline.trimEndOf", { clip: name })}
             disabled={locked}

@@ -1,3 +1,4 @@
+import { CultButton } from "@/components/ui/cult-controls";
 import { useCallback, useEffect, useState } from "react";
 import { CircleAlert, Info } from "lucide-react";
 import { AddAccountDialog, EditAccountDialog, ReimportDialog } from "@/components/SourceAccountDialogs";
@@ -59,7 +60,7 @@ export function SourceAccounts({ client }: { client: SourceAccountsClient }) {
     {loadError && <p role="alert" className="sa-banner sa-banner--error"><CircleAlert aria-hidden="true" />{t(loadError)}</p>}
     {overview && !available && <p role="status" className="sa-banner"><Info aria-hidden="true" />{t("sa.notConfigured")}</p>}
     {notice && <p role="status" className={`sa-toast sa-toast--${notice.tone}`}>{notice.text}
-      <button type="button" aria-label={t("sa.dismiss")} onClick={() => setNotice(null)}>×</button></p>}
+      <CultButton type="button" aria-label={t("sa.dismiss")} onClick={() => setNotice(null)}>×</CultButton></p>}
     {overview?.platforms.map((group) => <PlatformCard key={group.platform} group={group} proxies={proxies}
       available={available} now={now} client={client} onChanged={changed} notify={notify}
       onAdd={() => setAdding(group.platform)} onReimport={setReimporting} onEdit={setEditing}

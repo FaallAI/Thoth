@@ -33,17 +33,17 @@ function contrast(foreground: string, background: string): number {
 describe("canonical tokens (DESIGN §5.1)", () => {
   test("hold the approved values", () => {
     expect([hex("bg"), hex("well"), hex("surface"), hex("raised"), hex("hairline")]).toEqual([
-      "#10131a",
-      "#0b0e14",
-      "#191e29",
-      "#242b39",
-      "#384256",
+      "#151714",
+      "#101211",
+      "#1e231d",
+      "#292e26",
+      "#3c4638",
     ]);
     expect([hex("ink"), hex("muted-ink"), hex("faint"), hex("copper")]).toEqual([
-      "#f5f7fb",
-      "#c4cad8",
-      "#9aa6bc",
-      "#b8a9ff",
+      "#f6f8ef",
+      "#c2cbb8",
+      "#a1af99",
+      "#d1f38c",
     ]);
     expect([
       hex("status-running"),

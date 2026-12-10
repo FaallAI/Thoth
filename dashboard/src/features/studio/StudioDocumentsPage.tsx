@@ -1,5 +1,6 @@
+import { CultInput } from "@/components/ui/cult-controls";
 // The Studio documents list (DESIGN §13.5, screen 1): one card per draft, by state.
-import { Dialog } from "@base-ui/react/dialog";
+import { Dialog } from "@/components/ui/halo-overlays";
 import { Clapperboard, FileSearch, Info, Search, SearchX, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
@@ -7,13 +8,13 @@ import { Link, useNavigate } from "react-router";
 import type { ControlPlaneClient, EditDocumentListItem, WorkflowRun } from "@/api/control-plane";
 import { PageActions } from "@/components/PageActions";
 import { PlatformIcon } from "@/components/PlatformIcon";
-import { Badge, type BadgeTone } from "@/components/ui/badge-clean";
-import { Button } from "@/components/ui/button-clean";
-import { EmptyState } from "@/components/ui/empty-state-clean";
+import { Badge, type BadgeTone } from "@/components/ui/status-badge";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/halo-feedback";
 import { HaloCard } from "@/components/ui/halo-card";
 import { HaloSegmented } from "@/components/ui/halo-segmented";
-import { Loading, Skeleton } from "@/components/ui/skeleton-clean";
-import { TextField } from "@/components/ui/text-field-clean";
+import { Loading, Skeleton } from "@/components/ui/halo-feedback";
+import { TextField } from "@/components/ui/cult-controls";
 import { useStudioOpener, type OpenInStudioClient } from "@/features/workflows/OpenInStudio";
 import { formatDay, type MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
@@ -147,7 +148,7 @@ function NewFromRunDialog({
           <Dialog.Description className="mt-1 text-sm text-muted-ink">{t("studio.fromRun.intro")}</Dialog.Description>
           <div className="relative mt-4">
             <Search aria-hidden="true" className="absolute top-3 left-3 size-4 text-faint" />
-            <input
+            <CultInput
               type="search"
               aria-label={t("studio.fromRun.search")}
               placeholder={t("studio.fromRun.search")}
@@ -172,7 +173,7 @@ function NewFromRunDialog({
                   chosen === run.workflow_id && "bg-surface",
                 )}
               >
-                <input
+                <CultInput
                   type="radio"
                   name="run"
                   value={run.workflow_id}

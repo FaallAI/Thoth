@@ -1,3 +1,4 @@
+import { CultButton } from "@/components/ui/cult-controls";
 import { useEffect, useRef, useState } from "react";
 import { Maximize, Pause, Play, Volume2, VolumeX } from "lucide-react";
 
@@ -68,19 +69,19 @@ export function PreviewControls({ player, frame, durationInFrames, fps, playing,
       <span>
         {formatTimecode(frame, fps)} / {formatTimecode(durationInFrames, fps)}
       </span>
-      <button
+      <CultButton
         type="button"
         className={`${icon} text-ink`}
         aria-label={t(playing ? "studio.preview.pause" : "studio.preview.play")}
         onClick={playing ? onPause : onPlay}
       >
         {playing ? <Pause aria-hidden="true" size={14} /> : <Play aria-hidden="true" size={14} />}
-      </button>
+      </CultButton>
       <span className="flex items-center justify-self-end gap-2">
         <span>
           {canvasRatio(canvas)} · {canvas.width}×{canvas.height}
         </span>
-        <button
+        <CultButton
           type="button"
           className={icon}
           disabled={!player}
@@ -88,10 +89,10 @@ export function PreviewControls({ player, frame, durationInFrames, fps, playing,
           onClick={toggleMute}
         >
           {muted ? <VolumeX aria-hidden="true" size={14} /> : <Volume2 aria-hidden="true" size={14} />}
-        </button>
-        <button type="button" className={icon} disabled={!player || document.fullscreenEnabled === false} aria-label={t("studio.preview.fullscreen")} onClick={fullscreen}>
+        </CultButton>
+        <CultButton type="button" className={icon} disabled={!player || document.fullscreenEnabled === false} aria-label={t("studio.preview.fullscreen")} onClick={fullscreen}>
           <Maximize aria-hidden="true" size={14} />
-        </button>
+        </CultButton>
       </span>
     </footer>
   );

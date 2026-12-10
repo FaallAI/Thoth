@@ -1,10 +1,10 @@
 // Metric tile, empty state, skeleton and confirm dialog (DESIGN §6).
-import { AlertDialog } from "@base-ui/react/alert-dialog";
+import { AlertDialog } from "@/components/ui/halo-overlays";
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
-import { EmptyState as AuiEmptyState } from "@/components/ui/empty-state-clean";
-import { Loading, Skeleton as AuiSkeleton } from "@/components/ui/skeleton-clean";
+import { EmptyState as AuiEmptyState } from "@/components/ui/halo-feedback";
+import { Loading, Skeleton as AuiSkeleton } from "@/components/ui/halo-feedback";
 import { useLocale } from "@/lib/locale";
 import { cn } from "@/lib/utils";
 

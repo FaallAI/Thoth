@@ -1,3 +1,4 @@
+import { CultButton } from "@/components/ui/cult-controls";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 
 import type { AssetGlance, EditDocumentOperation, EditDocumentV2, EditorAsset } from "@/api/control-plane";
@@ -788,7 +789,7 @@ export function Timeline({
                 {markers.map((marker, index) => {
                   const name = marker.label || t("studio.marker.label", { number: index + 1 });
                   return (
-                    <button
+                    <CultButton
                       key={marker.marker_id}
                       type="button"
                       aria-label={t("studio.marker.at", { name, time: formatTimecode(marker.frame, fps) })}
@@ -800,7 +801,7 @@ export function Timeline({
                       {...menu.bind(() => markerMenu(menuContext, marker, { onRename: () => setRenaming(marker.marker_id) }))}
                     >
                       <span aria-hidden="true" className="h-3 w-3 rotate-45 rounded-[2px] bg-copper" />
-                    </button>
+                    </CultButton>
                   );
                 })}
               </div>
@@ -975,9 +976,9 @@ export function Timeline({
               {formatTimecode(selectedClip.from_frame, fps)}–{formatTimecode(selectedClip.from_frame + selectedClip.duration_in_frames, fps)}
             </span>
           </span>
-          <button type="button" onClick={onInspect} className="rounded-md border border-hairline px-3 py-1.5 text-[13px] text-copper focus-visible:outline-2 focus-visible:outline-copper">
+          <CultButton type="button" onClick={onInspect} className="rounded-md border border-hairline px-3 py-1.5 text-[13px] text-copper focus-visible:outline-2 focus-visible:outline-copper">
             {t("studio.timeline.inspect")}
-          </button>
+          </CultButton>
         </div>
       ) : null}
     </section>

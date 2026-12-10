@@ -34,6 +34,19 @@ Bun.serve({
     }]);
     if (path === '/api/v1/inbox') return Response.json({ approvals: [], failures: [], accounts: [] });
     if (path === '/api/v1/workflows/metrics') return Response.json({ runs_this_week: 12, median_run_seconds: 240, success_rate: .92, content_sets: 9 });
+    if (path === '/api/v1/workflows/run-1') return Response.json({
+      ...items[1],
+      artifacts: [],
+      stages: [
+        { id: 'source', label: 'Fetch the source', status: 'completed', started_at: updated, finished_at: updated },
+        { id: 'approval', label: 'Review', status: 'waiting', waiting_since: updated },
+      ],
+    });
+    if (path === '/api/v1/workflows/run-1/steps') return Response.json({ steps: [
+      { seq: 1, stage: 'source', at: updated, attempt: 1, kind: 'info', code: 'source.started' },
+    ] });
+    if (path === '/api/v1/style-presets') return Response.json([{ preset_id: 'news', label: 'News vertical', description: '' }]);
+    if (path === '/api/v1/styles') return Response.json([]);
     if (path.endsWith('/workflows') && path.startsWith('/api/')) {
       const statuses = url.searchParams.getAll('status');
       return Response.json({ items: items.filter(item => !statuses.length || statuses.includes(item.status)), next_cursor: null });

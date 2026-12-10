@@ -1,10 +1,13 @@
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 
-/** Lets finite enter animations (affectUI buttons blur their label in over 480ms) end before a screenshot. */
-const settle = () => Promise.all(document.getAnimations()
-  .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
-  .map((animation) => animation.finished.catch(() => undefined))).then(() => undefined);
+/** Wait for short entry transitions. Long-running status effects stay live. */
+const settle = () => Promise.race([
+  Promise.all(document.getAnimations()
+    .filter((animation) => (animation.effect?.getComputedTiming().endTime ?? Infinity) <= 650)
+    .map((animation) => animation.finished.catch(() => undefined))),
+  new Promise<void>((resolve) => window.setTimeout(resolve, 650)),
+]).then(() => undefined);
 
 test('the queue, document list and editor fit the viewport', async ({ app, browser, screen }) => {
   await app.open('/');
@@ -45,6 +48,32 @@ test('arrow keys switch the selected queue filter', async ({ app, browser, scree
   await browser.keyboard.press('ArrowRight');
   await expect(screen.getByRole('link', 'The overnight rail service')).toBeVisible();
   expect(await browser.evaluate(() => new URLSearchParams(location.search).get('status'))).toBe('waiting');
+});
+
+test('the platform filter keeps its localized default and applies a selection', async ({ app, browser, screen }) => {
+  await app.open('/workflows');
+  const phone = await browser.evaluate(() => window.innerWidth < 600);
+  const platform = screen.getByRole('combobox', 'Platform');
+  await expect(platform.getByText(phone ? 'Semua platform' : 'All platforms')).toBeVisible();
+  await platform.tap();
+  await screen.getByRole('option', 'YouTube').tap();
+  expect(await browser.evaluate(() => new URLSearchParams(location.search).get('platform'))).toBe('youtube');
+});
+
+test('run detail and confirmation use the rebuilt controls', async ({ app, browser, screen }) => {
+  await app.open('/workflows');
+  await screen.getByRole('link', 'The overnight rail service').tap();
+  await expect(screen.getByRole('heading', 'The overnight rail service')).toBeVisible();
+  await browser.evaluate(settle);
+  await app.screenshot('run-detail');
+  const phone = await browser.evaluate(() => window.innerWidth < 600);
+  await screen.getByRole('button', phone ? 'Batalkan run' : 'Cancel run').tap();
+  const dialog = screen.getByRole('alertdialog', phone ? 'Batalkan run ini?' : 'Cancel this run?');
+  await expect(dialog).toBeVisible();
+  await browser.evaluate(settle);
+  await app.screenshot('run-confirmation');
+  await dialog.getByRole('button', phone ? 'Tetap jalankan' : 'Keep running').tap();
+  await expect(screen.getByRole('heading', 'The overnight rail service')).toBeVisible();
 });
 
 test('the skip link moves focus and a missing asset retains its row', async ({ app, browser, screen }) => {

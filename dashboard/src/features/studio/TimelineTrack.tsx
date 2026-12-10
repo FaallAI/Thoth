@@ -1,3 +1,4 @@
+import { CultButton } from "@/components/ui/cult-controls";
 import {
   AudioLines,
   Captions,
@@ -130,7 +131,7 @@ export function TimelineTrack({
         }}
       >
         {readOnly ? null : <Icon aria-hidden="true" size={15} className="shrink-0 text-muted-ink" />}
-        <button
+        <CultButton
           type="button"
           data-track-name
           aria-label={t("studio.timeline.selectTrack", values)}
@@ -138,7 +139,7 @@ export function TimelineTrack({
           title={name ?? track.label}
         >
           {name ?? track.label}
-        </button>
+        </CultButton>
         {/* A state that is on stays in sight; the toggles themselves show on hover and focus. */}
         {toggles
           .filter(([, value]) => value)
@@ -148,7 +149,7 @@ export function TimelineTrack({
         <div className="absolute inset-y-0 right-1 flex items-center gap-0.5 bg-surface pl-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
           {/* A view-only Timeline (below 1024) changes nothing, lanes included. */}
           {(readOnly ? [] : toggles).map(([field, value, label, ToggleIcon]) => (
-            <button
+            <CultButton
               key={field}
               type="button"
               className={toggleClass}
@@ -158,7 +159,7 @@ export function TimelineTrack({
               onClick={() => onToggle(field, !value)}
             >
               <ToggleIcon aria-hidden="true" size={13} />
-            </button>
+            </CultButton>
           ))}
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { CultButton, CultInput, CultTable } from "@/components/ui/cult-controls";
 import { useEffect, useState } from "react";
 import { CircleAlert, CircleCheck, LockKeyhole, Plus, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -56,7 +57,7 @@ export function ImportProxiesDialog({ open, onOpenChange, client, onImported }: 
       {summary && <p role="status" className="sa-validation sa-validation--ok"><CircleCheck aria-hidden="true" />{summaryText(summary)}</p>}
       {error && <p role="alert" className="sa-validation sa-validation--error">{t(error)}</p>}
       <label className="sa-upload-row"><Upload aria-hidden="true" />{t("px.upload")}
-        <input type="file" accept=".txt,text/plain" aria-label={t("px.fileLabel")}
+        <CultInput type="file" accept=".txt,text/plain" aria-label={t("px.fileLabel")}
           onChange={async (event) => { const file = event.target.files?.[0]; if (file) setText(await file.text()); }} />
       </label>
       <p className="sa-lock-note"><LockKeyhole aria-hidden="true" />{t("px.lockNote")}</p>
@@ -164,13 +165,13 @@ export function ProxySection({ client, proxies, onChanged, importing, onImportin
       <h2>{t("px.pool")}</h2>
       <div className="sa-row-actions">
         <span>{plural("px.count", proxies.length)}</span>
-        {proxies.length > 0 && <button type="button" disabled={testing !== null}
-          onClick={() => void run("all", () => client.testAllProxies())}>{t("px.testAll")}</button>}
-        <button type="button" onClick={() => onImportingChange(true)}>{t("px.import")}</button>
+        {proxies.length > 0 && <CultButton type="button" disabled={testing !== null}
+          onClick={() => void run("all", () => client.testAllProxies())}>{t("px.testAll")}</CultButton>}
+        <CultButton type="button" onClick={() => onImportingChange(true)}>{t("px.import")}</CultButton>
       </div>
     </header>
     {error && <p role="alert" className="sa-banner sa-banner--error"><CircleAlert aria-hidden="true" />{t(error)}</p>}
-    {proxies.length ? <table className="sa-proxies-table">
+    {proxies.length ? <CultTable className="sa-proxies-table">
       <thead><tr>{(["px.col.proxy", "px.col.assigned", "px.col.check", "px.col.actions"] as const).map((name) => <th key={name}>{t(name)}</th>)}</tr></thead>
       <tbody>{proxies.map((proxy) => {
         const held = proxy.account_label !== null;
@@ -180,15 +181,15 @@ export function ProxySection({ client, proxies, onChanged, importing, onImportin
           <td>{held ? `${platformLabel(proxy.account_platform ?? "")} · ${proxy.account_label}` : t("px.free")}</td>
           <td>{check(proxy)}</td>
           <td><div className="sa-row-actions">
-            <button type="button" disabled={testing !== null} aria-label={t("px.testLabel", { name })}
-              onClick={() => void run(proxy.id, () => client.testProxy(proxy.id))}>{testing === proxy.id ? t("sa.testing") : t("px.test")}</button>
-            <button type="button" aria-label={t("px.replaceLabel", { name })} onClick={() => setReplacing(proxy)}>{t("px.replace")}</button>
-            <button type="button" disabled={held} title={held ? t("px.held") : undefined}
-              aria-label={t("px.deleteLabel", { name })} onClick={() => setConfirming(proxy)}>{t("px.delete")}</button>
+            <CultButton type="button" disabled={testing !== null} aria-label={t("px.testLabel", { name })}
+              onClick={() => void run(proxy.id, () => client.testProxy(proxy.id))}>{testing === proxy.id ? t("sa.testing") : t("px.test")}</CultButton>
+            <CultButton type="button" aria-label={t("px.replaceLabel", { name })} onClick={() => setReplacing(proxy)}>{t("px.replace")}</CultButton>
+            <CultButton type="button" disabled={held} title={held ? t("px.held") : undefined}
+              aria-label={t("px.deleteLabel", { name })} onClick={() => setConfirming(proxy)}>{t("px.delete")}</CultButton>
           </div></td>
         </tr>;
       })}</tbody>
-    </table> : <div className="sa-empty">
+    </CultTable> : <div className="sa-empty">
       <strong>{t("px.empty")}</strong>
       <p>{t("px.emptyHint")}</p>
       <Button onClick={() => onImportingChange(true)}>{t("px.import")}<Plus aria-hidden="true" /></Button>
