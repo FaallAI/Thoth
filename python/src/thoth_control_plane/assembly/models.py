@@ -219,6 +219,10 @@ class SlideReading(StrictModel):
         default_factory=list
     )
     summary: Annotated[str, Field(max_length=500)] = ""
+    # A title card that opens the post and an end card that closes it (operator, 2026-12-10):
+    # a photo carousel's main plays neither; both stay listed in Materials.
+    cover: bool = False
+    closing: bool = False
 
     @model_validator(mode="after")
     def an_image(self) -> SlideReading:

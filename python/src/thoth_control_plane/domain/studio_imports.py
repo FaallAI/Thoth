@@ -48,6 +48,11 @@ OVERLAY_ROLES: frozenset[str] = frozenset({"slide", "post_card", "profile_card",
 #: Listed in Materials, never placed on the timeline: a post's screenshot and the profile page read
 #: badly in a video (operator, 2026-11-12). A person can still add one from Materials.
 UNPLACED_ROLES: frozenset[str] = frozenset({"post_card", "profile_page"})
+#: A photo carousel's title card and end card that the main skipped (operator, 2026-12-10):
+#: slides listed in Materials, never placed, nor counted in the main scene's length.
+COVER_TITLE = "Cover"
+CLOSING_TITLE = "Closing"
+SKIPPED_SLIDE_TITLES: frozenset[str] = frozenset({COVER_TITLE, CLOSING_TITLE})
 #: Roles a Content Set holds at most once.
 SINGLE_ROLES: frozenset[str] = frozenset(
     {"main", "main_footage", "post_card", "profile_page", "profile_card"}
@@ -364,7 +369,8 @@ def inventory(projection: StudioSourceProjection) -> list[StudioImportItem]:
             scene_id=scenes.get((item.role, item.order)),
             reason=None,
             disposition="excluded"
-            if item.role in UNPLACED_ROLES or (item.role == "slide" and video_main)
+            if item.role in UNPLACED_ROLES
+            or (item.role == "slide" and (video_main or item.title in SKIPPED_SLIDE_TITLES))
             else "unresolved",
             trim_start_seconds=item.trim_start_seconds,
             mute_audio=item.mute_audio,

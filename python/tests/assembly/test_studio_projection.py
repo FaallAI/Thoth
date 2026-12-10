@@ -343,3 +343,67 @@ def test_an_images_main_carries_each_image_reading_and_plays_its_slides() -> Non
     assert projected.provenance["slide_000"]["objects"] == ["phone"]
     entries = {entry.item_id: entry for entry in inventory(projected.projection)}
     assert entries["slide_000"].disposition == "unresolved"
+
+
+def test_a_skipped_headline_cover_waits_in_materials_and_slides_keep_their_numbers() -> None:
+    # Operator, 2026-12-10: the cover is listed and read, never played; the main starts after it.
+    second, third = (IMAGE | {"location": f"reports/wf_a/media/slide-{n}.jpg"} for n in (2, 3))
+    data = content_set(kind="images", video=None, ocr=None, images=[second, third])
+    data["slides"] = [
+        _reading(1, IMAGE, ocr_text="Penumpang protes", cover=True),
+        _reading(2, second, ocr_text="dua"),
+        _reading(3, third, ocr_text="tiga"),
+    ]
+
+    projected = project_content_set(parse(data))
+
+    items = projected.projection.items
+    assert [(i.role, i.order, i.title) for i in items[:3]] == [
+        ("main", 0, "judul"),
+        ("slide", 0, "Slide 3"),
+        ("slide", 1, "Cover"),
+    ]
+    assert projected.media["slide_001"].location.as_posix() == IMAGE["location"]
+    assert projected.provenance["slide_001"]["ocr_text"] == "Penumpang protes"
+    entries = {entry.item_id: entry for entry in inventory(projected.projection)}
+    assert entries["slide_000"].disposition == "unresolved"
+    assert entries["slide_001"].disposition == "excluded"
+
+
+def test_a_skipped_closing_card_waits_in_materials_too() -> None:
+    second, third = (IMAGE | {"location": f"reports/wf_a/media/slide-{n}.jpg"} for n in (2, 3))
+    data = content_set(kind="images", video=None, ocr=None, images=[second])
+    data["slides"] = [
+        _reading(1, IMAGE, cover=True),
+        _reading(2, second),
+        _reading(3, third, closing=True, ocr_text="Follow kami"),
+    ]
+
+    projected = project_content_set(parse(data))
+
+    items = projected.projection.items
+    assert [(i.role, i.title) for i in items[:3]] == [
+        ("main", "judul"),
+        ("slide", "Cover"),
+        ("slide", "Closing"),
+    ]
+    assert projected.media["slide_001"].location.as_posix() == third["location"]
+    entries = {entry.item_id: entry for entry in inventory(projected.projection)}
+    assert (entries["slide_000"].disposition, entries["slide_001"].disposition) == (
+        "excluded",
+        "excluded",
+    )
+
+
+def test_a_skipped_last_title_card_is_listed_as_the_closing_card() -> None:
+    second, third = (IMAGE | {"location": f"reports/wf_a/media/slide-{n}.jpg"} for n in (2, 3))
+    data = content_set(kind="images", video=None, ocr=None, images=[second])
+    data["slides"] = [
+        _reading(1, IMAGE, cover=True),
+        _reading(2, second),
+        _reading(3, third, cover=True),
+    ]
+
+    titles = [i.title for i in project_content_set(parse(data)).projection.items[:3]]
+
+    assert titles == ["judul", "Cover", "Closing"]

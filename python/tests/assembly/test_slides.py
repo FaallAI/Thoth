@@ -226,3 +226,82 @@ async def test_agno_slide_reader_asks_once_per_batch_and_raises_when_down() -> N
     route.mock(return_value=httpx.Response(500, json={"error": "down"}))
     with pytest.raises(AttributionError):
         await reader.describe(frames)
+
+
+# A carousel's headline cover (operator, 2026-12-10): OCR lines measured on the JAKARTAFOLKS cover
+# of instagram.com/p/DgwF3VDnY6E and on its KAI reply screenshot, as (top, bottom, left, right).
+COVER_LINES = [
+    (0.17, 0.251, 0.10, 0.24),  # "Dilarang": a sign in the photo, tall but narrow
+    (0.51, 0.532, 0.05, 0.78),  # a quoted comment, wide but small
+    (0.58, 0.676, 0.05, 0.93),  # "Penumpang protes, ada"
+    (0.66, 0.756, 0.05, 0.94),
+    (0.74, 0.831, 0.05, 0.88),
+    (0.82, 0.904, 0.05, 0.89),
+]
+REPLY_LINES = [(0.31 + n * 0.045, 0.351 + n * 0.045, 0.08, 0.88) for n in range(9)]
+
+
+@pytest.mark.parametrize(
+    ("lines", "cover"),
+    [(COVER_LINES, True), (REPLY_LINES, False), (COVER_LINES[:3], False), ([], False)],
+)
+def test_a_headline_cover_is_two_or_more_large_wide_lines(
+    lines: list[tuple[float, float, float, float]], cover: bool
+) -> None:
+    from thoth_control_plane.assembly.slides import is_cover
+
+    assert is_cover([TextBox("line", *line) for line in lines]) is cover
+
+
+@pytest.mark.asyncio
+async def test_a_slide_reading_marks_a_headline_cover(tmp_path: Path) -> None:
+    candidates, _ = _slides(tmp_path, 2)
+
+    class Lines:
+        async def read(self, frame: Frame) -> list[TextBox]:
+            first = frame.jpeg == (tmp_path / candidates[0][2].location).read_bytes()
+            return [TextBox("line", *line) for line in (COVER_LINES if first else REPLY_LINES)]
+
+    readings = await analyze_carousel_slides(candidates, root=tmp_path, text=Lines())
+
+    assert [reading.cover for reading in readings] == [True, False]
+
+
+class Marking:
+    """Vision that marks the first slide a cover and the last a closing card."""
+
+    async def describe(self, frames: Sequence[Frame]) -> Sequence[SlideDescription]:
+        last = len(frames)
+        return [
+            SlideDescription(slide=n, summary=f"slide {n}", cover=n == 1, closing=n == last)
+            for n in range(1, last + 1)
+        ]
+
+
+@pytest.mark.asyncio
+async def test_vision_marks_the_cover_and_the_closing_card(tmp_path: Path) -> None:
+    candidates, texts = _slides(tmp_path, 3)
+
+    readings = await analyze_carousel_slides(
+        candidates, root=tmp_path, text=FakeText(texts), vision=Marking()
+    )
+
+    assert [(r.cover, r.closing) for r in readings] == [
+        (True, False),
+        (False, False),
+        (False, True),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_a_vision_answer_overrules_the_ocr_cover_rule(tmp_path: Path) -> None:
+    # FakeText's lines are tall and full width: OCR alone would call every slide a cover.
+    candidates, texts = _slides(tmp_path, 2)
+
+    with_vision = await analyze_carousel_slides(
+        candidates, root=tmp_path, text=FakeText(texts), vision=FakeVision()
+    )
+    without = await analyze_carousel_slides(candidates, root=tmp_path, text=FakeText(texts))
+
+    assert [r.cover for r in with_vision] == [False, False]
+    assert [(r.cover, r.closing) for r in without] == [(True, False), (True, False)]

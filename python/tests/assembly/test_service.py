@@ -14,7 +14,7 @@ import pytest
 from tests.assembly.support import comment, report
 from thoth_control_plane.acquisition.models import MediaBox, SourceReport
 from thoth_control_plane.assembly.figures import FigureAnswer
-from thoth_control_plane.assembly.models import MainOcr
+from thoth_control_plane.assembly.models import ContentSet, MainOcr
 from thoth_control_plane.assembly.ports import AssemblyError
 from thoth_control_plane.assembly.service import AssemblyInputs, AssemblyPorts, ContentAssembler
 from thoth_control_plane.attribution.matching import TextBox
@@ -948,3 +948,112 @@ def test_assembly_stand_in_falls_back_to_masked_is_copy_and_rejects_static_wall(
         text=OverlayText(),
     )
     assert rejected.main.source == "input"
+
+
+class CoverText:
+    """OCR that finds a headline cover on the file holding `b"cover"`."""
+
+    async def read(self, frame: Frame) -> list[TextBox]:
+        if frame.jpeg != b"cover":
+            return []
+        return [
+            TextBox("Penumpang protes", 0.58 + n * 0.08, 0.67 + n * 0.08, 0.05, 0.93)
+            for n in range(3)
+        ]
+
+
+def _images_with_cover(tmp_path: Path, count: int) -> SourceReport:
+    data = json.loads(report(media="images").model_dump_json())
+    data["media"] = [dict(data["media"][0]) for _ in range(count)]
+    for n, item in enumerate(data["media"], start=1):
+        item["index"], item["media_id"] = n, f"media_{n}"
+        item["location"] = f"reports/wf_a/media/{n}.jpg"
+        item["checksum"] = "sha256:" + str(n) * 64
+        path = tmp_path / item["location"]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"cover" if n == 1 else b"photo")
+    return SourceReport.model_validate_json(json.dumps(data))
+
+
+def _assemble(tmp_path: Path, main: SourceReport) -> ContentSet:
+    assembler = ContentAssembler(
+        AssemblyPorts(frames=Frames(), probe=Probe(), text=CoverText()), clock=lambda: NOW
+    )
+    return asyncio.run(
+        assembler.build(AssemblyInputs("wf_a", main, None, None, artifact_root=tmp_path))
+    )
+
+
+def test_a_headline_cover_never_becomes_the_images_main(tmp_path: Path) -> None:
+    content = _assemble(tmp_path, _images_with_cover(tmp_path, 3))
+
+    assert [str(image.location) for image in content.main.images] == [
+        "reports/wf_a/media/2.jpg",
+        "reports/wf_a/media/3.jpg",
+    ]
+    assert [(s.index, s.cover) for s in content.slides] == [(1, True), (2, False), (3, False)]
+
+
+def test_a_lone_cover_stays_the_main(tmp_path: Path) -> None:
+    content = _assemble(tmp_path, _images_with_cover(tmp_path, 1))
+
+    assert [str(image.location) for image in content.main.images] == ["reports/wf_a/media/1.jpg"]
+
+
+class CoverAndClosing:
+    """Vision that calls the first slide a cover and the last a closing card."""
+
+    async def describe(self, frames: Any) -> Any:
+        from thoth_control_plane.assembly.ports import SlideDescription
+
+        last = len(frames)
+        return [
+            SlideDescription(slide=n, cover=n == 1, closing=n == last) for n in range(1, last + 1)
+        ]
+
+
+def _assemble_with_vision(tmp_path: Path, main: SourceReport) -> ContentSet:
+    assembler = ContentAssembler(
+        AssemblyPorts(
+            frames=Frames(), probe=Probe(), text=CoverText(), slide_reader=CoverAndClosing()
+        ),
+        clock=lambda: NOW,
+    )
+    return asyncio.run(
+        assembler.build(AssemblyInputs("wf_a", main, None, None, artifact_root=tmp_path))
+    )
+
+
+@pytest.mark.parametrize(("count", "kept"), [(4, ["2", "3"]), (3, ["2"]), (2, ["2"]), (1, ["1"])])
+def test_the_images_main_skips_its_cover_and_closing_card_but_keeps_one(
+    tmp_path: Path, count: int, kept: list[str]
+) -> None:
+    content = _assemble_with_vision(tmp_path, _images_with_cover(tmp_path, count))
+
+    assert [image.location.stem for image in content.main.images] == kept
+
+
+class CoverAtBothEnds:
+    """Vision that calls the first and the last slide a title card, as it does an outro promo."""
+
+    async def describe(self, frames: Any) -> Any:
+        from thoth_control_plane.assembly.ports import SlideDescription
+
+        last = len(frames)
+        return [SlideDescription(slide=n, cover=n in (1, last)) for n in range(1, last + 1)]
+
+
+def test_a_title_card_at_the_end_is_skipped_as_an_outro(tmp_path: Path) -> None:
+    assembler = ContentAssembler(
+        AssemblyPorts(
+            frames=Frames(), probe=Probe(), text=CoverText(), slide_reader=CoverAtBothEnds()
+        ),
+        clock=lambda: NOW,
+    )
+    main = _images_with_cover(tmp_path, 4)
+
+    content = asyncio.run(
+        assembler.build(AssemblyInputs("wf_a", main, None, None, artifact_root=tmp_path))
+    )
+
+    assert [image.location.stem for image in content.main.images] == ["2", "3"]
