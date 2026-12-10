@@ -1669,6 +1669,10 @@ const en = {
 
   "common.loading": "Loading…",
   "common.retry": "Try again",
+  "library.previewUnavailable": "Preview unavailable",
+  "common.clearFilters": "Clear filters",
+  "studio.docs.searchNext": "Search next page",
+  "studio.docs.partial": "No matches on the loaded pages yet.",
   "common.cancel": "Cancel",
   "common.close": "Close",
   "common.unavailable": "Unavailable",
@@ -3535,6 +3539,10 @@ const id: Messages = {
 
   "common.loading": "Memuat…",
   "common.retry": "Coba lagi",
+  "library.previewUnavailable": "Pratinjau tidak tersedia",
+  "common.clearFilters": "Hapus filter",
+  "studio.docs.searchNext": "Cari di halaman berikutnya",
+  "studio.docs.partial": "Belum ada hasil di halaman yang sudah dimuat.",
   "common.cancel": "Batal",
   "common.close": "Tutup",
   "common.unavailable": "Tidak tersedia",

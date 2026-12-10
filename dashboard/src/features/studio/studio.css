@@ -1,31 +1,31 @@
 /* Creator Studio's dark canvas: tokens are overridden only inside the Studio root. */
 .studio-shell {
-  --background: #18191b;
-  --foreground: #f5f3ee;
-  --card: #242628;
-  --card-foreground: #f5f3ee;
-  --primary: #d49a79;
+  --background: var(--bg);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --primary: var(--copper);
   --primary-foreground: #1b1918;
   --secondary: #303234;
-  --secondary-foreground: #f5f3ee;
+  --secondary-foreground: var(--ink);
   --muted: #2b2d2f;
-  --muted-foreground: #c5c6c7;
+  --muted-foreground: var(--muted-ink);
   --accent: #3b3532;
-  --accent-foreground: #f5f3ee;
-  --border: #47494a;
-  --input: #47494a;
+  --accent-foreground: var(--ink);
+  --border: var(--hairline);
+  --input: var(--hairline);
   --ring: #efb28e;
 }
 .studio-shell > header { min-height: 56px; }
 .studio-shell [aria-label="Studio jobs"] button[aria-current="page"] { position: relative; background: transparent; color: var(--primary); }
 .studio-shell [aria-label="Studio jobs"] button[aria-current="page"]::after { content: ""; position: absolute; bottom: 5px; left: 12px; right: 12px; height: 2px; background: var(--primary); }
-.studio-shell [aria-label="Guided editing workstation"] > main { background: #101113; }
+.studio-shell [aria-label="Guided editing workstation"] > main { background: var(--well); }
 .studio-shell [aria-label="Studio preview"] { align-items: center; }
-.studio-shell [aria-label="Studio preview"] > div { width: min(100%, 370px); padding: 0; border-radius: 8px; }
+.studio-shell [aria-label="Studio preview"] > div { width: min(100%, 420px); padding: 0; border-radius: 8px; }
 .studio-shell #studio-region-inspector > div { background: var(--card); }
 .studio-shell #studio-region-inspector input:not([type="checkbox"]):not([type="range"]),
 .studio-shell #studio-region-inspector textarea,
-.studio-shell #studio-region-inspector select { background: #101113; border: 1px solid var(--border); border-radius: 6px; padding: 10px; }
+.studio-shell #studio-region-inspector select { background: var(--well); border: 1px solid var(--border); border-radius: 6px; padding: 10px; }
 .studio-scene-board { padding: 20px 24px; }
 .studio-scene-item { width: 220px; }
 .studio-scene-item > button { min-height: 96px; }

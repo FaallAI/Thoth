@@ -137,6 +137,21 @@ test("filters live in the URL and narrow the list", async () => {
   await waitFor(() => expect(fake.listRuns.mock.lastCall?.[0]).toEqual({ projectId: "p1", status: ["failed"], platform: "x", q: "haze" }));
 });
 
+test("clear filters keeps the project and unrelated query parameters", async () => {
+  const fake = client([]);
+  page(fake, "p1", "/workflows?q=haze&status=failed&platform=x&view=compact");
+  await userEvent.setup().click(await screen.findByRole("button", { name: "Clear filters" }));
+  await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/workflows?view=compact"));
+  expect((screen.getByRole("searchbox") as HTMLInputElement).value).toBe("");
+  expect(fake.listRuns.mock.lastCall?.[0].projectId).toBe("p1");
+});
+
+test("an empty queue has one creation action after loading", async () => {
+  page(client([]));
+  await screen.findByRole("textbox", { name: /link/i });
+  expect(screen.getAllByRole("button", { name: /new run/i })).toHaveLength(1);
+});
+
 test("metric tiles appear only for real figures", async () => {
   page(client([run({})], { runs_this_week: 14, median_run_seconds: 460, success_rate: 0.92, content_sets: 0 }));
 

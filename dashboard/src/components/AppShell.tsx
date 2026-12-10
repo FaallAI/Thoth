@@ -248,10 +248,10 @@ export function AppShell({
       <a href="#workspace" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-raised focus:px-3 focus:py-2">
         {t("nav.skip")}
       </a>
-      <header className="flex h-16 items-center gap-4 border-b border-hairline px-4 sm:px-6">
+      <header className="workspace-bar flex h-16 items-center gap-4 border-b border-hairline px-4 sm:px-6">
         <MenuSheet items={items} switcher={switcher} me={me} onSignOut={() => onSignOut(false)} />
-        <div className="flex items-center gap-2 text-lg font-semibold">
-          <Feather aria-hidden="true" className="size-5 text-copper" />
+        <div className="flex items-center gap-2.5 text-xl font-semibold">
+          <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground"><Feather aria-hidden="true" className="size-5" /></span>
           Thoth
         </div>
         <span aria-hidden="true" className="hidden h-6 w-px bg-hairline sm:block" />
@@ -266,7 +266,7 @@ export function AppShell({
         <nav
           aria-label={t("nav.main")}
           className={cn(
-            "hidden shrink-0 flex-col justify-between border-r border-hairline px-4 py-4 sm:flex",
+            "workspace-nav hidden shrink-0 flex-col justify-between border-r border-hairline px-4 py-4 sm:flex",
             collapsed ? "w-16 px-2" : "w-16 px-2 min-[1025px]:w-[232px] min-[1025px]:px-4",
           )}
         >

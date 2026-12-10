@@ -72,7 +72,7 @@ function DocumentCard({ item, projectId, client }: { item: EditDocumentListItem;
       to={`/studio/${encodeURIComponent(projectId)}/${encodeURIComponent(item.document_id)}`}
       aria-label={item.label}
       // A row with a small picture on a phone (DESIGN §13.5), a landscape card on wider screens.
-      className="group flex min-w-0 gap-3 rounded-[10px] bg-surface p-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-copper md:flex-col md:gap-2 md:bg-transparent md:p-0"
+      className="document-card group flex min-w-0 gap-3 rounded-xl border border-hairline bg-surface p-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-copper md:flex-col md:p-4"
     >
       <Thumbnail src={card} platform={item.source_platform} />
       <div className="flex min-w-0 flex-col gap-2">
@@ -213,6 +213,7 @@ export function StudioDocumentsPage({ client, projectId }: { client: DocumentsCl
   const [hasFinished, setHasFinished] = useState<boolean | null>(null);
   const [picking, setPicking] = useState(false);
   const [blankBusy, setBlankBusy] = useState(false);
+  const [paging, setPaging] = useState(false);
   const open = (project: string, documentId: string, resolve = false) =>
     navigate(`/studio/${encodeURIComponent(project)}/${encodeURIComponent(documentId)}${resolve ? "?resolve=1" : ""}`);
   const opener = useStudioOpener(client, open);
@@ -247,14 +248,19 @@ export function StudioDocumentsPage({ client, projectId }: { client: DocumentsCl
     };
   }, [client, projectId]);
 
+  const filtered = Boolean(query.trim()) || tab !== "all";
   const more = async () => {
-    if (!next) return;
+    if (!next || paging) return;
+    setPaging(true);
+    setError(null);
     try {
       const page = await client.listEditDocuments(projectId, next);
       setItems((current) => [...(current ?? []), ...page.items]);
       setNext(page.next_cursor ?? null);
     } catch {
       setError("studio.docs.error");
+    } finally {
+      setPaging(false);
     }
   };
 
@@ -323,7 +329,7 @@ export function StudioDocumentsPage({ client, projectId }: { client: DocumentsCl
         </p>
       )}
 
-      {items && items.length > 0 && (
+      {items && (items.length > 0 || next || filtered) && (
         <div className="flex flex-wrap items-center gap-3">
           <select
             aria-label={t("studio.docs.filter")}
@@ -362,6 +368,9 @@ export function StudioDocumentsPage({ client, projectId }: { client: DocumentsCl
               className="h-10 w-full rounded-md border border-hairline bg-well pr-3 pl-9 text-sm text-ink"
             />
           </div>
+          {filtered && <Button variant="ghost" onClick={() => { setQuery(""); setTab("all"); }}>
+            {t("common.clearFilters")}
+          </Button>}
         </div>
       )}
 
@@ -376,12 +385,12 @@ export function StudioDocumentsPage({ client, projectId }: { client: DocumentsCl
         </Button>
       )}
       {!items && !error && <Skeleton rows={4} />}
-      {items?.length === 0 && (
+      {items?.length === 0 && !filtered && !next && (
         <EmptyState action={<Button variant="secondary" onClick={() => navigate("/workflows")}>{t("studio.docs.goRuns")}</Button>}>
           {t("studio.docs.empty")}
         </EmptyState>
       )}
-      {items && items.length > 0 && shown.length === 0 && <EmptyState>{t("studio.docs.emptyFiltered")}</EmptyState>}
+      {items && filtered && shown.length === 0 && <EmptyState>{t(next ? "studio.docs.partial" : "studio.docs.emptyFiltered")}</EmptyState>}
       {shown.length > 0 && (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3 md:gap-x-6 md:gap-y-8 xl:grid-cols-4">
           {shown.map((item) => (
@@ -390,8 +399,8 @@ export function StudioDocumentsPage({ client, projectId }: { client: DocumentsCl
         </div>
       )}
       {next && (
-        <Button variant="secondary" className="self-center" onClick={() => void more()}>
-          {t("runs.more")}
+        <Button variant="secondary" className="self-center" disabled={paging} onClick={() => void more()}>
+          {t(filtered ? "studio.docs.searchNext" : "runs.more")}
         </Button>
       )}
     </section>

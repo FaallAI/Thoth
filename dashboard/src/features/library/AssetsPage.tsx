@@ -58,9 +58,13 @@ function searchable(asset: WorkspaceAsset): string {
 }
 
 function Preview({ asset, url }: { asset: WorkspaceAsset; url: string }) {
-  if (asset.kind === "image") return <img src={url} alt="" className="h-16 w-16 rounded object-cover" />;
-  if (asset.kind === "clip") return <video src={url} controls muted preload="metadata" className="h-24 max-w-full rounded" />;
-  return <audio src={url} controls preload="none" className="h-8 w-full" />;
+  const { t } = useLocale();
+  const [failedUrl, setFailedUrl] = useState<string>();
+  if (failedUrl === url) return <span className="grid min-h-16 place-items-center text-sm text-faint">{t("library.previewUnavailable")}</span>;
+  const onError = () => setFailedUrl(url);
+  if (asset.kind === "image") return <img onError={onError} src={url} alt="" className="h-16 w-16 rounded object-cover" />;
+  if (asset.kind === "clip") return <video onError={onError} src={url} controls muted preload="metadata" className="h-24 max-w-full rounded" />;
+  return <audio onError={onError} src={url} controls preload="none" className="h-8 w-full" />;
 }
 
 function Row({
@@ -90,7 +94,7 @@ function Row({
     );
   const kinds = kindsFor(asset);
   return (
-    <li data-name={asset.name} className="flex flex-wrap items-center gap-3 rounded-[10px] bg-surface p-3">
+    <li data-name={asset.name} className="flex flex-wrap items-center gap-4 rounded-xl border border-hairline bg-surface p-4">
       <input
         type="checkbox"
         aria-label={t("library.select", { name: asset.name })}

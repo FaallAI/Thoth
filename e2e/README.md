@@ -1,5 +1,17 @@
 # End-to-end tests of the dashboard
 
+## Offline redesign preview
+
+Build the dashboard with `make dashboard-build` in the worktree. From `e2e/`, run
+`bun offline/dashboard-server.ts` to serve that build at `http://127.0.0.1:5187`
+with synthetic read-only Runs, Studio and Assets data. Select **Field newsroom**
+when browsing manually. The editor fixture is at `/studio/demo/harbor`.
+
+With the server running and the locked e2e dependencies installed, run
+`npx e2e run --config offline/dashboard.config.ts --workers 1` from `e2e/`.
+Both targets run without credentials or model calls. Screenshots and the report
+are written to `offline/.e2e/`.
+
 Browser tests with [e2e](https://github.com/tester-army/e2e). `AGENTS.md` (E2E audits) holds the rules.
 
 | Tests | Needs | Writes |

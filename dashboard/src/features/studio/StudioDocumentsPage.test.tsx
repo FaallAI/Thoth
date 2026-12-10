@@ -101,6 +101,26 @@ test("each document card shows its state, source run, revision and opens by URL"
   expect(await screen.findByText("studio p1 edoc_1")).toBeDefined();
 });
 
+test("a filtered partial page keeps the search through a pagination retry", async () => {
+  const fake = client([doc("First")]);
+  fake.listEditDocuments.mockResolvedValueOnce({ items: [doc("First")], next_cursor: "p2" })
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce({ items: [doc("Second")], next_cursor: null });
+  render(show(fake));
+  const user = userEvent.setup();
+  await screen.findByRole("link", { name: "First" });
+  await user.type(screen.getByRole("searchbox"), "Second");
+  expect(screen.queryByText("No documents match.")).toBeNull();
+  const more = await screen.findByRole("button", { name: "Search next page" });
+  await user.click(more);
+  await screen.findByRole("alert");
+  await user.click(more);
+  await screen.findByRole("link", { name: "Second" });
+  expect(fake.listEditDocuments.mock.calls.slice(1)).toEqual([["p1", "p2"], ["p1", "p2"]]);
+  await user.click(screen.getByRole("button", { name: "Clear filters" }));
+  expect(cards()).toHaveLength(2);
+});
+
 test("a draft with no source run shows no source line and no picture", async () => {
   const fake = client([doc("edoc_1", { label: "Untitled video" })]);
   render(show(fake));

@@ -1,6 +1,6 @@
 // Runs (DESIGN §8.1): metrics when real, filters kept in the URL, and live rows.
 import { Search } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, type SyntheticEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 
 import type { ControlPlaneClient, Project, RunMetrics, RunStatus, WorkflowRun } from "@/api/control-plane";
@@ -101,7 +101,7 @@ function RunRow({
             >
               {title}
             </Link>
-            <p className="truncate text-[13px] text-muted-ink max-md:max-w-[40vw]">
+            <p className="text-[13px] text-muted-ink max-md:break-words md:truncate">
               {displayHost(run.source.display_url)}
               {line && (
                 <span className={cn(run.status === "failed" ? "text-status-failed" : run.status === "awaiting_approval" && "text-status-waiting")}>
@@ -180,10 +180,13 @@ export function RunsPage({
     [scope, tab, platform, q],
   );
 
+  const generation = useRef(0);
   const load = useCallback(
     async (quiet: boolean) => {
+      const currentGeneration = generation.current;
       try {
         const page = await client.listRuns(query);
+        if (generation.current !== currentGeneration) return;
         setRuns((current) => {
           // A refresh keeps the pages loaded after the first one.
           if (!quiet || !current) return page.items;
@@ -193,21 +196,35 @@ export function RunsPage({
         if (!quiet) setNext(page.next_cursor ?? null);
         setError(null);
       } catch {
-        if (!quiet) setError("load");
+        if (!quiet && currentGeneration === generation.current) setError("load");
       }
     },
     [client, query],
   );
 
   useEffect(() => {
+    setNext(null);
+    setError(null);
     if (!projectId) {
       setRuns([]);
       return;
     }
     setRuns(null);
     void load(false);
-    client.runMetrics(scope).then(setMetrics, () => setMetrics(null));
-  }, [client, projectId, scope, load, reload]);
+    return () => { generation.current += 1; };
+  }, [projectId, load, reload]);
+
+  useEffect(() => {
+    let active = true;
+    setMetrics(null);
+    if (projectId) {
+      client.runMetrics(scope).then(
+        (value) => { if (active) setMetrics(value); },
+        () => {},
+      );
+    }
+    return () => { active = false; };
+  }, [client, projectId, scope, reload]);
 
   useEffect(() => {
     if (!live) return;
@@ -233,12 +250,14 @@ export function RunsPage({
   };
   const more = async () => {
     if (!next) return;
+    const currentGeneration = generation.current;
     try {
       const page = await client.listRuns(query, next);
+      if (generation.current !== currentGeneration) return;
       setRuns((current) => [...(current ?? []), ...page.items]);
       setNext(page.next_cursor ?? null);
     } catch {
-      setError("load");
+      if (generation.current === currentGeneration) setError("load");
     }
   };
   const move = async (workflowId: string, target: string) => {
@@ -251,6 +270,14 @@ export function RunsPage({
   };
 
   const filtered = tab !== "all" || platform !== "" || q !== "";
+  const canCreate = Boolean(projectId && projects.length);
+  const inlineCreate = canCreate && runs?.length === 0 && !filtered && error === null;
+  const clearFilters = () => {
+    const remaining = new URLSearchParams(params);
+    for (const key of ["q", "status", "platform"]) remaining.delete(key);
+    setDraft("");
+    setParams(remaining, { replace: true });
+  };
   const percent = (value: number) =>
     new Intl.NumberFormat(locale === "id" ? "id-ID" : "en-US", { style: "percent", maximumFractionDigits: 0 }).format(value);
   const tiles = metrics
@@ -265,9 +292,9 @@ export function RunsPage({
   return (
     <div className="flex flex-col gap-6">
       <PageActions>
-        <Button size="lg" onClick={() => setDialog({ open: true, url: "" })} disabled={!projectId || projects.length === 0}>
+        {!inlineCreate && <Button size="lg" onClick={() => setDialog({ open: true, url: "" })} disabled={!canCreate}>
           {t("runs.new")}
-        </Button>
+        </Button>}
       </PageActions>
       <NewRunDialog
         client={client}
@@ -280,15 +307,23 @@ export function RunsPage({
       />
 
       {tiles.length > 0 && (
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="run-metrics grid grid-cols-2 lg:grid-cols-4">
           {tiles.map((tile) => (
             <MetricTile key={tile.label} value={tile.value} label={tile.label} />
           ))}
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-3">
-        <div role="group" aria-label={t("runs.filter.label")} className="flex rounded-md bg-surface p-1">
+      <div className="run-filters flex flex-wrap items-center gap-3">
+        <select
+          aria-label={t("runs.filter.label")}
+          value={tab}
+          onChange={(event) => setFilter("status", event.target.value === "all" ? "" : event.target.value)}
+          className="h-10 rounded-md border border-hairline bg-bg px-3 text-sm text-ink sm:hidden"
+        >
+          {(Object.keys(TABS) as Tab[]).map((key) => <option key={key} value={key}>{t(`runs.filter.${key}`)}</option>)}
+        </select>
+        <div role="group" aria-label={t("runs.filter.label")} className="hidden rounded-md bg-surface p-1 sm:flex">
           {(Object.keys(TABS) as Tab[]).map((key) => (
             <button
               key={key}
@@ -327,6 +362,7 @@ export function RunsPage({
             className="h-10 w-full rounded-md border border-hairline bg-well pr-3 pl-9 text-sm text-ink"
           />
         </form>
+        {filtered && <Button variant="ghost" onClick={clearFilters}>{t("common.clearFilters")}</Button>}
       </div>
 
       {error === "move" && (
@@ -346,7 +382,7 @@ export function RunsPage({
           <EmptyState>{t("runs.emptyFiltered")}</EmptyState>
         ) : (
           <EmptyState
-            action={
+            action={inlineCreate && (
               <form
                 className="flex w-full max-w-md gap-2"
                 onSubmit={(event) => {
@@ -358,13 +394,13 @@ export function RunsPage({
                 <input name="url" type="url" aria-label={t("newRun.link")} placeholder={t("newRun.placeholder")} className="h-10 flex-1 rounded-md border border-hairline bg-well px-3 text-sm text-ink" />
                 <Button type="submit">{t("runs.new")}</Button>
               </form>
-            }
+            )}
           >
             {t("runs.empty")}
           </EmptyState>
         ))}
       {runs && runs.length > 0 && (
-        <div className="overflow-x-auto">
+        <div className="run-list overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
               <tr className="border-b border-hairline text-[13px] text-muted-ink">

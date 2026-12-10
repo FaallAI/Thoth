@@ -2,6 +2,7 @@
 import { Check, CircleX, Hourglass, LoaderCircle, TriangleAlert } from "lucide-react";
 
 import type { components } from "@/api/generated/control-plane";
+import { Badge } from "@/components/ui/badge";
 import { messages, type MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
 import { stepText } from "@/lib/steps";
@@ -50,13 +51,15 @@ export function StatusPill({ status, muted = false }: { status: Status; muted?: 
   const { t } = useLocale();
   const shade = tone(status);
   return (
-    <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-raised px-2.5 text-[13px] font-medium whitespace-nowrap text-ink">
-      <span
+    <Badge variant="secondary" className="h-6 gap-1.5 bg-raised px-2.5 text-[13px]">
+      {!muted && shade === "failed" ? <CircleX aria-hidden="true" className="size-3 text-status-failed" />
+        : !muted && shade === "waiting" ? <Hourglass aria-hidden="true" className="size-3 text-status-waiting" />
+        : <span
         aria-hidden="true"
         className={cn("size-2 rounded-full", muted ? DOT.idle : DOT[shade], shade === "running" && !muted && "animate-pulse")}
-      />
+      />}
       {t(LABEL[status])}
-    </span>
+    </Badge>
   );
 }
 

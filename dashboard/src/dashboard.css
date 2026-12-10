@@ -8,7 +8,7 @@
 .dashboard-main [data-slot="card-header"] { padding: 22px 24px 0; }
 .dashboard-main [data-slot="card-content"] { padding: 0 24px 24px; }
 .dashboard-main [data-slot="card-title"] { font-size: 18px; font-weight: 600; }
-.dashboard-shell [data-slot="input"], .dashboard-shell [data-slot="textarea"] { background: #101113; min-height: 40px; font-size: 13px; }
+.dashboard-shell [data-slot="input"], .dashboard-shell [data-slot="textarea"] { background: var(--well); min-height: 40px; font-size: 13px; }
 .dashboard-shell [data-slot="button"] { min-height: 36px; }
 .dashboard-shell :where(button, a, input, textarea, select):focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
 .dashboard-page-studio { padding: 0; display: flex; height: calc(100dvh - 66px); min-height: 560px; }
@@ -38,3 +38,73 @@
 .dashboard-login-trust { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .dashboard-login-note, .dashboard-auth-status { font-size: 12px; color: var(--muted-foreground); }
 .dashboard-auth-status { padding: 24px; }
+
+.workspace-bar {
+  background: var(--well);
+  box-shadow: inset 0 -1px 0 var(--hairline);
+}
+.workspace-bar > div:first-of-type { letter-spacing: -.045em; }
+.workspace-nav { background: var(--well); }
+.workspace-nav a { color: var(--muted-ink); border: 1px solid transparent; }
+.workspace-nav a[aria-current="page"] {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--primary) 13%, var(--well));
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--well));
+}
+.workspace-nav a[aria-current="page"]::before { display: none; }
+.workspace-nav a[aria-current="page"] > svg { color: var(--primary); }
+.dashboard-main > header h1 {
+  font-size: clamp(1.7rem, 2.5vw, 2.6rem);
+  letter-spacing: -.045em;
+  line-height: 1.12;
+}
+.dashboard-main > header { padding-bottom: 1.25rem; border-bottom: 1px solid var(--border); }
+.dashboard-main [data-slot="card"], .dashboard-login-card {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.run-metrics {
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--border);
+}
+.run-metrics > div { border-radius: 0; }
+.run-metrics > div > p:first-child { letter-spacing: -.05em; }
+.run-filters { align-items: center; }
+.run-filters [role="group"] { max-width: 100%; overflow-x: auto; }
+.run-filters [aria-pressed="true"] { color: var(--primary); }
+.run-list { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.run-list thead { background: var(--well); }
+.run-list tbody tr:last-child { border-bottom: 0; }
+.run-list tbody a { font-weight: 550; }
+.document-card:hover, .document-card:focus-visible { border-color: var(--primary); }
+.dashboard-login-card { padding: clamp(1.5rem, 4vw, 2.5rem); }
+@media (max-width: 767px) {
+  .run-list thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .run-list table, .run-list tbody { display: block; }
+  .run-list tbody tr { display: grid; gap: 8px; padding: 14px; }
+  .run-list td:first-child { grid-row: 2; padding: 0 0 0 60px; }
+  .run-list td:nth-child(2) { grid-row: 1; min-width: 0; padding: 0; }
+  .run-list td a, .run-list td p { max-width: 100%; }
+  .run-metrics > div { padding: 12px 14px; }
+  .run-metrics > div > p:first-child { font-size: 22px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-nav a, .document-card, .run-filters [aria-pressed] {
+    transition: background-color 160ms ease-out, color 160ms ease-out, border-color 160ms ease-out;
+  }
+  .workspace-nav a[aria-current="page"] > svg, .run-filters [aria-pressed="true"] {
+    animation: workspace-select 160ms ease-out;
+  }
+  #studio-region-inspector:not([hidden]) > * { animation: workspace-inspect 180ms ease-out; }
+  @keyframes workspace-select { from { transform: translateX(-3px); } to { transform: translateX(0); } }
+  @keyframes workspace-inspect { from { opacity: .4; transform: translateX(8px); } to { opacity: 1; transform: translateX(0); } }
+}

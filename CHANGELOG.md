@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-12-10 - Dashboard UI v2 offline implementation
+
+- Redesigned the workspace navigation, page hierarchy, Runs list and metrics, Studio document cards, editor surfaces, asset rows and template badges. Shared tokens apply the dark slate palette and lavender selection accent across the dashboard. Selection and inspector motion respect the device's reduced-motion setting.
+- Added bilingual filter reset, accurate Studio pagination feedback and retry, a single eligible creation entry in the empty queue, and an unavailable-media fallback. The first phone screenshot exposed a clipped status strip. The revised phone layout uses a native status selector and wrapping stage text.
+- Verified on the branch: 2,173 dashboard tests passed, TypeScript and both Vite builds passed; Python reported 5,866 passed and 263 skipped. Ruff passed on 689 files. Dashboard lint exited successfully with warnings and Vite reported large chunks.
+- The deterministic fixture audit passed four tests. Screenshots cover Runs, Studio documents, the editor and Assets at 1440×900 (English) and 390×844 (Indonesian, reduced motion). Evidence lives under `e2e/offline/.e2e/` in the worktree.
+- Next steps: operator visual review. Push, merge, deploy and a live authenticated smoke each require separate authorization. Verify real media and production integration during that smoke.
+
+## 2026-12-10 - Dashboard UI v2 planning
+
+- Recorded the redesign specification and offline implementation plan in the local design/dashboard-ui-v2 worktree at baseline 63ccb27f. Verified the dashboard test/build targets and the Runs and Studio test locations.
+- Next steps: execute the offline plan, verify the branch and return the evidence for review. Live audit, push, merge and deploy each require separate operator authorization. Carry forward keyboard, reduced-motion and bilingual visual checks.
+
 ## 2026-12-10 - Deploy record: feat/style-harness-prompt eca0a7a2 (local thoth overlay)
 
 - Pushed `feat/style-harness-prompt` to `eca0a7a2` (PR #176).

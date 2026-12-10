@@ -20,6 +20,7 @@ import {
 import { ConfirmDialog, EmptyState, Skeleton } from "@/components/Feedback";
 import { SlotReview } from "./SlotReview";
 import { PenDialog } from "@/components/PenDialog";
+import { Badge as TemplateBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
@@ -38,7 +39,7 @@ const SKILL_BUDGET = 6_000;
 
 const field = "flex flex-col gap-1 text-sm text-muted-ink";
 const control = "rounded-md border border-hairline bg-well px-3 py-2 text-sm text-ink";
-const row = "flex flex-col gap-2 rounded-[10px] border border-hairline bg-surface p-4";
+const row = "flex flex-col gap-3 rounded-xl border border-hairline bg-surface p-5";
 
 type Props = {
   client?: TemplatesClient;
@@ -76,7 +77,7 @@ export function TemplatesPage({ client = templatesClient, me, projects, projectI
 }
 
 function Badge({ children }: { children: ReactNode }) {
-  return <span className="rounded-full border border-hairline bg-raised px-2 py-0.5 text-xs text-muted-ink">{children}</span>;
+  return <TemplateBadge variant="outline" className="text-muted-ink">{children}</TemplateBadge>;
 }
 
 function Notice({ children }: { children: ReactNode }) {

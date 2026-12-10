@@ -134,7 +134,7 @@ function Shell() {
           <Route path="/workflows" element={<RunsPage client={controlPlaneClient} projectId={projectId} projects={projects} onRuns={setRuns} />} />
           <Route path="/workflows/:workflowId" element={<WorkflowDetailRoute projects={projects} />} />
           <Route path="/inbox" element={<InboxPage projects={projects} />} />
-          <Route path="/studio" element={studioProject ? <StudioDocumentsPage client={controlPlaneClient} projectId={studioProject} /> : needsProject} />
+          <Route path="/studio" element={studioProject ? <StudioDocumentsPage key={studioProject} client={controlPlaneClient} projectId={studioProject} /> : needsProject} />
           <Route path="/studio/presets" element={studioProject ? <PresetsPage client={controlPlaneClient} projectId={studioProject} narration={controlPlaneClient} /> : needsProject} />
           <Route path="/studio/:projectId/:documentId" element={<StudioDocumentRoute workspaceControls={switcher} projects={projects} />} />
           <Route path="/accounts" element={me.platform_admin ? <SourceAccounts client={sourceAccountsClient} /> : platformOnly} />

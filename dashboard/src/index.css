@@ -81,15 +81,15 @@
     color-scheme: dark;
     /* Canonical tokens (DESIGN §5.1). `hairline` is the design's `border` and `muted-ink` its
        `muted`: shadcn already owns `--border` and `--muted` for other roles. */
-    --bg: #18191b;
-    --well: #101113;
-    --surface: #242628;
-    --raised: #2a2c2e;
-    --hairline: #47494a;
-    --ink: #f5f3ee;
-    --muted-ink: #c5c6c7;
-    --faint: #8e9092;
-    --copper: #d49a79;
+    --bg: #10131a;
+    --well: #0b0e14;
+    --surface: #191e29;
+    --raised: #242b39;
+    --hairline: #384256;
+    --ink: #f5f7fb;
+    --muted-ink: #c4cad8;
+    --faint: #9aa6bc;
+    --copper: #b8a9ff;
     --status-running: #22d3ee;
     --status-waiting: #d7af5f;
     --status-done: #78c69b;
