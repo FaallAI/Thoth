@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-12-10 - Deploy record: feat/style-harness-prompt eca0a7a2 (local thoth overlay)
+
+- Pushed `feat/style-harness-prompt` to `eca0a7a2` (PR #176).
+- **Image:** stage1 api and worker run `thoth-local:eca0a7a2`. It overlays `python/src` and `python/migrations` on `ghcr.io/faallai/thoth:sha-f6fc3561`.
+- **Unchanged:** web, renderer and sandbox stay on `a2757983`, since only Python changed. Schema stays 0039.
+- **Before the swap:** no workflow and no render job ran.
+- **Backup and rollback:** the env backup is `bu/pins/pins-a2757983.env`; rollback is `bu/pins/rollback-to-a2757983.sh`.
+- **Checks:**
+  - the overlay imports the new slide prompt and the skipped-slide titles;
+  - web answers 200;
+  - the harness lists `anthropic/claude-sonnet-5.5` and `gpt-astra-6.2`.
+- **Next steps:**
+  - On a new photo carousel run, check that the title and end cards appear in Materials as "Cover" and "Closing".
+  - Run a harness run on `gpt-astra-6.2`.
+  - Merge PR #176 after the operator's check.
+
 ## 2026-12-10 - Photo carousels skip their title and end cards; dot2api for the harness
 
 **Why (operator):** a news photo carousel opens on a title card ("heading") and often closes on an end card. Before this change, the first image always became the main, so the outlet's own headline played under Thoth's heading.
