@@ -10,9 +10,10 @@ credential, or a renderer flag.
 from __future__ import annotations
 
 import asyncio
-from typing import Literal, Protocol
+import logging
+from typing import Annotated, Literal, Protocol
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from thoth_control_plane.application.render_job_ports import (
     ArtifactRoot,
@@ -21,6 +22,14 @@ from thoth_control_plane.application.render_job_ports import (
 from thoth_control_plane.domain.edit_document_v2 import EditDocumentV2
 from thoth_control_plane.domain.editor_assets import EditorAssetRecord
 from thoth_control_plane.domain.models import Checksum, OpaqueId, ProjectId, StrictModel
+from thoth_control_plane.domain.style_templates import (
+    SlotName,
+    StyleTemplate,
+    approved_modules,
+    module_sha256,
+)
+
+logger = logging.getLogger(__name__)
 
 #: The one composition both the browser preview and the server render mount.
 TRUSTED_COMPOSITION_ID = "advanced-timeline-v1"
@@ -58,6 +67,8 @@ class BuildRenderBundleRequest(StrictModel):
     document_id: OpaqueId
     document_revision: int = Field(gt=0)
     dispatch_id: OpaqueId
+    #: Whose style templates a draft's applied style resolves in; None ships no modules.
+    workspace_id: str | None = None
 
 
 class RenderBundleAsset(StrictModel):
@@ -67,6 +78,20 @@ class RenderBundleAsset(StrictModel):
     relative_name: str
     size_bytes: int = Field(ge=0)
     checksum: Checksum
+
+
+class RenderStyleModule(StrictModel):
+    """One approved, hash-pinned slot module the renderer re-gates and bundles."""
+
+    slot: SlotName
+    sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    source: str
+
+    @model_validator(mode="after")
+    def _source_matches(self) -> RenderStyleModule:
+        if module_sha256(self.source) != self.sha256:
+            raise ValueError("style_module_hash_mismatch")
+        return self
 
 
 class RenderBundleV1(StrictModel):
@@ -89,6 +114,10 @@ class RenderBundleV1(StrictModel):
     fps: int = Field(gt=0)
     duration_in_frames: int = Field(gt=0)
     assets: tuple[RenderBundleAsset, ...] = ()
+    #: Left out when empty, so a bundle without a style is the shape older renderers accept.
+    style_modules: tuple[RenderStyleModule, ...] = Field(
+        default=(), exclude_if=lambda modules: not modules
+    )
 
 
 class _Documents(Protocol):
@@ -101,6 +130,34 @@ class _Assets(Protocol):
     async def get_ready_records(
         self, *, project_id: str, asset_ids: tuple[str, ...]
     ) -> tuple[EditorAssetRecord, ...]: ...
+
+
+class _Styles(Protocol):
+    async def get_revision(
+        self, template_id: str, workspace_id: str, revision: int
+    ) -> StyleTemplate | None: ...
+
+
+async def _style_modules(
+    document: EditDocumentV2, workspace_id: str | None, styles: _Styles | None
+) -> tuple[RenderStyleModule, ...]:
+    """The approved modules of exactly the style revision the draft applied, else none."""
+    applied = document.style
+    if applied is None or workspace_id is None or styles is None:
+        return ()
+    template = await styles.get_revision(applied.template_id, workspace_id, applied.revision)
+    if template is None:
+        # A deleted template degrades to the built-in look rather than failing the render.
+        logger.warning(
+            "style template not found template=%s revision=%d",
+            applied.template_id,
+            applied.revision,
+        )
+        return ()
+    return tuple(
+        RenderStyleModule(slot=name, sha256=module.sha256, source=module.source)
+        for name, module in sorted(approved_modules(template).items())
+    )
 
 
 def _referenced_asset_ids(document: EditDocumentV2) -> tuple[str, ...]:
@@ -116,6 +173,7 @@ async def build_render_bundle(
     assets: _Assets,
     artifacts: ArtifactRoot,
     settings: RenderPresetSettings,
+    styles: _Styles | None = None,
 ) -> RenderBundleV1:
     """Stage one saved revision into a workspace and return its render input."""
     stored = await documents.get_revision(
@@ -140,6 +198,7 @@ async def build_render_bundle(
         TRUSTED_TEMPLATE_VERSION,
     ):
         raise RenderBundleInvalid()
+    style_modules = await _style_modules(document, request.workspace_id, styles)
 
     asset_ids = _referenced_asset_ids(document)
     records = (
@@ -193,6 +252,7 @@ async def build_render_bundle(
         fps=document.canvas.fps,
         duration_in_frames=document.canvas.duration_in_frames,
         assets=tuple(staged),
+        style_modules=style_modules,
     )
     await asyncio.to_thread(
         artifacts.write_bundle, workspace, bundle.model_dump_json().encode("utf-8")

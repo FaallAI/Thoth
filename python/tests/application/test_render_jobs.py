@@ -381,6 +381,7 @@ def build_service(
     max_render_seconds: int = 900,
     unconfigured_repository: bool = False,
     billing: Any = None,
+    styles: Any = None,
 ) -> RenderJobService:
     counter = {"n": 0}
 
@@ -404,6 +405,7 @@ def build_service(
         clock=Clock(),
         new_id=new_id,
         billing=billing,
+        styles=styles,
     )
 
 

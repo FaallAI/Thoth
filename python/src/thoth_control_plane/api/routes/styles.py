@@ -3,13 +3,15 @@ and prompt to template (spec 2026-11-29)."""
 
 from __future__ import annotations
 
+import asyncio
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
 from thoth_control_plane.api.dependencies import current_actor, current_principal
+from thoth_control_plane.api.ranged import ranged_response
 from thoth_control_plane.api.routes.edit_documents import _refused, _revision_conflict
 from thoth_control_plane.application.edit_documents import (
     EditDocumentNotFound,
@@ -26,10 +28,22 @@ from thoth_control_plane.application.style_generator import (
     StyleGenerateUnavailable,
     StyleGeneratorService,
 )
+from thoth_control_plane.application.style_harness import StyleHarnessUnavailable
+from thoth_control_plane.application.style_harness_service import (
+    HarnessEstimate,
+    HarnessEstimateRequest,
+    HarnessModel,
+    HarnessRunRequest,
+    StyleHarnessEstimateChanged,
+    StyleHarnessService,
+)
 from thoth_control_plane.application.styles import (
     AppliedStyleResult,
     ApplyStyleRequest,
+    CheckSlotsRequest,
     CreateStyleTemplateRequest,
+    EvidenceName,
+    SlotCheck,
     StyleNotFound,
     StyleRefused,
     StyleService,
@@ -43,6 +57,13 @@ from thoth_control_plane.auth.models import Principal
 from thoth_control_plane.domain import Actor, EditDocument
 from thoth_control_plane.domain.edit_document_v2 import DocumentRevisionConflictBody
 from thoth_control_plane.domain.style_generate import StyleGenerateRequest
+from thoth_control_plane.domain.style_harness import StyleHarnessRun
+from thoth_control_plane.domain.style_templates import SlotName
+from thoth_control_plane.infrastructure.media_store import MediaStoreUnavailable, MediaUnavailable
+from thoth_control_plane.infrastructure.style_sandbox_gateway import (
+    StyleProbeBusy,
+    StyleProbeUnavailable,
+)
 
 router = APIRouter()
 
@@ -147,7 +168,12 @@ Writer = Annotated[Actor, Depends(current_actor)]
 
 
 def get_template_service(request: Request) -> StyleTemplateService:
-    return StyleTemplateService(request.app.state.style_templates)
+    state = request.app.state
+    return StyleTemplateService(
+        state.style_templates,
+        getattr(state, "style_sandbox_gateway", None),
+        getattr(state, "media_store", None),
+    )
 
 
 def get_style_generator(request: Request) -> StyleGeneratorService:
@@ -162,7 +188,27 @@ def get_style_generator(request: Request) -> StyleGeneratorService:
     )
 
 
+def get_harness_service(request: Request) -> StyleHarnessService:
+    state = request.app.state
+
+    async def prices() -> dict[tuple[str, str, str], float]:
+        if state.usage_store is None:
+            return {}
+        rows = await asyncio.to_thread(state.usage_store.prices)
+        return {(row.kind, row.key, row.unit): row.usd_per_unit for row in rows}
+
+    return StyleHarnessService(
+        templates=get_template_service(request),
+        runs=state.style_harness_runs,
+        gateway=getattr(state, "style_harness_gateway", None),
+        sandbox=getattr(state, "style_sandbox_gateway", None),
+        providers=state.prompt_proposal_service.list_providers,
+        prices=prices,
+    )
+
+
 Templates = Annotated[StyleTemplateService, Depends(get_template_service)]
+Harness = Annotated[StyleHarnessService, Depends(get_harness_service)]
 Generator = Annotated[StyleGeneratorService, Depends(get_style_generator)]
 
 TEMPLATE_ERRORS: tuple[tuple[type[Exception], int, str], ...] = (
@@ -175,6 +221,9 @@ TEMPLATE_ERRORS: tuple[tuple[type[Exception], int, str], ...] = (
         "style_generate_not_configured",
     ),
     (StyleGenerateInvalidOutput, status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_provider_output"),
+    (MediaStoreUnavailable, status.HTTP_503_SERVICE_UNAVAILABLE, "media_store_unavailable"),
+    (StyleProbeBusy, status.HTTP_429_TOO_MANY_REQUESTS, "style_probe_busy"),
+    (StyleProbeUnavailable, status.HTTP_503_SERVICE_UNAVAILABLE, "style_probe_unavailable"),
     (StyleGenerateUnavailable, status.HTTP_503_SERVICE_UNAVAILABLE, "style_generate_unavailable"),
 )
 
@@ -186,8 +235,15 @@ def _coded(status_code: int, code: str) -> HTTPException:
 async def _template_answer(work):  # type: ignore[no-untyped-def]
     try:
         return await work
+    except StyleHarnessEstimateChanged as error:
+        raise HTTPException(
+            status_code=error.status,
+            detail={"code": error.code, "estimate_usd": error.estimate_usd},
+        ) from error
     except StyleTemplateRefused as error:
         raise _coded(error.status, error.code) from error
+    except StyleHarnessUnavailable as error:
+        raise _coded(status.HTTP_503_SERVICE_UNAVAILABLE, "style_harness_unavailable") from error
     except Exception as error:
         for kind, status_code, code in TEMPLATE_ERRORS:
             if isinstance(error, kind):
@@ -213,6 +269,54 @@ async def generate_template(
 ) -> StyleGenerateResult:
     """Prompt to template: an unsaved proposal; POST /styles saves it (spec 2026-11-29, 4.2)."""
     return await _template_answer(generator.generate(principal.workspace_id, body))
+
+
+# The harness: a model changes one template through tools (phase 2). Registered before
+# `/styles/{template_id}` so its fixed paths are read first.
+
+
+@router.get("/styles/harness/models", response_model=list[HarnessModel])
+async def harness_models(principal: Caller, harness: Harness) -> list[HarnessModel]:
+    return harness.models()
+
+
+@router.post("/styles/harness/estimate", response_model=HarnessEstimate)
+async def harness_estimate(
+    body: HarnessEstimateRequest, _: Writer, principal: Caller, harness: Harness
+) -> HarnessEstimate:
+    return await _template_answer(harness.estimate(principal.workspace_id, body))
+
+
+@router.post(
+    "/styles/harness/runs", response_model=StyleHarnessRun, status_code=status.HTTP_201_CREATED
+)
+async def harness_start(
+    body: HarnessRunRequest, _: Writer, principal: Caller, harness: Harness
+) -> StyleHarnessRun:
+    return await _template_answer(harness.start(principal.workspace_id, body))
+
+
+@router.get("/styles/harness/runs/{run_id}", response_model=StyleHarnessRun)
+async def harness_run(run_id: str, principal: Caller, harness: Harness) -> StyleHarnessRun:
+    return await _template_answer(harness.get(principal.workspace_id, run_id))
+
+
+@router.post(
+    "/styles/harness/runs/{run_id}/cancel",
+    response_model=StyleHarnessRun,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def harness_cancel(
+    run_id: str, _: Writer, principal: Caller, harness: Harness
+) -> StyleHarnessRun:
+    return await _template_answer(harness.cancel(principal.workspace_id, run_id))
+
+
+@router.get("/styles/{template_id}/harness/runs", response_model=list[StyleHarnessRun])
+async def harness_runs(
+    template_id: TemplateId, principal: Caller, harness: Harness
+) -> list[StyleHarnessRun]:
+    return await _template_answer(harness.list_for_template(principal.workspace_id, template_id))
 
 
 @router.get("/styles/{template_id}", response_model=StyleTemplateView)
@@ -253,3 +357,86 @@ async def archive_template(
     """Archive every revision; drafts that use the template keep narrating with it."""
     await _template_answer(templates.archive(principal.workspace_id, template_id))
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# The probe: slot modules are gated and rendered in the sandbox, then a person approves them.
+
+PROBE_ERRORS = {
+    status.HTTP_429_TOO_MANY_REQUESTS: {"description": "The sandbox is taken (style_probe_busy)"},
+    status.HTTP_503_SERVICE_UNAVAILABLE: {"description": "No sandbox (style_probe_unavailable)"},
+}
+
+
+@router.post(
+    "/styles/{template_id}/check",
+    response_model=dict[SlotName, SlotCheck],
+    responses=PROBE_ERRORS,
+)
+async def check_slots(
+    template_id: TemplateId,
+    body: CheckSlotsRequest,
+    _: Writer,
+    principal: Caller,
+    templates: Templates,
+    revision: Annotated[int | None, Query(ge=1)] = None,
+) -> dict[str, SlotCheck]:
+    """Run the static gate over the given sources; nothing is saved.
+
+    With `revision`, the body names no modules and the gate runs over that revision's approved
+    slots: what a render of a draft that applied it carries (Studio's preview, task 8).
+    """
+    return await _template_answer(
+        templates.check_slots(principal.workspace_id, template_id, body.modules, revision)
+    )
+
+
+@router.post(
+    "/styles/{template_id}/slots/{slot}/probe",
+    response_model=StyleTemplateView,
+    responses=PROBE_ERRORS,
+)
+async def probe_slot(
+    template_id: TemplateId, slot: SlotName, _: Writer, principal: Caller, templates: Templates
+) -> StyleTemplateView:
+    """Render the revision's modules in the sandbox; saves a revision with the outcome."""
+    return await _template_answer(templates.probe_slot(principal.workspace_id, template_id, slot))
+
+
+@router.post("/styles/{template_id}/slots/{slot}/approve", response_model=StyleTemplateView)
+async def approve_slot(
+    template_id: TemplateId, slot: SlotName, _: Writer, principal: Caller, templates: Templates
+) -> StyleTemplateView:
+    return await _template_answer(templates.approve_slot(principal.workspace_id, template_id, slot))
+
+
+@router.get(
+    "/styles/{template_id}/slots/{slot}/probe/{name}",
+    response_class=Response,
+    responses={status.HTTP_200_OK: {"content": {"video/mp4": {}, "image/png": {}}}},
+)
+async def probe_evidence(
+    request: Request,
+    template_id: TemplateId,
+    slot: SlotName,
+    name: EvidenceName,
+    principal: Caller,
+    templates: Templates,
+) -> Response:
+    """A clip or still the slot's probe stored; the caller's own workspace only."""
+    location = await _template_answer(
+        templates.evidence_location(principal.workspace_id, template_id, slot, name)
+    )
+    media = request.app.state.media_store
+    try:
+        size = await asyncio.to_thread(media.size, location)
+    except MediaUnavailable as error:
+        raise _coded(status.HTTP_404_NOT_FOUND, "style_not_found") from error
+    except MediaStoreUnavailable as error:
+        raise _coded(status.HTTP_503_SERVICE_UNAVAILABLE, "media_store_unavailable") from error
+    return ranged_response(
+        size=size,
+        read=lambda start, end: media.open_range(location, start, end),
+        media_type="video/mp4" if name.endswith(".mp4") else "image/png",
+        range_header=request.headers.get("range"),
+        headers={"X-Content-Type-Options": "nosniff"},
+    )

@@ -116,3 +116,14 @@ test("the view states no part of the Player projection itself", async () => {
     expect(source).not.toContain(restated);
   }
 });
+
+test("only a style with approved slots leaves the in-page Player for the isolated frame", async () => {
+  // Plan 2026-12-08, Task 8: model-written code never runs in the dashboard's own page. The choice
+  // is made by previewSlotModules (tested in StylePreviewFrame.test.tsx); null keeps today's Player.
+  const source = await Bun.file(new URL("StudioPreview.tsx", import.meta.url)).text();
+  expect(source).toMatch(/useSlotModules\(currentDocument, styles\)/);
+  expect(source).toMatch(/slots === null \? player\(\) : /);
+  expect(source).toMatch(/<StylePreviewFrame\b/);
+  // The frame path hands the Player nothing: no Player element sits beside the iframe.
+  expect(source.match(/<Player\b/g)).toHaveLength(1);
+});

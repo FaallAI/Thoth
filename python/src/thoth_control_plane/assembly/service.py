@@ -201,6 +201,25 @@ def _slide_candidates(
     return candidates[:MAX_SLIDES]
 
 
+def _past_cards(fields: dict[str, Any], slides: Sequence[SlideReading]) -> dict[str, Any]:
+    """A photo carousel's main skips the title card it opens on and the end card it closes on
+    (operator, 2026-12-10); both stay among the slides. One image is always kept. A title card
+    at the end is an outro: the vision model marks an outlet's closing promotion either way."""
+    images = list(fields.get("images") or [])
+    if fields["kind"] != "images":
+        return fields
+    covers = {reading.media.location for reading in slides if reading.cover}
+    ends = {reading.media.location for reading in slides if reading.closing or reading.cover}
+    if len(images) > 1 and images[0].location in covers:
+        logger.info("carousel opens on a title card; the main starts at the next slide")
+        images = images[1:]
+    if len(images) > 1 and images[-1].location in ends:
+        logger.info("carousel closes on an end card; the main stops before it")
+        images = images[:-1]
+    fields["images"] = images
+    return fields
+
+
 def _headline(attribution: SourceAttribution | None) -> str:
     for item in attribution.evidence if attribution is not None else []:
         if item.kind == "cover_vision" and item.detail.startswith(HEADLINE_PREFIX):
@@ -314,7 +333,7 @@ class ContentAssembler:
         photos, page = await self._creator(inputs.workflow_id)
         slides = await self._slides(main_report, source, verdict, inputs)
         stand_in = await self._stand_in(inputs, footage, scenes, slides)
-        fields = dict(story)
+        fields = _past_cards(dict(story), slides)
         if stand_in is not None:
             chosen, match = stand_in
             footage = [item for item in footage if item is not chosen]

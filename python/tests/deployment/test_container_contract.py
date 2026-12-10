@@ -48,10 +48,12 @@ def test_dockerignore_excludes_sensitive_and_generated_inputs() -> None:
     assert required_patterns <= patterns
     # The tracked release capsule is media the parity image has to render, and
     # narration seeds the bundled SFX from the image (spec 2026-10-31); the rules
-    # above would otherwise drop both.
+    # above would otherwise drop both. The style probe's fixture is media the
+    # sandbox renders (plan 2026-12-08, Task 5).
     negations = {pattern for pattern in patterns if pattern.startswith("!")}
     assert negations == {
         "!packages/remotion-composition/releases/**",
+        "!packages/remotion-composition/probes/*/assets/**",
         "!assets/sfx/**",
         "!assets/asset_catalog.json",
     }

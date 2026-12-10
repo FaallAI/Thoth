@@ -40,7 +40,10 @@ from thoth_control_plane.activities.prompt_proposal import (
 )
 from thoth_control_plane.activities.story_assist import StoryAssistActivity
 from thoth_control_plane.activities.style_generate import StyleGenerateActivity
+from thoth_control_plane.activities.style_harness import StyleHarnessActivities
+from thoth_control_plane.application.styles import StyleTemplateService
 from thoth_control_plane.config import Settings, SettingsValidationError
+from thoth_control_plane.domain.style_harness import STYLE_HARNESS_TASK_QUEUE
 from thoth_control_plane.footage.adapters.embedder import load_model
 from thoth_control_plane.infrastructure.media_store import (
     MediaStore,
@@ -53,6 +56,11 @@ from thoth_control_plane.infrastructure.prompt_proposal_repository import (
 from thoth_control_plane.infrastructure.prompt_provider import OpenAICompatiblePromptProvider
 from thoth_control_plane.infrastructure.report_store import Reports, connect_reports
 from thoth_control_plane.infrastructure.step_store import StepStore
+from thoth_control_plane.infrastructure.style_harness_repository import StyleHarnessRunRepository
+from thoth_control_plane.infrastructure.style_sandbox_gateway import build_style_sandbox_gateway
+from thoth_control_plane.infrastructure.style_template_repository import (
+    PostgresStyleTemplateRepository,
+)
 from thoth_control_plane.infrastructure.temporal_gateway import TASK_QUEUE
 from thoth_control_plane.infrastructure.usage_store import UsageStore
 from thoth_control_plane.observability import (
@@ -65,6 +73,7 @@ from thoth_control_plane.workflows import SourceInvestigationWorkflow
 from thoth_control_plane.workflows.prompt_proposal import PromptProposalWorkflow
 from thoth_control_plane.workflows.story_assist import StoryAssistWorkflow
 from thoth_control_plane.workflows.style_generate import StyleGenerateWorkflow
+from thoth_control_plane.workflows.style_harness import StyleHarnessWorkflow
 
 logger = logging.getLogger(__name__)
 
@@ -244,11 +253,7 @@ def build_prompt_proposal_worker(
         # This worker shares the main worker's process, so a missing key must not stop every run:
         # the adapter refuses that provider per call. Never name the provider or credential.
         logger.warning("%d enabled prompt provider(s) lack a worker credential", missing)
-    repository = PostgresPromptProposalRepository(
-        settings.THOTH_EDITOR_DATABASE_URL.get_secret_value()
-        if settings.THOTH_EDITOR_DATABASE_URL is not None
-        else ""
-    )
+    repository = PostgresPromptProposalRepository(_database(settings))
     provider_adapter = OpenAICompatiblePromptProvider(
         runtime_catalog=catalog,
         secrets=secrets,
@@ -272,6 +277,44 @@ def build_prompt_proposal_worker(
     )
 
 
+def _database(settings: Settings) -> str:
+    database = settings.THOTH_EDITOR_DATABASE_URL
+    return database.get_secret_value() if database is not None else ""
+
+
+def build_style_harness_worker(
+    client: Client,
+    settings: Settings,
+    *,
+    media: MediaStore | None = None,
+    usage: UsageStore | None = None,
+) -> Worker:
+    """The style harness on its own queue (ruling 6): a run takes up to 45 minutes and must not
+    hold the prompt queue. It probes through the sandbox; unset, its first check or probe fails
+    the run with style_probe_unavailable."""
+    database = _database(settings)
+    harness = StyleHarnessActivities(
+        templates=StyleTemplateService(
+            PostgresStyleTemplateRepository(database), build_style_sandbox_gateway(settings), media
+        ),
+        runs=StyleHarnessRunRepository(database),
+        provider=OpenAICompatiblePromptProvider(
+            runtime_catalog=settings.THOTH_PROMPT_PROVIDER_CATALOG,
+            secrets=settings.prompt_provider_secrets,
+            # A non-streamed 6-8k-token turn can outlast the default 120 s.
+            timeout=300.0,
+        ),
+        usage=usage,
+    )
+    return Worker(
+        client,
+        task_queue=STYLE_HARNESS_TASK_QUEUE,
+        workflows=[StyleHarnessWorkflow],
+        activities=[harness.run, harness.close],
+        max_concurrent_activities=2,
+    )
+
+
 async def run_worker(settings: Settings | None = None) -> None:
     """Run the control-plane activities and the prompt workers."""
     runtime_settings = settings or Settings()  # type: ignore[call-arg]
@@ -281,9 +324,8 @@ async def run_worker(settings: Settings | None = None) -> None:
     warm_up(runtime_settings)
     media = MeteredMediaStore(check_media_store(runtime_settings))
     # check_media_tools refused to start without the editor database.
-    metering.install(
-        UsageStore.connect(runtime_settings.THOTH_EDITOR_DATABASE_URL.get_secret_value())  # type: ignore[union-attr]
-    )
+    usage = UsageStore.connect(runtime_settings.THOTH_EDITOR_DATABASE_URL.get_secret_value())  # type: ignore[union-attr]
+    metering.install(usage)
     progress.install(
         StepStore.connect(runtime_settings.THOTH_EDITOR_DATABASE_URL.get_secret_value())  # type: ignore[union-attr]
     )
@@ -317,6 +359,7 @@ async def run_worker(settings: Settings | None = None) -> None:
             ),
             # Prompt Lab proposals and Story Assist; an empty catalog answers with failure codes.
             build_prompt_proposal_worker(client, runtime_settings, narration=narration),
+            build_style_harness_worker(client, runtime_settings, media=media, usage=usage),
         ):
             await asyncio.Future()
     finally:

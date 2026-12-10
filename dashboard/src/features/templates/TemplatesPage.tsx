@@ -18,6 +18,7 @@ import {
   type WorkspaceSkill,
 } from "@/api/templates-skills";
 import { ConfirmDialog, EmptyState, Skeleton } from "@/components/Feedback";
+import { SlotReview } from "./SlotReview";
 import { PenDialog } from "@/components/PenDialog";
 import { Button } from "@/components/ui/button";
 import type { MessageKey } from "@/lib/i18n";
@@ -31,7 +32,7 @@ const TABS: { id: Tab; label: MessageKey }[] = [
 ];
 const BEATS = ["hook", "main", "evidence", "reactions", "footage", "outro"] as const;
 const CAPTION_STYLES = ["boxed", "kinetic", "word_highlight"] as const;
-const TARGETS: SkillTarget[] = ["narration_script", "planner", "story_assist", "prompt_edit"];
+const TARGETS: SkillTarget[] = ["narration_script", "planner", "story_assist"];
 /** The skill text one AI step's prompt takes (domain/skills.py MAX_SKILL_PROMPT_CHARS). */
 const SKILL_BUDGET = 6_000;
 
@@ -41,12 +42,14 @@ const row = "flex flex-col gap-2 rounded-[10px] border border-hairline bg-surfac
 
 type Props = {
   client?: TemplatesClient;
-  me: { platform_admin: boolean; workspace_id: string };
+  me: { platform_admin: boolean; workspace_id: string; scopes?: string[] };
   projects: { project_id: string; name: string }[];
   projectId?: string | null;
+  /** Opens the style workshop; with a template id it edits that style. */
+  onOpenWorkshop?: (templateId?: string) => void;
 };
 
-export function TemplatesPage({ client = templatesClient, me, projects, projectId }: Props) {
+export function TemplatesPage({ client = templatesClient, me, projects, projectId, onOpenWorkshop }: Props) {
   const { t } = useLocale();
   const [tab, setTab] = useState<Tab>("templates");
   return (
@@ -65,7 +68,7 @@ export function TemplatesPage({ client = templatesClient, me, projects, projectI
           </button>
         ))}
       </div>
-      {tab === "templates" && <TemplatesTab client={client} projects={projects} projectId={projectId ?? null} />}
+      {tab === "templates" && <TemplatesTab client={client} canWrite={me.scopes?.some((scope) => scope !== "read") ?? false} projects={projects} projectId={projectId ?? null} onOpenWorkshop={onOpenWorkshop} />}
       {tab === "skills" && <SkillsTab client={client} />}
       {tab === "gallery" && <GalleryTab client={client} me={me} />}
     </section>
@@ -87,11 +90,13 @@ function codeOf(error: unknown): string | null {
 // --- templates --------------------------------------------------------------------------------
 
 function bodyOf(template: StyleTemplateView): StyleTemplateBody {
-  const { name, description, beats, cuts, captions, narration } = template;
-  return { name, description, beats, cuts, captions, narration, origin: template.origin === "prompt" ? "prompt" : "custom" };
+  const { name, description, rules, beats, cuts, captions, narration } = template;
+  // A slot goes back as its source alone; its status and probe belong to the server.
+  const slots = Object.fromEntries(Object.entries(template.slots ?? {}).map(([slot, module]) => [slot, { source: module.source }]));
+  return { name, description, rules, slots, beats, cuts, captions, narration, origin: template.origin === "prompt" ? "prompt" : "custom" };
 }
 
-function TemplatesTab({ client, projects, projectId }: { client: TemplatesClient; projects: Props["projects"]; projectId: string | null }) {
+function TemplatesTab({ client, canWrite, projects, projectId, onOpenWorkshop }: { client: TemplatesClient; canWrite: boolean; projects: Props["projects"]; projectId: string | null; onOpenWorkshop?: Props["onOpenWorkshop"] }) {
   const { t } = useLocale();
   const [templates, setTemplates] = useState<StyleTemplateView[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -111,7 +116,10 @@ function TemplatesTab({ client, projects, projectId }: { client: TemplatesClient
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-ink">{t("templates.subtitle")}</p>
-        <Button onClick={() => setGenerating(true)}>{t("templates.generate.open")}</Button>
+        <div className="flex flex-wrap gap-2">
+          {onOpenWorkshop && <Button variant="outline" onClick={() => onOpenWorkshop()}>{t("templates.workshop.open")}</Button>}
+          <Button onClick={() => setGenerating(true)}>{t("templates.generate.open")}</Button>
+        </div>
       </div>
       {failed && <Notice>{t("templates.error.load")}</Notice>}
       {templates === null && !failed ? <Skeleton rows={3} /> : (
@@ -127,11 +135,13 @@ function TemplatesTab({ client, projects, projectId }: { client: TemplatesClient
               <p className="text-xs text-faint">{t(`templates.caption.${template.captions.style}` as MessageKey)}</p>
               <div className="flex flex-wrap gap-2">
                 {template.editable && <Button variant="outline" onClick={() => setEditing({ template, create: false })}>{t("templates.edit")}</Button>}
+                {template.editable && onOpenWorkshop && <Button variant="outline" onClick={() => onOpenWorkshop(template.template_id)}>{t("templates.promptEdit")}</Button>}
                 <Button variant="outline" onClick={() => void client.duplicateTemplate(template.template_id).then(add, () => setFailed(true))}>
                   {t("templates.duplicate")}
                 </Button>
                 {template.editable && <Button variant="ghost" onClick={() => setArchiving(template)}>{t("templates.archive")}</Button>}
               </div>
+              {template.editable && <SlotReview template={template} client={client} canWrite={canWrite} onChanged={replace} />}
             </li>
           ))}
         </ul>
@@ -425,7 +435,9 @@ function SkillsTab({ client }: { client: TemplatesClient }) {
               </div>
               {skill.description && <p className="text-sm text-muted-ink">{skill.description}</p>}
               <div className="flex flex-wrap gap-2">
-                {(skill.targets ?? []).map((target) => <Badge key={target}>{t(`skills.target.${target}` as MessageKey)}</Badge>)}
+                {(skill.targets ?? []).map((target) => (
+                  <Badge key={target}>{t(`skills.target.${target}` as MessageKey)}{target === "prompt_edit" && ` (${t("skills.parked")})`}</Badge>
+                ))}
                 {skill.creator_credit && <Badge>{t("gallery.credit", { credit: skill.creator_credit })}</Badge>}
               </div>
               <div className="flex flex-wrap gap-2">
@@ -539,7 +551,8 @@ function SkillForm({ client, skill, onClose, onSaved }: { client: TemplatesClien
 
   async function submit() {
     setError(null);
-    const body = { name, description, instructions, targets: TARGETS.filter((target) => targets.includes(target)) };
+    const body = { name, description, instructions, targets: [...TARGETS.filter((target) => targets.includes(target)), ...(skill?.targets ?? []).filter((target) => !TARGETS.includes(target))] };
+    // A parked target (prompt_edit) is no longer offered but stays on an installed skill.
     try {
       onSaved(skill ? await client.patchSkill(skill.skill_id, body) : await client.createSkill(body));
     } catch (failure) {
@@ -678,10 +691,10 @@ function AdminReview({ client }: { client: TemplatesClient }) {
   const [candidates, setCandidates] = useState<GalleryCandidate[] | null>(null);
   const [credits, setCredits] = useState<Record<string, string>>({});
   const [asked, setAsked] = useState<Record<string, GalleryPublishRequest["status"]>>({});
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<MessageKey | null>(null);
 
   useEffect(() => {
-    client.listCandidates().then(setCandidates, () => setError(true));
+    client.listCandidates().then(setCandidates, () => setError("gallery.error.load"));
   }, [client]);
 
   function request(candidate: GalleryCandidate) {
@@ -691,14 +704,17 @@ function AdminReview({ client }: { client: TemplatesClient }) {
       source_workspace_id: candidate.source_workspace_id,
       source_item_id: candidate.item_id,
       proposed_credit: credit,
-    }).then((made) => setAsked((done) => ({ ...done, [candidate.item_id]: made.status })), () => setError(true));
+    }).then(
+      (made) => setAsked((done) => ({ ...done, [candidate.item_id]: made.status })),
+      (failure) => setError(codeOf(failure) === "style_has_code" ? "gallery.error.styleHasCode" : "gallery.error.load"),
+    );
   }
 
   return (
     <section aria-label={t("gallery.admin")} className="flex flex-col gap-3 rounded-[10px] border border-hairline bg-surface p-4">
       <h3 className="text-base font-semibold text-ink">{t("gallery.admin")}</h3>
       <p className="text-sm text-muted-ink">{t("gallery.admin.body")}</p>
-      {error && <Notice>{t("gallery.error.load")}</Notice>}
+      {error && <Notice>{t(error)}</Notice>}
       {candidates === null && !error ? <Skeleton rows={2} /> : (candidates ?? []).map((candidate) => (
         <div key={`${candidate.kind}:${candidate.source_workspace_id}:${candidate.item_id}`} className="flex flex-wrap items-center gap-2 rounded-md bg-well p-3">
           <Badge>{t(`gallery.kind.${candidate.kind}` as MessageKey)}</Badge>

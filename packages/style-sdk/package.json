@@ -1,0 +1,14 @@
+{
+  "name": "@thoth/style-sdk",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "What a style's slot modules may import: the slot prop types and the Remotion primitives they draw with.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "peerDependencies": {
+    "react": "^19.3.1",
+    "remotion": "4.0.548"
+  }
+}

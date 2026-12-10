@@ -279,3 +279,45 @@ test("only a platform admin sees the review panel and requests publication", asy
   });
   expect(within(panel).getByText("Requested")).toBeTruthy();
 });
+
+test("publish refusal shows the style_has_code copy", async () => {
+  const { TemplatesRequestError } = await import("@/api/templates-skills");
+  const api = client({
+    listCandidates: mock(async () => [{ kind: "style_template", source_workspace_id: "ws_b", item_id: "tpl_x", revision: 1, name: "Coded", description: "" }]),
+    requestPublish: mock(async () => { throw new TemplatesRequestError(409, "style_has_code"); }),
+  });
+  await open(api, { ...{}, me: { platform_admin: true, workspace_id: "ws_a" } } as never);
+  await tab("Gallery");
+  fireEvent.change(screen.getByLabelText("Credit for Coded"), { target: { value: "@me" } });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Request publication" })); });
+  expect(screen.getByText("Styles with code slots can't be shared to the gallery yet.")).toBeTruthy();
+});
+
+test("the workshop opens from a Workshop button and from each editable template", async () => {
+  const onOpenWorkshop = mock((_id?: string) => {});
+  await open(client(), { onOpenWorkshop });
+  expect(within(card("Style A")).queryByRole("button", { name: "Edit with a prompt" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Workshop" }));
+  expect(onOpenWorkshop).toHaveBeenLastCalledWith();
+  fireEvent.click(within(card("Radio Malam")).getByRole("button", { name: "Edit with a prompt" }));
+  expect(onOpenWorkshop).toHaveBeenLastCalledWith("tpl_aaaaaaaaaaaaaaaaaaaaaaaa");
+});
+
+test("prompt_edit is no longer a selectable target, and an installed skill that has it shows parked", async () => {
+  const parked = skill("skl_old", "Old Edit", ["prompt_edit" as never]);
+  await open(client({ listSkills: mock(async () => [parked]) }));
+  await tab("Skills");
+  expect(within(card("Old Edit")).getByText("Prompt edit (parked)")).toBeTruthy();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "New skill" })); });
+  expect(screen.queryByRole("checkbox", { name: "Prompt edit" })).toBeNull();
+  expect(screen.getAllByRole("checkbox")).toHaveLength(3);
+});
+
+test("saving a skill keeps its parked prompt_edit target", async () => {
+  const parked = skill("skl_old", "Old Edit", ["planner", "prompt_edit"] as never);
+  const api = await open(client({ listSkills: mock(async () => [parked]) }));
+  await tab("Skills");
+  await act(async () => { fireEvent.click(within(card("Old Edit")).getByRole("button", { name: "Edit" })); });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save skill" })); });
+  expect((api.patchSkill.mock.calls[0] as unknown[])[1]).toMatchObject({ targets: ["planner", "prompt_edit"] });
+});

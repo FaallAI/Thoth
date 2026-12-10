@@ -12,7 +12,9 @@
       "remotion": ["./node_modules/remotion"],
       "@remotion/media": ["./node_modules/@remotion/media"],
       "@thoth/remotion-composition": ["../packages/remotion-composition/src/index.ts"],
-      "@thoth/remotion-composition/*": ["../packages/remotion-composition/src/*"]
+      "@thoth/remotion-composition/*": ["../packages/remotion-composition/src/*"],
+      "@thoth/style-sdk": ["../packages/style-sdk/src/index.ts"],
+      "@thoth/style-modules": ["../packages/remotion-composition/src/style-modules-none.ts"]
     }
   }
 }

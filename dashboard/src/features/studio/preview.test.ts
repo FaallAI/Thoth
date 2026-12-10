@@ -93,6 +93,23 @@ test("accepts the server render's own staged static path and nothing beside it",
   }
 });
 
+test("accepts an object URL the isolated preview frame minted, and no other blob", () => {
+  // Plan 2026-12-08, Task 8: the sandboxed frame has an opaque origin, so its object URLs are
+  // blob:null/<uuid>; they name bytes the dashboard handed it and never leave the browser.
+  const minted = "blob:null/fa0c4118-adc5-4989-883c-5cab4bdf7918";
+  expect(safePreviewSource(minted)).toBe(minted);
+  for (const hostile of [
+    "blob:null/",
+    "blob:null/../secret",
+    "blob:null/fa0c4118-adc5-4989-883c-5cab4bdf7918?x=1",
+    "blob:null/fa0c4118-adc5-4989-883c-5cab4bdf7918#x",
+    "blob:http://localhost:8088/fa0c4118-adc5-4989-883c-5cab4bdf7918",
+    "BLOB:null/fa0c4118-adc5-4989-883c-5cab4bdf7918",
+  ]) {
+    expect(safePreviewSource(hostile)).toBeUndefined();
+  }
+});
+
 test("a version 2 document is not mistaken for a version 1 text story", () => {
   const timeline = { ...document, schema_version: 2 } as unknown as EditDocumentV2;
   expect(() => getPlayerConfig(timeline)).not.toThrow();

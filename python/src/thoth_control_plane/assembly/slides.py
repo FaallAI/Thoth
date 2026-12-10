@@ -1,8 +1,9 @@
 """Carousel photo slides read for text and objects (spec 2026-12-01).
 
 Local RapidOCR reads each slide's text; the vision model, a batch of slides per request, names
-the objects and sums each slide up. Without vision, or when it fails or answers for slides it
-was not sent, a slide keeps its OCR text with no objects or summary.
+the objects, sums each slide up and marks a title card or an end card. Without vision, or when
+it fails or answers for slides it was not sent, a slide keeps its OCR text with no objects or
+summary, and only the OCR headline rule can mark it a cover.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from typing import Literal
 
 from thoth_control_plane.assembly.models import MediaRef, SlideReading
 from thoth_control_plane.assembly.ports import SlideDescription, SlideVisionReader, TextReader
+from thoth_control_plane.attribution.matching import TextBox
 from thoth_control_plane.attribution.ports import Frame
 
 logger = logging.getLogger(__name__)
@@ -26,6 +28,12 @@ MAX_OBJECTS = 20
 MAX_OBJECT_CHARS = 60
 MAX_SUMMARY_CHARS = 500
 JPEG_MAGIC = b"\xff\xd8"
+# A headline cover (operator, 2026-12-10): headline lines run about 0.09 of the slide's height
+# across most of its width; a screenshot's text stays under 0.045 (measured on
+# instagram.com/p/DgwF3VDnY6E). A sign in the photo is tall but narrow.
+COVER_LINE_HEIGHT = 0.06
+COVER_LINE_WIDTH = 0.5
+COVER_MIN_LINES = 2
 Candidate = tuple[int, Literal["input", "original"], MediaRef]
 
 
@@ -53,14 +61,27 @@ def _load(root: Path, ref: MediaRef) -> bytes | None:
     return _jpeg(path.read_bytes())
 
 
-async def _ocr(text: TextReader, jpeg: bytes) -> str:
+def is_cover(boxes: Sequence[TextBox]) -> bool:
+    """Two or more large, wide lines of text: a headline written over the slide."""
+    large = [
+        box
+        for box in boxes
+        if box.text.strip()
+        and box.bottom - box.top >= COVER_LINE_HEIGHT
+        and box.right - box.left >= COVER_LINE_WIDTH
+    ]
+    return len(large) >= COVER_MIN_LINES
+
+
+async def _ocr(text: TextReader, jpeg: bytes) -> tuple[str, bool]:
+    """The slide's text lines and whether they make a headline cover."""
     try:
         boxes = await text.read(Frame(0.0, jpeg))
     except Exception:
         logger.warning("carousel slide OCR unavailable; the slide keeps no text")
-        return ""
+        return "", False
     lines = dict.fromkeys(box.text.strip() for box in boxes if box.text.strip())
-    return "\n".join(lines)[:MAX_OCR_CHARS]
+    return "\n".join(lines)[:MAX_OCR_CHARS], is_cover(boxes)
 
 
 async def _describe(
@@ -97,7 +118,9 @@ async def analyze_carousel_slides(
             for position, answer in (await _describe(vision, batch)).items():
                 described[start + position - 1] = answer
     readings: list[SlideReading] = []
-    for ((index, source, ref), _), ocr_text, answer in zip(loaded, texts, described, strict=True):
+    for ((index, source, ref), _), (ocr_text, cover), answer in zip(
+        loaded, texts, described, strict=True
+    ):
         objects = [item.strip()[:MAX_OBJECT_CHARS] for item in (answer.objects if answer else [])]
         readings.append(
             SlideReading(
@@ -107,6 +130,9 @@ async def analyze_carousel_slides(
                 ocr_text=ocr_text,
                 objects=[item for item in objects if item][:MAX_OBJECTS],
                 summary=(answer.summary.strip() if answer else "")[:MAX_SUMMARY_CHARS],
+                # Vision reads what a slide is for; without it, only large headline lines count.
+                cover=answer.cover if answer else cover,
+                closing=answer.closing if answer else False,
             )
         )
     return readings

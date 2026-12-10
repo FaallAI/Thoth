@@ -105,6 +105,9 @@ api_key.txt
 # parity gate renders. Must survive the *.mp4 / *.wav rules above.
 !packages/remotion-composition/releases/**
 
+# The style probe's fixture media (plan 2026-12-08, Task 5).
+!packages/remotion-composition/probes/*/assets/**
+
 # Committed attribution frames: real repost/original frames the ORB matcher test reads.
 !python/tests/fixtures/attribution/frames/**
 

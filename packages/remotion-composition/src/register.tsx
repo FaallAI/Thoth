@@ -9,7 +9,9 @@
 import { Composition, registerRoot } from "remotion";
 import type { CalculateMetadataFunction } from "remotion";
 
-import { AdvancedTimelineComposition, COMPOSITION_ID, type PreviewSources } from "./index";
+import { STYLE_MODULES } from "@thoth/style-modules";
+
+import { AdvancedTimelineComposition, COMPOSITION_ID, StyleSlotsProvider, type PreviewSources } from "./index";
 import type { EditDocumentV2 } from "./timeline";
 
 export type RenderProps = {
@@ -36,11 +38,20 @@ export const calculateMetadata: CalculateMetadataFunction<RenderProps> = ({ prop
   durationInFrames: props.document.canvas.duration_in_frames,
 });
 
+/** The composition inside the style's modules: the bundle's own, none unless a style was staged. */
+function StyledComposition(props: RenderProps) {
+  return (
+    <StyleSlotsProvider modules={STYLE_MODULES}>
+      <AdvancedTimelineComposition {...props} />
+    </StyleSlotsProvider>
+  );
+}
+
 export function RenderRoot() {
   return (
     <Composition
       id={COMPOSITION_ID}
-      component={AdvancedTimelineComposition}
+      component={StyledComposition}
       defaultProps={{ document: PLACEHOLDER_DOCUMENT }}
       width={PLACEHOLDER_DOCUMENT.canvas.width}
       height={PLACEHOLDER_DOCUMENT.canvas.height}

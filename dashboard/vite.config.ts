@@ -14,6 +14,7 @@ export default defineConfig({
         __dirname,
         "../packages/remotion-composition/src",
       ),
+      "@thoth/style-sdk": path.resolve(__dirname, "../packages/style-sdk/src"),
     },
     // The shared composition lives outside this app, so Remotion and React must
     // still resolve to this app's single copy of each.

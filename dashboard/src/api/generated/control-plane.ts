@@ -1793,6 +1793,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/styles/harness/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Harness Estimate */
+        post: operations["harness_estimate_api_v1_styles_harness_estimate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/styles/harness/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Harness Models */
+        get: operations["harness_models_api_v1_styles_harness_models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/styles/harness/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Harness Start */
+        post: operations["harness_start_api_v1_styles_harness_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/styles/harness/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Harness Run */
+        get: operations["harness_run_api_v1_styles_harness_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/styles/harness/runs/{run_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Harness Cancel */
+        post: operations["harness_cancel_api_v1_styles_harness_runs__run_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/styles/{template_id}": {
         parameters: {
             query?: never;
@@ -1815,6 +1900,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/styles/{template_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Slots
+         * @description Run the static gate over the given sources; nothing is saved.
+         *
+         *     With `revision`, the body names no modules and the gate runs over that revision's approved
+         *     slots: what a render of a draft that applied it carries (Studio's preview, task 8).
+         */
+        post: operations["check_slots_api_v1_styles__template_id__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/styles/{template_id}/duplicate": {
         parameters: {
             query?: never;
@@ -1826,6 +1934,80 @@ export interface paths {
         put?: never;
         /** Duplicate Template */
         post: operations["duplicate_template_api_v1_styles__template_id__duplicate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/styles/{template_id}/harness/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Harness Runs */
+        get: operations["harness_runs_api_v1_styles__template_id__harness_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/styles/{template_id}/slots/{slot}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Slot */
+        post: operations["approve_slot_api_v1_styles__template_id__slots__slot__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/styles/{template_id}/slots/{slot}/probe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Probe Slot
+         * @description Render the revision's modules in the sandbox; saves a revision with the outcome.
+         */
+        post: operations["probe_slot_api_v1_styles__template_id__slots__slot__probe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/styles/{template_id}/slots/{slot}/probe/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Probe Evidence
+         * @description A clip or still the slot's probe stored; the caller's own workspace only.
+         */
+        get: operations["probe_evidence_api_v1_styles__template_id__slots__slot__probe__name__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2609,6 +2791,13 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** CheckSlotsRequest */
+        CheckSlotsRequest: {
+            /** Modules */
+            modules?: {
+                [key: string]: string;
+            };
+        };
         /** CheckoutRequest */
         CheckoutRequest: {
             /** Plan Id */
@@ -2801,6 +2990,15 @@ export interface components {
              * @enum {string}
              */
             origin: "custom" | "prompt";
+            /**
+             * Rules
+             * @default
+             */
+            rules: string;
+            /** Slots */
+            slots?: {
+                [key: string]: components["schemas"]["SlotSource"];
+            };
         };
         /** CreateToken */
         CreateToken: {
@@ -3245,6 +3443,21 @@ export interface components {
              */
             status: "pending" | "approved" | "declined";
         };
+        /** GateError */
+        GateError: {
+            /**
+             * Line
+             * @default 0
+             */
+            line: number;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /** Rule */
+            rule: string;
+        };
         /**
          * GlancePeaks
          * @description The loudest sample of each stretch of the track, from its start.
@@ -3275,6 +3488,101 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HarnessEstimate */
+        HarnessEstimate: {
+            /**
+             * Default Cap Usd
+             * @default 5
+             */
+            default_cap_usd: number;
+            /** Estimate Usd */
+            estimate_usd: number;
+            /**
+             * Max Cap Usd
+             * @default 50
+             */
+            max_cap_usd: number;
+            /**
+             * Min Cap Usd
+             * @default 0.5
+             */
+            min_cap_usd: number;
+        };
+        /** HarnessEstimateRequest */
+        HarnessEstimateRequest: {
+            /** Base Template Id */
+            base_template_id?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "create" | "edit";
+            /** Model Id */
+            model_id: string;
+            /** Prompt */
+            prompt: string;
+            /** Provider Id */
+            provider_id: string;
+            /** Template Id */
+            template_id?: string | null;
+        };
+        /**
+         * HarnessEvent
+         * @description One line of a run's log.
+         */
+        HarnessEvent: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "message" | "tool" | "check" | "probe" | "critique" | "saved" | "error" | "finish";
+            /** Revision */
+            revision?: number | null;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+        };
+        /** HarnessModel */
+        HarnessModel: {
+            /** Label */
+            label: string;
+            /** Model Id */
+            model_id: string;
+            /** Provider Id */
+            provider_id: string;
+        };
+        /** HarnessRunRequest */
+        HarnessRunRequest: {
+            /** Base Template Id */
+            base_template_id?: string | null;
+            /**
+             * Cap Usd
+             * @default 5
+             */
+            cap_usd: number;
+            /** Confirmed Estimate Usd */
+            confirmed_estimate_usd: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "create" | "edit";
+            /** Model Id */
+            model_id: string;
+            /** Prompt */
+            prompt: string;
+            /** Provider Id */
+            provider_id: string;
+            /** Template Id */
+            template_id?: string | null;
         };
         /** Inbox */
         Inbox: {
@@ -3826,6 +4134,23 @@ export interface components {
             /** Usd Per Unit */
             usd_per_unit: number;
         };
+        /** ProbeEvidence */
+        ProbeEvidence: {
+            /** Clip Location */
+            clip_location: string;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /**
+             * Rendered At
+             * Format: date-time
+             */
+            rendered_at: string;
+            /** Still Locations */
+            still_locations: string[];
+        };
         /** Project */
         Project: {
             /**
@@ -3916,7 +4241,7 @@ export interface components {
         /** PromptModelDefinition */
         PromptModelDefinition: {
             /** Capabilities */
-            capabilities: ("improve" | "translate")[];
+            capabilities: ("improve" | "translate" | "style_harness")[];
             /** Label */
             label: string;
             /** Max Input Chars */
@@ -5170,6 +5495,45 @@ export interface components {
             /** Source From Frame */
             source_from_frame: number;
         };
+        /** SlotCheck */
+        SlotCheck: {
+            /** Errors */
+            errors?: components["schemas"]["GateError"][] | null;
+            /** Ok */
+            ok: boolean;
+            /** Preview Js */
+            preview_js?: string | null;
+        };
+        /**
+         * SlotModule
+         * @description A hand-written Remotion module for one slot; real renders use it only once approved.
+         */
+        SlotModule: {
+            /**
+             * Gate Errors
+             * @default []
+             */
+            gate_errors: string[];
+            probe?: components["schemas"]["ProbeEvidence"] | null;
+            /** Sha256 */
+            sha256: string;
+            /** Source */
+            source: string;
+            /**
+             * Status
+             * @default draft
+             * @enum {string}
+             */
+            status: "draft" | "probed" | "approved" | "failed";
+        };
+        /**
+         * SlotSource
+         * @description A slot in a request: the source only. Status and probe belong to the service.
+         */
+        SlotSource: {
+            /** Source */
+            source: string;
+        };
         /** SourceAccount */
         SourceAccount: {
             /** Cookie Names */
@@ -5711,6 +6075,76 @@ export interface components {
             summary: components["schemas"]["StyleSummary"];
             template: components["schemas"]["StyleTemplate"];
         };
+        /** StyleHarnessRun */
+        StyleHarnessRun: {
+            /** Base Revision */
+            base_revision: number;
+            /** Cap Usd */
+            cap_usd: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Estimate Usd */
+            estimate_usd: number;
+            /**
+             * Events
+             * @default []
+             */
+            events: components["schemas"]["HarnessEvent"][];
+            /** Failure Code */
+            failure_code?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "create" | "edit";
+            /** Model Id */
+            model_id: string;
+            /** Preview */
+            preview?: {
+                [key: string]: string;
+            };
+            /** Prompt */
+            prompt: string;
+            /** Provider Id */
+            provider_id: string;
+            /** Result Revision */
+            result_revision?: number | null;
+            /**
+             * Rounds
+             * @default 0
+             */
+            rounds: number;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Spent Usd
+             * @default 0
+             */
+            spent_usd: number;
+            /**
+             * Status
+             * @default running
+             * @enum {string}
+             */
+            status: "running" | "finished" | "stopped_cap" | "failed" | "cancelled";
+            /**
+             * Summary
+             * @default
+             */
+            summary: string;
+            /** Template Id */
+            template_id: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Workspace Id */
+            workspace_id: string;
+        };
         /** StylePreset */
         StylePreset: {
             /** Description */
@@ -5747,6 +6181,12 @@ export interface components {
         };
         /** StyleTemplate */
         StyleTemplate: {
+            /**
+             * Authored By
+             * @default user
+             * @enum {string}
+             */
+            authored_by: "harness" | "operator_path" | "user";
             /** Beats */
             beats: {
                 [key: string]: components["schemas"]["BeatLook"];
@@ -5771,6 +6211,15 @@ export interface components {
             origin: "built_in" | "custom" | "prompt" | "gallery";
             /** Revision */
             revision: number;
+            /**
+             * Rules
+             * @default
+             */
+            rules: string;
+            /** Slots */
+            slots?: {
+                [key: string]: components["schemas"]["SlotModule"];
+            };
             /** Source Gallery Id */
             source_gallery_id?: string | null;
             /** Source Gallery Version */
@@ -5780,6 +6229,12 @@ export interface components {
         };
         /** StyleTemplateView */
         StyleTemplateView: {
+            /**
+             * Authored By
+             * @default user
+             * @enum {string}
+             */
+            authored_by: "harness" | "operator_path" | "user";
             /** Beats */
             beats: {
                 [key: string]: components["schemas"]["BeatLook"];
@@ -5809,6 +6264,15 @@ export interface components {
             origin: "built_in" | "custom" | "prompt" | "gallery";
             /** Revision */
             revision: number;
+            /**
+             * Rules
+             * @default
+             */
+            rules: string;
+            /** Slots */
+            slots?: {
+                [key: string]: components["schemas"]["SlotModule"];
+            };
             /** Source Gallery Id */
             source_gallery_id?: string | null;
             /** Source Gallery Version */
@@ -6281,6 +6745,15 @@ export interface components {
             /** Name */
             name: string;
             narration: components["schemas"]["NarrationRules"];
+            /**
+             * Rules
+             * @default
+             */
+            rules: string;
+            /** Slots */
+            slots?: {
+                [key: string]: components["schemas"]["SlotSource"];
+            };
         };
         /**
          * UpgradeTimelineRequest
@@ -11096,6 +11569,173 @@ export interface operations {
             };
         };
     };
+    harness_estimate_api_v1_styles_harness_estimate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HarnessEstimateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HarnessEstimate"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    harness_models_api_v1_styles_harness_models_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HarnessModel"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    harness_start_api_v1_styles_harness_runs_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HarnessRunRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StyleHarnessRun"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    harness_run_api_v1_styles_harness_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StyleHarnessRun"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    harness_cancel_api_v1_styles_harness_runs__run_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StyleHarnessRun"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_template_api_v1_styles__template_id__get: {
         parameters: {
             query?: never;
@@ -11197,6 +11837,61 @@ export interface operations {
             };
         };
     };
+    check_slots_api_v1_styles__template_id__check_post: {
+        parameters: {
+            query?: {
+                revision?: number | null;
+            };
+            header?: {
+                Authorization?: string | null;
+            };
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckSlotsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: components["schemas"]["SlotCheck"];
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The sandbox is taken (style_probe_busy) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No sandbox (style_probe_unavailable) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     duplicate_template_api_v1_styles__template_id__duplicate_post: {
         parameters: {
             query?: never;
@@ -11217,6 +11912,157 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StyleTemplateView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    harness_runs_api_v1_styles__template_id__harness_runs_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StyleHarnessRun"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_slot_api_v1_styles__template_id__slots__slot__approve_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path: {
+                template_id: string;
+                slot: "caption" | "heading" | "emphasis" | "transition" | "background";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StyleTemplateView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    probe_slot_api_v1_styles__template_id__slots__slot__probe_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path: {
+                template_id: string;
+                slot: "caption" | "heading" | "emphasis" | "transition" | "background";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StyleTemplateView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The sandbox is taken (style_probe_busy) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No sandbox (style_probe_unavailable) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    probe_evidence_api_v1_styles__template_id__slots__slot__probe__name__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path: {
+                template_id: string;
+                slot: "caption" | "heading" | "emphasis" | "transition" | "background";
+                name: "clip.mp4" | "still-0.png" | "still-1.png" | "still-2.png" | "still-3.png" | "still-4.png";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
+                    "video/mp4": unknown;
                 };
             };
             /** @description Validation Error */

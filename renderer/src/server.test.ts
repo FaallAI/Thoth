@@ -1,4 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { ArtifactUnavailable } from "./artifact-root";
 import type { RendererConfig } from "./config";
@@ -60,6 +64,8 @@ function harness(
     olderControlPlane?: boolean;
     /** The execution's clock; the default never moves. */
     now?: () => Date;
+    /** A real directory for the job's temporary files, for tests that stage style modules. */
+    tempRoot?: string;
   } = {},
 ) {
   const events: RenderEvent[] = [];
@@ -168,7 +174,7 @@ function harness(
         }
       },
       assetsDirectory: (job: string) => `/srv/artifacts/work/${job}/assets`,
-      bundleDirectory: (job: string) => `/srv/artifacts/temp/${job}/bundle`,
+      bundleDirectory: (job: string) => `${options.tempRoot ?? "/srv/artifacts/temp"}/${job}/bundle`,
       temporaryOutput: (job: string) => `/srv/artifacts/temp/${job}/output.mp4`,
       removeTemporaryOutput: async (job: string) => {
         if (options.removeError) {
@@ -951,5 +957,54 @@ describe("the renderer's transfers stop with the render", () => {
 
     expect(subject.trace).toContain("fetch-signal");
     expect(subject.trace).toContain("upload-signal");
+  });
+});
+
+describe("the style modules a render bundles", () => {
+  const sha256 = (source: string) => createHash("sha256").update(source, "utf8").digest("hex");
+  const styled = (source: string) =>
+    testBundle({ style_modules: [{ slot: "caption", sha256: sha256(source), source }] });
+
+  async function inTemp(action: (root: string) => Promise<void>): Promise<void> {
+    const root = await mkdtemp(join(tmpdir(), "thoth-render-style-"));
+    try {
+      await action(root);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  }
+
+  test("a bundle without modules hands the engine no staged directory", async () => {
+    const subject = harness();
+    await run(subject);
+
+    expect(subject.requests[0]!.styleModulesDir).toBeNull();
+  });
+
+  test("re-gates and stages each module next to the job's bundle directory", async () => {
+    await inTemp(async (root) => {
+      const caption = "export default function Caption() {\n  return null;\n}\n";
+      const subject = harness({ bundle: styled(caption), tempRoot: root });
+      await run(subject);
+
+      const dir = join(root, "rj_001", "style-modules");
+      expect(subject.requests[0]!.styleModulesDir).toBe(join(root, "rj_001", "bundle", "..", "style-modules"));
+      expect(await readFile(join(dir, "caption.tsx"), "utf8")).toBe(caption);
+      expect(statuses(subject).at(-1)).toBe("completed");
+    });
+  });
+
+  test("a module the gate refuses fails the render before any browser starts", async () => {
+    await inTemp(async (root) => {
+      const subject = harness({
+        bundle: styled('export default function Caption() {\n  fetch("https://x.test");\n  return null;\n}\n'),
+        tempRoot: root,
+      });
+      await run(subject);
+
+      expect(subject.requests).toHaveLength(0);
+      expect(subject.warnings).toContain("style_module_refused");
+      expect(subject.events.at(-1)).toMatchObject({ status: "failed", failure_code: "render_bundle_invalid" });
+    });
   });
 });

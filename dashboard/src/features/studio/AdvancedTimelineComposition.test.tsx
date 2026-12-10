@@ -1,10 +1,11 @@
 /// <reference types="bun-types" />
 
-import { afterEach, expect, mock, test } from "bun:test";
+import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { cleanup, render, screen } from "@testing-library/react";
 import { useEffect, type ReactNode } from "react";
 
 import type { EditDocumentV2 } from "@/api/control-plane";
+import type { StyleModules } from "@thoth/style-sdk";
 import { previewComposition } from "./preview";
 import { applyTimelineOperation } from "./timeline_domain";
 import { typedTimelineDocument } from "./timeline-test-fixtures";
@@ -107,7 +108,7 @@ mock.module("@remotion/media", () => ({
   },
 }));
 
-const { AdvancedTimelineComposition, COMPOSITION_ID, headingFitChars, volumeAt } = await import("@thoth/remotion-composition");
+const { AdvancedTimelineComposition, COMPOSITION_ID, StyleSlotsProvider, headingFitChars, volumeAt } = await import("@thoth/remotion-composition");
 const { RenderRoot } = await import("@thoth/remotion-composition/register");
 
 afterEach(() => {
@@ -301,7 +302,13 @@ test("the browser preview and the server registration share one component and on
   render(<RenderRoot />);
   expect(registrations).toHaveLength(1);
   expect(registrations[0]!.id).toBe(COMPOSITION_ID);
-  expect(registrations[0]!.component).toBe(AdvancedTimelineComposition);
+  // The server wraps the same composition in the style's slot provider (none without a style), so
+  // the two draw the same markup from the same document.
+  const Registered = registrations[0]!.component as typeof AdvancedTimelineComposition;
+  const props = { document: documentV2(), previewSources: SOURCES };
+  const server = render(<Registered {...props} />).container.innerHTML;
+  cleanup();
+  expect(server).toBe(render(<AdvancedTimelineComposition {...props} />).container.innerHTML);
 });
 
 // Remotion validates this at registration, inside the bundle, where the only
@@ -1189,4 +1196,160 @@ test("a card text clip draws a white card", () => {
   const card = screen.getByTestId("text-card") as HTMLElement;
   expect(card.style.backgroundColor).toBe("#ffffff");
   expect(card.textContent).toBe("Siapa yang merintahin?");
+});
+
+// Style slots (plan 2026-12-08, Task 2): with no provider and no module, every layer draws exactly
+// as it did before the slots existed. The digests were captured from the composition before the
+// slot wiring, drawing the effects-v1 capsule with every clip mounted at one clip-relative frame.
+const EFFECTS_V1_DIGESTS: Record<number, string> = {
+  0: "e379f6ded8420bea42746fe92ae58dc2ed809ba8e6718a0b812075c7c15eb4e8",
+  20: "fa0dd6db11ad03a186ea01ad9b2521d6b18d813932ab47b82afcab0ba4788407",
+  40: "5930c4565cd528ec21608e5bfd57611d8ce4ea95ea01cac43020cb4dd9a7f2f4",
+  60: "fb3b6e0414c6c055d443e90d7c3e63ee96f04ab9d590a1bbdd1211b04bbe660d",
+  90: "fb3b6e0414c6c055d443e90d7c3e63ee96f04ab9d590a1bbdd1211b04bbe660d",
+};
+
+test("without a provider every clip renders as today", async () => {
+  const { createHash } = await import("node:crypto");
+  const document = (await Bun.file(
+    new URL("../../../../packages/remotion-composition/releases/effects-v1/document.json", import.meta.url),
+  ).json()) as EditDocumentV2;
+  const sources = Object.fromEntries((document.asset_refs ?? []).map((ref) => [ref.asset_id, `/public/${ref.asset_id}.bin`]));
+  const digests: Record<number, string> = {};
+  for (const frame of Object.keys(EFFECTS_V1_DIGESTS).map(Number)) {
+    currentFrame.value = frame;
+    const { container, unmount } = render(<AdvancedTimelineComposition document={document} previewSources={sources} />);
+    digests[frame] = createHash("sha256").update(container.innerHTML).digest("hex");
+    unmount();
+  }
+  expect(digests).toEqual(EFFECTS_V1_DIGESTS);
+});
+
+const slotCaption: StyleModules = { caption: ({ text }) => <p data-testid="slot-caption">{text}</p> };
+
+test("a caption module replaces the cue look", () => {
+  render(
+    <StyleSlotsProvider modules={slotCaption}>
+      <AdvancedTimelineComposition document={captionDocument("boxed")} previewSources={TYPED_SOURCES} />
+    </StyleSlotsProvider>,
+  );
+  expect(screen.getByTestId("slot-caption").textContent).toBe("Kok bisa ya? Siapa yang merintahin?");
+  expect(screen.queryByTestId("caption-cue")).toBeNull();
+});
+
+test("a throwing caption module falls back to the built-in cue", () => {
+  const warn = spyOn(console, "warn").mockImplementation(() => undefined);
+  const error = spyOn(console, "error").mockImplementation(() => undefined);
+  const Broken = () => {
+    throw new Error("module failed");
+  };
+  render(
+    <StyleSlotsProvider modules={{ caption: Broken }}>
+      <AdvancedTimelineComposition document={captionDocument("boxed")} previewSources={TYPED_SOURCES} />
+    </StyleSlotsProvider>,
+  );
+  expect(screen.getByTestId("caption-cue").textContent).toBe("Kok bisa ya? Siapa yang merintahin?");
+  expect(warn.mock.calls.filter(([name]) => name === "style_slot_failed")).toEqual([["style_slot_failed", "caption"]]);
+  warn.mockRestore();
+  error.mockRestore();
+});
+
+test("a slot that falls back is reported to the provider's listener, with its name only", () => {
+  // Task 8: the isolated preview frame tells Studio a slot fell back; the render passes no listener.
+  const error = spyOn(console, "error").mockImplementation(() => undefined);
+  const warn = spyOn(console, "warn").mockImplementation(() => undefined);
+  const failed: unknown[][] = [];
+  const Broken = () => {
+    throw new Error("module failed with a long message that must never travel");
+  };
+  render(
+    <StyleSlotsProvider modules={{ caption: Broken }} onSlotFailed={(...args: unknown[]) => failed.push(args)}>
+      <AdvancedTimelineComposition document={captionDocument("boxed")} previewSources={TYPED_SOURCES} />
+    </StyleSlotsProvider>,
+  );
+  expect(screen.getByTestId("caption-cue").textContent).toBe("Kok bisa ya? Siapa yang merintahin?");
+  expect(failed).toEqual([["caption"]]);
+  warn.mockRestore();
+  error.mockRestore();
+});
+
+/** Two video clips meeting on frame 30: a hard cut. */
+function cutDocument() {
+  const document = typedTimelineDocument();
+  const [first, next] = ["clip_a", "clip_b"].map((id) => document.clips!.find((clip) => clip.clip_id === id)!);
+  first!.duration_in_frames = 30;
+  Object.assign(next!, { from_frame: 30, duration_in_frames: 30 });
+  return document;
+}
+
+const slotTransition: StyleModules = {
+  transition: ({ progress, side, children }) => (
+    <div data-testid="slot-transition" data-side={side} data-progress={progress}>
+      {children}
+    </div>
+  ),
+};
+
+test("transition animates only the window around a hard cut and rests elsewhere", () => {
+  const document = cutDocument();
+  const seen = (frame: number) => {
+    currentFrame.value = frame;
+    const { unmount } = render(
+      <StyleSlotsProvider modules={slotTransition}>
+        <AdvancedTimelineComposition document={document} previewSources={TYPED_SOURCES} />
+      </StyleSlotsProvider>,
+    );
+    const wrapped = screen.queryAllByTestId("slot-transition").map((node) => [node.dataset.side, Number(node.dataset.progress)]);
+    unmount();
+    return wrapped;
+  };
+  // Frames are clip-relative: clip_a is out over 22..29, clip_b is in over 0..7. Outside, a module
+  // rests where it is invisible: out at 0 before its window, in at 1 after it.
+  expect(seen(21)).toEqual([["out", 0], ["in", 1]]);
+  expect(seen(22)).toEqual([["out", 0], ["in", 1]]);
+  expect(seen(29)).toEqual([["out", 1], ["in", 1]]);
+  expect(seen(0)).toEqual([["out", 0], ["in", 0]]);
+  expect(seen(7)).toEqual([["out", 0], ["in", 1]]);
+  expect(seen(8)).toEqual([["out", 0], ["in", 1]]);
+  // A module never moves a clip: the sequences carry the document's own timing.
+  currentFrame.value = 0;
+  render(
+    <StyleSlotsProvider modules={slotTransition}>
+      <AdvancedTimelineComposition document={document} previewSources={TYPED_SOURCES} />
+    </StyleSlotsProvider>,
+  );
+  const timing = (name: string) => {
+    const node = screen.getAllByTestId("sequence").find((sequence) => sequence.dataset.name === name)!;
+    return [node.dataset.from, node.dataset.duration];
+  };
+  expect(timing("clip_a")).toEqual(["0", "30"]);
+  expect(timing("clip_b")).toEqual(["30", "30"]);
+});
+
+test("the media never remounts when a transition window opens or closes", () => {
+  const document = cutDocument();
+  const tree = () => (
+    <StyleSlotsProvider modules={slotTransition}>
+      <AdvancedTimelineComposition document={document} previewSources={TYPED_SOURCES} />
+    </StyleSlotsProvider>
+  );
+  currentFrame.value = 21;
+  const view = render(tree());
+  const mounted = mediaProps.mounts;
+  expect(mounted).toBeGreaterThan(0);
+  for (const frame of [22, 29, 30, 37, 38, 3, 8]) {
+    currentFrame.value = frame;
+    view.rerender(tree());
+  }
+  expect(mediaProps.mounts).toBe(mounted);
+});
+
+test("a clip that is not on a hard cut gets no transition", () => {
+  currentFrame.value = 0;
+  render(
+    <StyleSlotsProvider modules={slotTransition}>
+      <AdvancedTimelineComposition document={typedTimelineDocument()} previewSources={TYPED_SOURCES} />
+    </StyleSlotsProvider>,
+  );
+  expect(screen.queryByTestId("slot-transition")).toBeNull();
 });

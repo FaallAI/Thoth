@@ -60,3 +60,6 @@ test
 # The parity reference image builds from the tracked release capsule, whose
 # media are repository fixtures rather than generated output.
 !packages/remotion-composition/releases/**
+
+# The style probe renders its own small fixture, media included (plan 2026-12-08).
+!packages/remotion-composition/probes/*/assets/**

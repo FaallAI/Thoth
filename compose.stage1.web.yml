@@ -9,6 +9,10 @@ services:
         condition: service_healthy
     environment:
       THOTH_SITE_ADDRESS: ${THOTH_SITE_ADDRESS:-:8088}
+      # The style preview frame (plan 2026-12-08, Task 8): the dashboard may frame it, and only the
+      # dashboard may embed it. The image bakes the same two values in at build (Dockerfile.web).
+      THOTH_SITE_ORIGIN: ${THOTH_SITE_ORIGIN:-http://localhost:8088}
+      THOTH_PREVIEW_FRAME_ORIGIN: ${THOTH_PREVIEW_FRAME_ORIGIN:-http://127.0.0.1:8089}
     read_only: true
     tmpfs:
       - /data:uid=10001,gid=10001,mode=0700
@@ -16,6 +20,7 @@ services:
     cap_drop: [ALL]
     ports:
       - "127.0.0.1:${THOTH_WEB_PORT:-8088}:8088"
+      - "127.0.0.1:${THOTH_PREVIEW_FRAME_PORT:-8089}:8089"
       # A domain deploy sets THOTH_SITE_ADDRESS and binds these to 0.0.0.0:80 and 0.0.0.0:443.
       - "${THOTH_WEB_HTTP_BIND:-127.0.0.1:18080}:8080"
       - "${THOTH_WEB_HTTPS_BIND:-127.0.0.1:18443}:8443"

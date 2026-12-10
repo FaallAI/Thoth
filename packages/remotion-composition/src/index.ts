@@ -13,6 +13,9 @@ export {
   volumeAt,
 } from "./AdvancedTimelineComposition";
 export { safePreviewSource } from "./media";
+// Style slots: a style's hand-written modules, drawn in fixed places (plan 2026-12-08).
+export { SlotBoundary, StyleSlotsProvider, useSlot } from "./style-slots";
+export type { SlotName, SlotProps, StyleModules } from "../../style-sdk/src";
 export { speedPercent } from "./speed";
 // Clip moves, for the composition and for Studio's edits (spec 2026-11-09).
 export { ease, fitMoveList, moveAt, shiftMoves, splitMoves, stretchMoves, type Ease, type Move, type MoveValue } from "./moves";

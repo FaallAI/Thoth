@@ -39,7 +39,7 @@ READER = {"Authorization": "Bearer ws_a:owner:read"}
 def template_body(name: str = "Radio Malam", **changes: Any) -> dict[str, Any]:
     body = BUILT_IN_STYLES["style_a"].model_dump(
         mode="json",
-        exclude={"template_id", "revision", "origin", "source_gallery_id"},
+        exclude={"template_id", "revision", "origin", "source_gallery_id", "authored_by"},
     )
     body.pop("source_gallery_version", None)
     body.pop("creator_credit", None)

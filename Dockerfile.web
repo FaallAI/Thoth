@@ -3,18 +3,25 @@
 FROM oven/bun:1.4.5 AS build
 WORKDIR /src
 COPY packages/remotion-composition packages/remotion-composition
+COPY packages/style-sdk packages/style-sdk
 COPY dashboard/package.json dashboard/bun.lock dashboard/
 RUN cd dashboard && bun install --frozen-lockfile
 COPY dashboard dashboard
-RUN cd dashboard && bun run build
+# The style preview frame's two origins are baked in (plan 2026-12-08, Task 8); compose hands Caddy
+# the same values for the CSP. A different deploy origin needs a rebuild with these args.
+ARG THOTH_SITE_ORIGIN=http://localhost:8088
+ARG THOTH_PREVIEW_FRAME_ORIGIN=http://127.0.0.1:8089
+RUN cd dashboard \
+    && VITE_DASHBOARD_ORIGIN="$THOTH_SITE_ORIGIN" VITE_PREVIEW_FRAME_ORIGIN="$THOTH_PREVIEW_FRAME_ORIGIN" bun run build
 
 FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 COPY deploy/web/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /src/dashboard/dist /srv/dashboard
+COPY --from=build /src/dashboard/dist-frame /srv/frame
 # The official binary carries cap_net_bind_service; every port here is above 1024, so drop it and
 # the container can run with cap_drop: [ALL].
 # The base's own Alpine packages (brotli, curl) take their security fixes here.
 RUN apk upgrade --no-cache \
     && setcap -r /usr/bin/caddy
 USER 10001:10001
-EXPOSE 8088
+EXPOSE 8088 8089

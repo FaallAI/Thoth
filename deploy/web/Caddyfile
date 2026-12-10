@@ -10,7 +10,7 @@
 {$THOTH_SITE_ADDRESS::8088} {
 	encode zstd gzip
 	header {
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; font-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; font-src 'self' data:; frame-src {$THOTH_PREVIEW_FRAME_ORIGIN:http://127.0.0.1:8089}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 		X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
@@ -38,5 +38,57 @@
 		header Cache-Control "no-store"
 		try_files {path} /index.html
 		file_server
+	}
+}
+
+# The isolated style preview frame (plan 2026-12-08, Task 8). It runs model-written slot modules,
+# so this policy is part of the containment: no fetch, XHR or socket beyond its own blob: URLs, no
+# eval or inline script (modules load as blob: scripts), media only as bytes the dashboard hands
+# over, and only the dashboard may embed it. connect-src blob: lets @remotion/media read those
+# bytes back with fetch(), the path renders use (blur fill, frame-exact seeks).
+# The frame cannot reach credentials, other projects or the parent page. CSP does not govern
+# WebRTC or navigation: the frame removes the WebRTC constructors, hides the libraries' internals
+# and rebuilds every tree a module returns (see preview-frame/frame.tsx for what its tests prove).
+# Module code outside those trees (its top level, hooks, effects) is not sanitized; only the style
+# gate stands before it. If it reached a DOM node it could send the draft and media over WebRTC
+# from a fresh realm, or in a URL it navigates to; the dashboard's frame-src names only this
+# origin, so that navigation stays here (the URL can still reach this server's access log).
+# That residual risk rests on the style gate, the probe and slot approval.
+# Studio embeds it with sandbox="allow-scripts" (no allow-same-origin), so its origin is opaque.
+# No style-src 'unsafe-inline': React and Remotion set styles through the CSSOM, which CSP does not
+# govern; the one <style> the Player injects ships as frame.css instead.
+(frame_headers) {
+	header {
+		Content-Security-Policy "default-src 'none'; script-src 'self' blob:; style-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src blob:; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors {$THOTH_SITE_ORIGIN:http://localhost:8088}"
+		# An opaque-origin document loads its module script and fonts in CORS mode. Every file here
+		# is the public static build, so any origin may read it.
+		Access-Control-Allow-Origin "*"
+		Referrer-Policy "no-referrer"
+		X-DNS-Prefetch-Control "off"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+}
+
+:8089 {
+	encode zstd gzip
+	import frame_headers
+	root * /srv/frame
+
+	handle /assets/* {
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	handle {
+		header Cache-Control "no-store"
+		try_files {path} /index.html
+		file_server
+	}
+
+	# Caddy drops the headers above from an error response (a missing asset's 404): set them again.
+	handle_errors {
+		import frame_headers
+		respond "{err.status_code} {err.status_text}"
 	}
 }

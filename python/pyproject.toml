@@ -57,3 +57,5 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/thoth_control_plane"]
+# The style harness skill library is plain markdown inside the package.
+artifacts = ["src/thoth_control_plane/style_skills/*.md"]

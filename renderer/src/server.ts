@@ -11,15 +11,16 @@
  */
 
 import { createHash, timingSafeEqual } from "node:crypto";
+import { join } from "node:path";
 
 import type { DispatchClaim, ExpectedOutput, OutputFacts } from "./artifact-root";
 import { ArtifactPathInvalid, ArtifactUnavailable, RendererArtifactRoot, probeWithFfprobe } from "./artifact-root";
 import type { RendererConfig } from "./config";
-import { loadRendererConfig } from "./config";
-import type { RenderBundleAsset } from "./contracts";
+import { loadProbeConfig, loadRendererConfig, loadRendererMode } from "./config";
+import type { RenderBundleAsset, RenderStyleModule } from "./contracts";
 import { expectedOutputOf, parseRenderBundle } from "./contracts";
 import { ControlPlaneClient, ControlPlaneRejected } from "./control-plane-client";
-import { compositionInputProps, createRemotionEngine } from "./remotion-adapter";
+import { compositionInputProps, createRemotionEngine, stageStyleModules } from "./remotion-adapter";
 
 export type RenderStatus =
   | "preparing"
@@ -69,9 +70,15 @@ export type EngineRequest = {
   readonly outputPath: string;
   readonly compositionId: string;
   readonly inputProps: Record<string, unknown>;
+  /** The staged style modules the bundle aliases, or null for the built-in look. */
+  readonly styleModulesDir: string | null;
   readonly expected: ExpectedOutput;
   readonly onProgress: (progress: EngineProgress) => void;
   readonly signal: AbortSignal;
+  /** The style probe's options; a render job sets neither, and renders as it always did. */
+  readonly scale?: number;
+  /** PNG stills drawn from the same bundle after the clip, one per frame. */
+  readonly stills?: readonly { readonly frame: number; readonly path: string }[];
 };
 
 export type RenderEngine = {
@@ -113,7 +120,8 @@ export type ArtifactPort = {
  */
 export type RendererWarning =
   | "render_event_publish_failed"
-  | "render_temporary_output_cleanup_failed";
+  | "render_temporary_output_cleanup_failed"
+  | "style_module_refused";
 
 export type ExecutionDeps = {
   readonly config: RendererConfig;
@@ -240,6 +248,13 @@ export function createExecution(deps: ExecutionDeps): RendererExecution {
         }
       }
       await deps.artifacts.verifyStagedAssets(renderJobId, bundle.assets);
+      const styleModulesDir = bundle.style_modules.length
+        ? await stageGatedModules(
+            deps,
+            join(deps.artifacts.bundleDirectory(renderJobId), "..", "style-modules"),
+            bundle.style_modules,
+          )
+        : null;
 
       const expected = expectedOutputOf(bundle);
 
@@ -258,6 +273,7 @@ export function createExecution(deps: ExecutionDeps): RendererExecution {
         outputPath: deps.artifacts.temporaryOutput(renderJobId),
         compositionId: bundle.composition_id,
         inputProps: compositionInputProps(bundle),
+        styleModulesDir,
         expected,
         signal,
         onProgress: (progress: EngineProgress) => {
@@ -433,6 +449,29 @@ export function createExecution(deps: ExecutionDeps): RendererExecution {
   };
 }
 
+/**
+ * Re-gate every module the control plane approved, then stage them. A refusal here means the
+ * bundle is not one this renderer trusts, so it fails as `render_bundle_invalid` while preparing.
+ * The gate loads lazily: a render without a style never pays for it.
+ */
+async function stageGatedModules(
+  deps: ExecutionDeps,
+  dir: string,
+  modules: readonly RenderStyleModule[],
+): Promise<string> {
+  const { checkModule } = await import("./style-gate");
+  for (const entry of modules) {
+    // The production image has no TypeScript; the type check ran when the module was approved.
+    const gate = await checkModule(entry.slot, entry.source, { typecheck: false });
+    if (!gate.ok) {
+      deps.warn("style_module_refused");
+      throw new Error("style_module_refused");
+    }
+  }
+  await stageStyleModules(dir, modules);
+  return dir;
+}
+
 function closingEvent(
   stage: Stage,
   error: unknown,
@@ -481,7 +520,8 @@ async function safely(
 
 /** Compare the shared internal credential without revealing its length. */
 export function credentialMatches(expected: string, provided: string | null): boolean {
-  if (provided === null) {
+  // No configured credential matches nothing: an empty one would otherwise accept `Bearer `.
+  if (provided === null || expected === "") {
     return false;
   }
   // Both sides become one 32-byte SHA-256 digest, so the compared width is
@@ -496,11 +536,18 @@ function digest(value: string): Buffer {
 
 const DISPATCH_ROUTE = /^\/internal\/render-jobs\/([^/]+)\/(start|cancel)$/;
 
-function json(status: number, body: unknown): Response {
+export function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
+}
+
+/** Whether a request carries the internal credential as its Bearer token. */
+export function isAuthorized(request: Request, credential: string): boolean {
+  const header = request.headers.get("Authorization");
+  const presented = header?.startsWith("Bearer ") ? header.slice("Bearer ".length) : null;
+  return credentialMatches(credential, presented);
 }
 
 export function createFetchHandler(
@@ -511,9 +558,7 @@ export function createFetchHandler(
     const url = new URL(request.url);
     // Every route, health included, proves it is the control plane first, and
     // every rejection is the same fixed reply whatever was wrong with it.
-    const header = request.headers.get("Authorization");
-    const presented = header?.startsWith("Bearer ") ? header.slice("Bearer ".length) : null;
-    if (!credentialMatches(credential, presented)) {
+    if (!isAuthorized(request, credential)) {
       return json(401, { code: "renderer_unauthorized" });
     }
 
@@ -570,7 +615,11 @@ async function dispatchIdentity(request: Request): Promise<string | null> {
   return dispatchId;
 }
 
-if (import.meta.main) {
+if (import.meta.main && loadRendererMode(process.env) === "probe") {
+  // The sandbox serves only `/check` and `/probe`, and never these render job routes.
+  const { startProbeServer } = await import("./probe-server");
+  startProbeServer(loadProbeConfig(process.env));
+} else if (import.meta.main) {
   const config = loadRendererConfig(process.env);
   const execution = createExecution({
     config,
@@ -589,6 +638,8 @@ if (import.meta.main) {
     port: config.port,
     // The renderer is reachable only on the private network, never published.
     hostname: "0.0.0.0",
+    // Never Bun's development error page, which carries source and paths.
+    development: false,
     fetch: createFetchHandler(execution, config.credential),
   });
 }

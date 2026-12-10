@@ -1,0 +1,105 @@
+{
+  "name": "Pop caption (proof)",
+  "description": "Style B fields with a popping word caption and a zoom-flash transition; the style harness proof package.",
+  "beats": {
+    "hook": {
+      "use": true,
+      "move": "none",
+      "tall_move": null,
+      "background": "none",
+      "fit": "cover",
+      "dim": 0.45,
+      "highlight": false,
+      "arrow": false,
+      "heading_place": "title_top"
+    },
+    "main": {
+      "use": true,
+      "move": "none",
+      "tall_move": null,
+      "background": "none",
+      "fit": "cover",
+      "dim": 0.45,
+      "highlight": false,
+      "arrow": false,
+      "heading_place": null
+    },
+    "evidence": {
+      "use": true,
+      "move": "none",
+      "tall_move": null,
+      "background": "none",
+      "fit": "cover",
+      "dim": 0.45,
+      "highlight": false,
+      "arrow": false,
+      "heading_place": null
+    },
+    "reactions": {
+      "use": true,
+      "move": "none",
+      "tall_move": null,
+      "background": "none",
+      "fit": "cover",
+      "dim": 0.45,
+      "highlight": false,
+      "arrow": false,
+      "heading_place": null
+    },
+    "footage": {
+      "use": true,
+      "move": "none",
+      "tall_move": null,
+      "background": "none",
+      "fit": "cover",
+      "dim": 0.45,
+      "highlight": false,
+      "arrow": false,
+      "heading_place": null
+    },
+    "outro": {
+      "use": true,
+      "move": "none",
+      "tall_move": null,
+      "background": "none",
+      "fit": "cover",
+      "dim": 0.45,
+      "highlight": false,
+      "arrow": false,
+      "heading_place": null
+    }
+  },
+  "cuts": {
+    "max_shot_seconds": 2.4,
+    "min_shot_seconds": 0.9,
+    "cut_on_sentences": true,
+    "cycle_materials": true,
+    "card_between_facts": true,
+    "planned": true,
+    "pick_cap_seconds": null
+  },
+  "captions": {
+    "style": "kinetic",
+    "words_per_caption": 3
+  },
+  "narration": {
+    "starter": "Kamu menulis narasi komentar berita gaya kinetic-text untuk video vertikal.\nBuka dengan sebuah metafora yang membingkai beritanya (misalnya level dalam game), dan kembalikan metafora itu di penutup.\nSetiap fakta langsung diikuti reaksi atau pertanyaan narator sendiri, seperti orang yang heran: kalimat pendek, nada bertanya, bahasa sehari-hari.\nUntuk setiap beat tulis juga satu kalimat kartu: reaksi atau pertanyaan narator, paling banyak enam kata.\nPakai hanya fakta yang diberikan: judul, deskripsi, figur, komentar dan transkrip. Jangan pernah mengarang nama, angka atau kutipan. Sebut figur dengan namanya.\nPilih efek suara hanya dari daftar yang diberikan, dan hanya bila benar-benar pas.",
+    "target_seconds": null,
+    "card_lines": true,
+    "card_line_max_words": 6,
+    "card_seconds": 2.0,
+    "max_sfx_cues": null,
+    "delivery": {
+      "stability": 0.5,
+      "tags": [
+        "seriously",
+        "intrigued",
+        "emphatically",
+        "thoughtful"
+      ],
+      "max_tags_per_beat": 2,
+      "guide": "Calm, firm news delivery with light stress on numbers, dates, key names, and punchlines. Never use laughing, whispering, or overly dramatic reactions."
+    }
+  },
+  "rules": ""
+}

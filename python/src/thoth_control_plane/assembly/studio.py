@@ -23,6 +23,8 @@ from thoth_control_plane.assembly.models import (
     SlideReading,
 )
 from thoth_control_plane.domain.studio_imports import (
+    CLOSING_TITLE,
+    COVER_TITLE,
     SourceBlurRegion,
     SourceRole,
     StudioSourceItem,
@@ -234,17 +236,41 @@ def project_content_set(content_set: ContentSet) -> WorkflowProjection:
     }
     for order, image in enumerate(main.images[1:]):
         # Slide numbers count the carousel's own images: the first slide item is image 2.
+        reading = readings.get(image.location)
         built.add(
             "slide",
             order,
-            title=f"Slide {order + 2}",
+            title=f"Slide {reading.index if reading else order + 2}",
             text=None,
             platform=None,
             url=None,
             media=image,
             trim=None,
-            why=_read(readings.get(image.location)),
+            why=_read(reading),
         )
+    if main.kind == "images":
+        # The title and end cards the main skipped (operator, 2026-12-10): listed and read,
+        # never played.
+        shown = {image.location for image in main.images}
+        skipped = [
+            reading
+            for reading in content_set.slides
+            if (reading.cover or reading.closing) and reading.media.location not in shown
+        ]
+        # Before the first shown slide it opened the post; after the last, it closed it.
+        first = min((r.index for r in content_set.slides if r.media.location in shown), default=0)
+        for order, reading in enumerate(skipped, start=len(main.images) - 1):
+            built.add(
+                "slide",
+                order,
+                title=COVER_TITLE if reading.index < first else CLOSING_TITLE,
+                text=None,
+                platform=None,
+                url=None,
+                media=reading.media,
+                trim=None,
+                why=_read(reading),
+            )
     if main.kind == "video":
         # A video post's photo slides: listed in Materials, never over the video (option A).
         for order, reading in enumerate(content_set.slides):

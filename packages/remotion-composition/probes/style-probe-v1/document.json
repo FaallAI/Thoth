@@ -1,0 +1,214 @@
+{
+  "schema_version": 2,
+  "document_id": "doc_style_probe_v1",
+  "project_id": "project_style_probe",
+  "revision": 1,
+  "template": {
+    "template_id": "vertical_text_story",
+    "version": 1
+  },
+  "canvas": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "duration_in_frames": 180
+  },
+  "scenes": [
+    {
+      "scene_id": "scene_title",
+      "role": "title",
+      "start_frame": 0,
+      "duration_in_frames": 56,
+      "clip_ids": [
+        "clip_heading"
+      ]
+    }
+  ],
+  "tracks": [
+    {
+      "track_id": "track_main",
+      "kind": "main_video",
+      "label": "Main",
+      "order": 1
+    },
+    {
+      "track_id": "track_story",
+      "kind": "overlay",
+      "label": "Story",
+      "order": 2
+    },
+    {
+      "track_id": "track_caption",
+      "kind": "caption",
+      "label": "Caption",
+      "order": 3
+    },
+    {
+      "track_id": "track_score",
+      "kind": "music",
+      "label": "Score",
+      "order": 4
+    }
+  ],
+  "clips": [
+    {
+      "clip_id": "clip_vertical",
+      "track_id": "track_main",
+      "scene_id": "scene_title",
+      "from_frame": 0,
+      "duration_in_frames": 56,
+      "ownership": "ai_managed",
+      "kind": "video",
+      "asset_id": "asset_video",
+      "fit": "cover",
+      "source_from_frame": 0
+    },
+    {
+      "clip_id": "clip_landscape",
+      "track_id": "track_main",
+      "from_frame": 56,
+      "duration_in_frames": 88,
+      "ownership": "ai_managed",
+      "kind": "video",
+      "asset_id": "asset_landscape",
+      "fit": "contain",
+      "source_from_frame": 0,
+      "background": "blur_fill",
+      "emphasis": {
+        "highlight": true,
+        "arrow": false,
+        "marks": []
+      }
+    },
+    {
+      "clip_id": "clip_still",
+      "track_id": "track_main",
+      "from_frame": 144,
+      "duration_in_frames": 36,
+      "ownership": "ai_managed",
+      "kind": "video",
+      "asset_id": "asset_image",
+      "fit": "cover",
+      "motion": "slow_zoom"
+    },
+    {
+      "clip_id": "clip_heading",
+      "track_id": "track_story",
+      "scene_id": "scene_title",
+      "from_frame": 0,
+      "duration_in_frames": 56,
+      "ownership": "ai_managed",
+      "kind": "text",
+      "heading": "Style probe",
+      "body": "Every slot this style fills is drawn on this fixture.",
+      "style_slot": "title_top"
+    },
+    {
+      "clip_id": "clip_caption",
+      "track_id": "track_caption",
+      "from_frame": 56,
+      "duration_in_frames": 124,
+      "ownership": "ai_managed",
+      "kind": "caption",
+      "style_slot": "kinetic",
+      "cues": [
+        {
+          "from_frame": 0,
+          "duration_in_frames": 124,
+          "text": "Captions, cuts and emphasis all move here.",
+          "words": [
+            {
+              "from_frame": 0,
+              "duration_in_frames": 14,
+              "text": "Captions,"
+            },
+            {
+              "from_frame": 14,
+              "duration_in_frames": 14,
+              "text": "cuts"
+            },
+            {
+              "from_frame": 28,
+              "duration_in_frames": 14,
+              "text": "and"
+            },
+            {
+              "from_frame": 42,
+              "duration_in_frames": 20,
+              "text": "emphasis"
+            },
+            {
+              "from_frame": 62,
+              "duration_in_frames": 14,
+              "text": "all"
+            },
+            {
+              "from_frame": 76,
+              "duration_in_frames": 14,
+              "text": "move"
+            },
+            {
+              "from_frame": 90,
+              "duration_in_frames": 34,
+              "text": "here."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "clip_id": "clip_score",
+      "track_id": "track_score",
+      "from_frame": 0,
+      "duration_in_frames": 120,
+      "ownership": "ai_managed",
+      "kind": "audio",
+      "asset_id": "asset_audio",
+      "volume": 0.8,
+      "fade_in_frames": 15,
+      "fade_out_frames": 15,
+      "source_from_frame": 0
+    }
+  ],
+  "asset_refs": [
+    {
+      "asset_id": "asset_image",
+      "project_id": "project_style_probe",
+      "kind": "image",
+      "has_audio": false,
+      "validation_state": "ready",
+      "width": 540,
+      "height": 960
+    },
+    {
+      "asset_id": "asset_video",
+      "project_id": "project_style_probe",
+      "kind": "video",
+      "has_audio": true,
+      "validation_state": "ready",
+      "width": 360,
+      "height": 640,
+      "fps": 30,
+      "duration_in_frames": 60
+    },
+    {
+      "asset_id": "asset_audio",
+      "project_id": "project_style_probe",
+      "kind": "audio",
+      "has_audio": true,
+      "validation_state": "ready",
+      "duration_in_frames": 120
+    },
+    {
+      "asset_id": "asset_landscape",
+      "project_id": "project_style_probe",
+      "kind": "video",
+      "has_audio": false,
+      "validation_state": "ready",
+      "width": 640,
+      "height": 360,
+      "fps": 30,
+      "duration_in_frames": 60
+    }
+  ]
+}

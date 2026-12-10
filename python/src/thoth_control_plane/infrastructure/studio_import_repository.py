@@ -31,6 +31,7 @@ from thoth_control_plane.domain.edit_document_v2 import EditDocument, EditDocume
 from thoth_control_plane.domain.studio_imports import (
     NOT_PLACED,
     OVERLAY_ROLES,
+    SKIPPED_SLIDE_TITLES,
     STILL_ROLES,
     AttachImportAsset,
     ExcludeImportItem,
@@ -297,7 +298,11 @@ class PostgresStudioImportRepository:
             return _overlay(latest, entry, asset, scene, current)
         # Only an images main plays its slides in turn; a video main's slides wait in Materials.
         slides = (
-            sum(1 for item in current.items if item.role == "slide")
+            sum(
+                1
+                for item in current.items
+                if item.role == "slide" and item.label not in SKIPPED_SLIDE_TITLES
+            )
             if entry.media_kind == "image"
             else 0
         )

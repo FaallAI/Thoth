@@ -13,7 +13,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import BigInteger, Boolean, DateTime, Double, Integer, Text, func
+from sqlalchemy import BigInteger, Boolean, DateTime, Double, Index, Integer, Text, func, text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -344,6 +344,42 @@ class StyleTemplateRow(EditorBase):
     created_at: Mapped[datetime] = _created_at()
     #: Editor migration 0037: set on every revision of an archived template.
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class StyleHarnessRunRow(EditorBase):
+    """Editor migration 0039: a style harness run, its log and its latest slot previews."""
+
+    __tablename__ = "style_harness_runs"
+    __table_args__ = (
+        Index(
+            "style_harness_runs_one_running_idx",
+            "workspace_id",
+            "template_id",
+            unique=True,
+            postgresql_where=text("status = 'running'"),
+        ),
+    )
+
+    run_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    workspace_id: Mapped[str] = mapped_column(Text)
+    template_id: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(Text)
+    prompt: Mapped[str] = mapped_column(Text)
+    base_revision: Mapped[int] = mapped_column(Integer)
+    provider_id: Mapped[str] = mapped_column(Text)
+    model_id: Mapped[str] = mapped_column(Text)
+    cap_usd: Mapped[float] = mapped_column(Double)
+    estimate_usd: Mapped[float] = mapped_column(Double)
+    spent_usd: Mapped[float] = mapped_column(Double, server_default="0")
+    rounds: Mapped[int] = mapped_column(Integer, server_default="0")
+    status: Mapped[str] = mapped_column(Text, server_default="running")
+    events: Mapped[Any] = mapped_column(JSONB, server_default="[]")
+    preview: Mapped[Any] = mapped_column(JSONB, server_default="{}")
+    result_revision: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    summary: Mapped[str] = mapped_column(Text, server_default="")
+    failure_code: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _created_at()
 
 
 class WorkspaceAssetRow(EditorBase):

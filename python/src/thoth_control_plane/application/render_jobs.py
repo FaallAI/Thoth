@@ -147,6 +147,7 @@ class RenderJobService:
         clock: Callable[[], datetime] = _utcnow,
         new_id: Callable[[str], str] = _default_id,
         billing: Any = None,
+        styles: Any = None,
     ) -> None:
         self._jobs = jobs
         self._documents = documents
@@ -159,6 +160,7 @@ class RenderJobService:
         self._clock = clock
         self._new_id = new_id
         self._billing = billing
+        self._styles = styles
 
     @property
     def _enabled(self) -> bool:
@@ -267,7 +269,7 @@ class RenderJobService:
                 return replay
 
         try:
-            bundle = await self._stage(render_job_id, dispatch_id, project_id, request)
+            bundle = await self._stage(render_job_id, dispatch_id, project_id, actor_id, request)
         except (RenderBundleInvalid, ArtifactUnavailable) as error:
             code: RenderFailureCode = (
                 "render_bundle_invalid"
@@ -359,6 +361,7 @@ class RenderJobService:
         render_job_id: str,
         dispatch_id: str,
         project_id: str,
+        actor_id: str,
         request: CreateRenderJobRequest,
     ) -> RenderBundleV1:
         return await build_render_bundle(
@@ -368,11 +371,14 @@ class RenderJobService:
                 document_id=request.document_id,
                 document_revision=request.document_revision,
                 dispatch_id=dispatch_id,
+                # The workspace the style `apply` route resolved the template in.
+                workspace_id=actor_workspace_id(actor_id),
             ),
             documents=self._documents,
             assets=self._assets,
             artifacts=self._artifacts,
             settings=self._settings,
+            styles=self._styles,
         )
 
     def _shell(

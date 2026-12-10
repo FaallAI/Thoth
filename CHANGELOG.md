@@ -2,6 +2,196 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-12-10 - Deploy record: feat/style-harness-prompt eca0a7a2 (local thoth overlay)
+
+- Pushed `feat/style-harness-prompt` to `eca0a7a2` (PR #176).
+- **Image:** stage1 api and worker run `thoth-local:eca0a7a2`. It overlays `python/src` and `python/migrations` on `ghcr.io/faallai/thoth:sha-f6fc3561`.
+- **Unchanged:** web, renderer and sandbox stay on `a2757983`, since only Python changed. Schema stays 0039.
+- **Before the swap:** no workflow and no render job ran.
+- **Backup and rollback:** the env backup is `bu/pins/pins-a2757983.env`; rollback is `bu/pins/rollback-to-a2757983.sh`.
+- **Checks:**
+  - the overlay imports the new slide prompt and the skipped-slide titles;
+  - web answers 200;
+  - the harness lists `anthropic/claude-sonnet-5.5` and `gpt-astra-6.2`.
+- **Next steps:**
+  - On a new photo carousel run, check that the title and end cards appear in Materials as "Cover" and "Closing".
+  - Run a harness run on `gpt-astra-6.2`.
+  - Merge PR #176 after the operator's check.
+
+## 2026-12-10 - Photo carousels skip their title and end cards; dot2api for the harness
+
+**Why (operator):** a news photo carousel opens on a title card ("heading") and often closes on an end card. Before this change, the first image always became the main, so the outlet's own headline played under Thoth's heading.
+- **Carousel cards (`ffb07c35`, unpushed, not deployed):**
+  - **What the vision model marks:** the slide vision call, already made for every carousel, now marks each slide `cover` (a title card) or `closing` (an outro with no story content). No call was added.
+  - **Fallback:** without vision, a slide counts as a cover only by the strict OCR rule: two or more lines at least 0.06 of the slide high and 0.5 wide.
+  - **Which images the main plays:** an images main skips a cover in first place and an end card in last place; a title card in last place counts as an end card. It always keeps one image.
+  - **Studio:** the skipped cards are listed in Materials as "Cover" and "Closing", excluded and never placed; narration still reads their text. The other slides keep their carousel numbers.
+- **Evidence, OCR alone:**
+  - **Sample:** 18 carousels from 10 outlets, read with anonymous Instagram requests (operator-approved, no login or proxy). 16 open on a title card.
+  - **Strict rule:** caught 12 of 16 covers.
+  - **Loose rule:** a size rule loose enough to catch all 16 also marked 16 of 49 content slides.
+- **Evidence, `qwen/qwen3-vl-30b-a3b-instruct` vision with the final prompt:**
+  - every first slide marked a cover;
+  - the three real outro cards marked (two as title cards in last place);
+  - no content slide marked closing.
+  - The first prompt had marked a KAI reply screenshot, a photo and a story-text slide as closing; the tightened prompt fixed all three.
+- **dot2api (stage1 config only):**
+  - **Catalog:** a `dot2api` provider (`http://172.25.240.1:14327/v1`, the WSL gateway) offers `gpt-astra-6.2` with `style_harness`, priced 0.
+  - **Proxy:** dot2api is a local proxy to the ChatGPT "dot" assistant; it emulates tool calls in the prompt and accepts images.
+  - **Restarts:** api and worker were recreated; env backup in `bu/pins/env-before-dot2api-20261210-210857.env`.
+  - **Checks:** the harness model list shows both models, and the worker reaches the endpoint.
+  - **Risks:** replies take 8-23 s for tiny requests against a 120 s client timeout. The gateway IP can change after a reboot. dot2api has no API key, so anything on the WSL network can use it.
+- **Checks:** `make test` 5866 passed, 263 skipped; lint clean.
+- **Next steps:**
+  - Push and deploy `ffb07c35` with PR #176's branch; each is an operator gate.
+  - Run one harness run on `gpt-astra-6.2` to see whether its emulated tool calls hold up.
+  - Merge PR #176 after the operator's check.
+
+## 2026-12-09 - Deploy record: feat/style-harness-prompt a2757983 (local images)
+
+**Deploy record (operator: "push branch buat pr dan deploy"; PR #176, unmerged):** stage1 runs the style harness, phases 1 and 2, from local images. Production now runs code that is not in `master` yet.
+- **Images:**
+  - `thoth-local:a2757983-m`: an overlay of `python/src` and `python/migrations` on the deployed thoth `sha256:617cf55e1eac`;
+  - `thoth-renderer-local:a2757983`, built in full;
+  - `thoth-web-local:a2757983`, built in full.
+  - Schema is 0039.
+- **Why local images:** the CI thoth build failed. The sherpa-onnx maintainer re-uploaded `wespeaker_en_voxceleb_resnet34_LM.onnx` on 2026-12-07, so its pinned checksum no longer matched. The operator accepted the new file, and `1ccfe2b9` pins it. The deployed image keeps the old, already verified file.
+  - The new file loads in `sherpa_onnx` with the same 256-dim output, but its embeddings differ.
+  - Re-check diarization (cluster threshold 0.5) once an image is built with it.
+- **Config:**
+  - `THOTH_RENDERER_SANDBOX_CREDENTIAL` added.
+  - `remotion-renderer` and the sandbox sit on `renderer-internal` only; api and worker are on both networks.
+  - The sandbox runs under `--profile style-sandbox`. `deploy-stage1.sh` passes no profile, so start the sandbox again after any `make deploy`.
+  - The catalog gained `anthropic/claude-sonnet-5.5` with `style_harness` (`max_input_chars` 200000).
+  - Its prices are set from the OpenRouter list prices: `token_in` 2e-06 and `token_out` 1e-05 USD.
+- **Found while deploying:**
+  - The web image's `tsc -b` reached `renderer/src` through a test import. Fixed in `a2757983`.
+  - The thoth overlay copied only `python/src`, so the first pass stayed on 0038. The overlay Dockerfile now also copies `python/migrations`.
+- **Checks:**
+  - All services are healthy; web and frame both answer 200.
+  - `GET /api/v1/styles/harness/models` lists Claude Sonnet 5.5, and `/api/v1/styles` answers.
+  - `thoth-style-harness` has workflow and activity pollers.
+  - `style_harness_runs` has its three indexes.
+  - Worker errors 0, api 5xx 0.
+  - No paid call was made.
+- **Rollback:** `D:/thoth-tmp/bu/pins/rollback-to-f6fc3561.sh` runs, in order:
+  - data first, with `scripts/ops/style-package-rollback.sql`;
+  - then the pins from `pins-f6fc3561.env`;
+  - then master's compose files.
+  - 0039 stays.
+- **Next steps:**
+  - Live paid acceptance of phases 1 and 2. This is an operator gate.
+  - The e2e isolation audit of the preview frame.
+  - Merge PR #176 after the operator's check.
+  - Phase 3.
+
+## 2026-12-09 - Style harness prompt phase (phase 2)
+
+**Why:** phase 1 gave styles code slots that a person writes by hand. Phase 2 lets a frontier model write them from a prompt, inside a bounded, metered run, and never approve them.
+
+**What changed:**
+- **Provider:** the prompt provider has a tool-calling chat call. The model needs the `style_harness` capability in `THOTH_PROMPT_PROVIDER_CATALOG` and priced token rows.
+- **Runs:** a `style_harness_runs` table (migration 0039) holds one row per create or edit run: events, preview, rounds, spend, status. A partial unique index allows one running run per template.
+- **Loop:** a Temporal workflow runs the harness on its own task queue `thoth-style-harness`, served by a second Worker in the existing worker process (2 concurrent activities). No new service is needed. The model writes slots through tools, checks them against the gate and the sandbox probe, and a critic call reviews the stills. At most 3 probe-and-critique rounds, then only `finish`. Default cap $5 per run (bounds $0.50 to $50); no model call starts if it could pass the cap. A busy sandbox is waited on with backoff, not fatal.
+- **Skills:** a bundled skill library (guide, examples, critique rubric) ships inside the control plane package. The renderer test suite gates every example.
+- **API:** create, edit, estimate, list, get and cancel routes with the refusal codes `style_harness_unavailable` (503), `style_harness_not_configured` (409), `style_harness_unpriced` (409), `style_probe_unavailable` (503) and `style_harness_busy` (409).
+- **Dashboard:** a style workshop page (chat, live preview, estimate and cap confirmation, run history, skills).
+- **Preview frame and renders:** render and probe pages reach loopback only (Remotion's `--no-proxy-server` and `--proxy-bypass-list=*` flags are dropped through `chromiumOptions.flags`). In the frame, the WebRTC constructors are removed before any module loads. The guarded `createElement`, `cloneElement` and `jsx`/`jsxs` strip `ref`, `on*` handlers, `dangerouslySetInnerHTML` and `srcDoc`, and refuse tags that load, link, navigate or embed (`a`, `area`, `form`, `iframe`, `link`, `script` and others).
+- **Forged elements (final review):** production React draws any object that carries the element `$$typeof`, so a module could forge `{...element, type: "a", props: {href, ref}}` past those factories; the forged `<a>` rendered and its `ref` received the live node, which could navigate the frame. An output-tree sanitizer now rebuilds every tree a slot returns through the same guard: nested children, element-valued props, and the output of every component the module defines (one stable stand-in per component, `memo` and `forwardRef` included). Class components, portals, lazies, thenables, contexts and iterables other than arrays are dropped. Function props to tags and library components are dropped. The elements the composition hands a slot (a transition's clip) are frozen and drawn as given. Tests render the forgery top-level, nested in children, from a nested component and in a non-children prop, with production React on the server and in a DOM: no `<a>`, no `ref` call. They prove those cases for the trees a slot returns, not that no other path exists, and not module code that runs outside those trees.
+- **Guard review (after the final review):** the sanitizer called the module's own array `map`, so `list.map = () => [forged]`, the same nested in a tag's children, or an `Array` subclass with its own `map` drew the raw forgery. It now copies every array into a fresh one by index, reading `length` and each index once and calling no method of the module's array (no `map`, species or iterator); props drop a `__proto__` own key. The guarded React namespace still exposed `__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE`: under production React a module swapped the dispatcher's `useRef`, captured a trusted sibling's ref and wrote to its live `<div>`. The guarded React, jsx-runtime and Remotion namespaces now drop every key matching `INTERNALS` or starting with `__` (React 19.3.1 exports `__CLIENT_INTERNALS_...` and `__COMPILER_RUNTIME`) and Remotion's `Internals`. The style gate refuses any name or string containing `internals`, and `__COMPILER_RUNTIME`; `composedPath` as a member, key or string (an event's path ends at the window); and `location` as a member or destructured key on any object. The SDK guide names these and what the preview drops (function props, render-prop children, class components, `area`). `slot_not_found` has a run-failure message. Tests, with production React on the server and in a DOM next to a trusted sibling that holds a ref: an own `map` at top level and nested, an `Array` subclass with its own `map` and an overridden `Symbol.iterator` draw no `<a>` and call no `ref`; the dispatcher hijack finds no internals and writes nothing. Ten new gate fixtures cover the internals (member, named import, destructure, string key, compiler runtime, Remotion import and member), `composedPath` and `location`.
+- **Other final-review fixes:** a package probe takes the revision the harness saved and refuses a newer one with `style_revision_conflict`, so a person's save is never adopted or overwritten; the workshop hides Probe and Approve while a run works; every run failure code has a plain English and Indonesian message; the busy-sandbox backoff is about 435 s (two probes); an empty assistant reply is echoed as "(no reply)"; the harness provider's request timeout is 300 s.
+
+**Corrections to the phase 1 record:**
+- Ruling P's premise was wrong: `chromiumOptions.flags` exists in Remotion 4.0.548. Task 1 closes residual risk 2 (render and probe pages reaching api routes) with a real-browser egress test.
+- Residual risk 1 is narrowed by Task 2, by the output-tree sanitizer above and by the guard review. The sanitizer covers only the trees a slot returns: module code at its top level, and in its hooks and effects, runs unsanitized, with only the static gate before it. The tests prove the named cases, not that no other path exists. If such code reached a DOM node, containment rests on the frame's sandbox (`allow-scripts` only: an opaque origin, no popups, no top navigation), its CSP (no network beyond `blob:`) and the dashboard's CSP `frame-src`, which names only the frame origin (`THOTH_PREVIEW_FRAME_ORIGIN`), so the frame can navigate only there. That navigation could still carry the draft in its URL to the frame server's access log, and a fresh realm would have WebRTC again. It can only read the draft open in Studio, and the workshop preview never holds a person's draft.
+- `renderer verify-release` needs a release identity and does not run locally. The golden check ran through `f1_verify3.sh` instead.
+- The controller verified the repository and migration tests on a throwaway Postgres 16 container (partial unique index and busy mapping): 28 passed.
+- Two `tests/acquisition/test_card_geometry.py` tests timed out once (Playwright `set_content` load timeout on a recorded page). The branch touches no acquisition file; they passed in the final full run. Environmental.
+
+**Verification:**
+- `make test`: 5844 passed, 263 skipped. `make lint`: all checks passed, 689 files formatted.
+- Renderer: `bun test` 392 pass, 5 skip, 0 fail.
+- Dashboard: `bun test` 2134 pass, 0 fail; `tsc -b` and build ok.
+- Goldens: `f1_verify3.sh` on `vertical_text_story-v1`, `story_mode-v1` and `effects-v1`: 3/3 pass, 0 changed pixels, nothing promoted (run in place of `verify-release`).
+- Final-review fix wave: `make test` 5847 passed, 263 skipped, 2 failed (the two `test_card_geometry.py` Playwright timeouts above, environmental); `make lint` clean, 689 files formatted; dashboard `bun test` 2160 pass, 0 fail, `tsc -b` and build ok; renderer 392 pass, 5 skip, 0 fail; goldens 3/3 pass, 0 changed pixels, nothing promoted.
+- Guard review fix: `make test` 5849 passed, 263 skipped, 0 failed; `make lint` clean, 689 files formatted; dashboard `bun test` 2170 pass, 0 fail, `tsc -b` and build ok (app and frame); renderer 402 pass, 5 skip, 0 fail; goldens 3/3 pass, 0 changed pixels, nothing promoted.
+
+**Deploy steps:**
+- The worker joins `renderer-internal` and gets the sandbox URL and credential.
+- Add the model to `THOTH_PROMPT_PROVIDER_CATALOG` with the `style_harness` capability (Claude Sonnet 5.5 through OpenRouter).
+- Set its prices: `thoth-control prices set provider_call <model_id> token_in|token_out <usd>`.
+- Migration 0039 runs, with the partial unique index (one running run per template).
+- The harness queue `thoth-style-harness` needs no new service; the existing worker serves it.
+
+**Rollback:**
+- Migration 0039 is forward-only SQL. Images before 0039 never read `style_harness_runs`, so it may stay, or `DROP TABLE style_harness_runs;` removes it with its indexes.
+- Phase 1's rollback steps (data first, network) follow unchanged; see the phase 1 entry above.
+
+**Next steps:**
+- Operator gates, each its own authorization: push, the PR, deploy, live and paid acceptance of phases 1 and 2.
+- The e2e isolation audit of the preview frame.
+- Phase 3 (reverse path). Draft prompt-editing stays parked until after phase 3.
+- Watch at live acceptance: provider timeouts on long turns, empty-content 400s, the forced-finish tool list.
+- Open follow-ups: make the cancel close conditional on a still-running row and return the re-read run; drop the ORM partial index or fix its docstring; a startup sweep for rows left running by a worker down more than 50 minutes; unrequested cancellations end `cancelled` not `failed`; `CRITIC_MAX_TOKENS` 2000 vs `CRITIQUE_OUT_TOKENS` 800; an empty template stays after a failed gateway start; preview fetch is all-or-nothing; the dashboard remount after create resets chat briefly; a 503 on the run list hides the running run until reload; the guide omits `frameset` and unrestricted named imports; one bad critic answer or one 429 ends a run; forced-finish sends only the finish tool; the 2 s polls return the full run; the catalog side effect is untraced; Temporal NOT_FOUND on cancel of a closed workflow is unverified until live; the gate does not refuse `.view` (a UI event's window) or `.open` and `.opener` as members; a non-plain object prop (a class instance) reaches a library component uncopied.
+
+## 2026-12-09 - Style harness foundation (phase 1)
+
+**Why:** the operator approved the style harness spec on 2026-12-08 ("ya setuju"). Phase 1 lets a style carry hand-written Remotion slot modules (caption, heading, emphasis, transition, background) that are gated, probed in a sandbox and approved before any render uses them. Built and verified offline on `feat/style-harness-foundation` (36 commits over master f6fc3561), not pushed.
+
+**What changed:**
+- **Slots:** a style template carries `slots`, `rules` and `authored_by`. A module has a status (draft, probed, approved, failed) and a sha256; a changed source resets it to draft. `@thoth/style-sdk` is the only surface a module imports, and the composition draws each slot in one fixed place.
+- **Transition contract:** a transition module stays mounted for the clip's whole length. Outside its 8-frame window it receives neutral progress (side "out": 0, side "in": 1), which must mean no effect.
+- **Static gate** (`renderer/src/style-gate.ts`): import allow-list, forbidden globals and properties, no computed access, and a type check against the slot's props. It is a first filter; containment is the runtime layers.
+- **Renders:** approved modules reach real renders through the gated staging path. Draft and probed modules never render.
+- **Sandbox probe:** the renderer image has a probe mode (`THOTH_RENDERER_MODE=probe`) that renders a fixed fixture with the module and returns 5 stills and a clip. The API routes probe, check and approve; approval is by a workspace writer. The sandbox runs under `--profile style-sandbox` on an internal network with its own credential.
+- **Preview:** an isolated frame served from its own origin previews slots live in the dashboard, with a CSP without unsafe-eval.
+- **Dashboard:** a "Code slots" section on the templates page (status, short hash, probe, evidence, approve, gate errors). A style with code slots cannot be published to the gallery (`style_has_code`).
+- **CLI:** `thoth-control styles probe <package_dir>` saves a package, probes every slot and prints each status.
+- **Proof package:** `examples/style-packages/pop-caption/` (style B's fields, a spring word-pop caption with a yellow active word, an 8-frame zoom-blur flash transition).
+
+**Decisions:**
+- The operator approved `acorn` 8.18.0 as a direct renderer dependency on 2026-12-08.
+- `typescript` and `@types/react` moved from renderer `devDependencies` to `dependencies`, so the probe image can type check modules.
+- Approval stays in the UI. Code packages are never published to the gallery.
+
+**Residual risk (the operator must accept or reject it):** a hostile but approved slot module can send the current draft and its media out of the preview frame, through WebRTC and possibly DNS prefetch. The navigation route is blocked by the dashboard's `frame-src`. No credentials and no other projects are exposed. The mitigations are the static gate, the sandbox probe and the operator's approval.
+
+**Residual risk 2 (Ruling P; the operator must accept or reject it):** render and probe pages run model-written code that can reach every api route and both renderers over the internal network, unauthenticated. No reachable route holds a credential today. The spec's "Chromium may reach only the bundle's own origin" was not built in phase 1.
+
+**Offline proof (no stack, no paid call; ruling B, the full-stack run is the operator's gate):**
+- **Gate:** both pop-caption slots pass `checkModule` with the type check on.
+- **Probe:** a throwaway renderer image (`--network none`, `--read-only`, tmpfs `/tmp`, `--cap-drop ALL`, `no-new-privileges`, 1024 pids, 3 GB) probed both slots in about 10.7 s each, returning 5 stills and a clip. The stills show the yellow pop word and the white flash at the cut. The container and the image were removed. Evidence: `D:/thoth-tmp/style-harness-proof/<slot>/`. The transition evidence predates the one-tree fix (`transition.tsx` now always renders the wrapper, scale(1) and a transparent overlay at rest, so the clip never remounts); that change was not re-probed.
+- **Hash:** one changed character in a copy of `caption.tsx` changes the module sha256 (`0f24e666...` to `32262063...`), so a re-probe is needed. The approval reset itself is covered by Task 1's tests.
+- **Goldens:** `f1_verify3.sh` on `vertical_text_story-v1`, `story_mode-v1` and `effects-v1`: all pass, 0 changed pixels, nothing promoted.
+
+**Verification:**
+- `make test`: 5722 passed, 259 skipped. `make lint`: all checks passed, 661 files formatted.
+- Renderer: `bun test` 380 pass, 5 skip, 0 fail; `typecheck` clean.
+- Dashboard: `bun test` 2103 pass, 0 fail; `tsc -b` clean; build ok.
+
+**Rollback:**
+- **Data first.** Before restoring an image older than this branch, run `scripts/ops/style-package-rollback.sql` against the editor database (usage in its header). Older images use `extra=forbid` and fail on `slots`, `rules` and `authored_by`, archived rows included. The script copies the affected rows into `style_templates_package_backup` and `gallery_items_package_backup`, then strips the three keys from template bodies and published gallery `style_template` payloads, in one transaction. Slot code survives only in the backup; its header shows how to re-import it after rolling forward. Templates without code are written without those keys, so they need nothing.
+- **Network.** `remotion-renderer` moved from `stage1-private` to `renderer-internal` (`internal: true`, no egress), and api is now on both networks. Rolling back the compose files restores the renderer's egress; an image-only rollback does not change the network.
+
+**Next steps:**
+- Push and open the PR, each its own gate. Then CI, merge and deploy, each its own gate.
+- **Deploy gate:**
+  - add `THOTH_RENDERER_SANDBOX_CREDENTIAL` (distinct from the internal credential) to `.env.stage1.local`;
+  - the sandbox runs only under `--profile style-sandbox` and `deploy-stage1.sh` passes no profile, so start it with the profile and check that `--remove-orphans` does not remove it;
+  - the frame settings are `THOTH_SITE_ORIGIN` (default `http://localhost:8088`), `THOTH_PREVIEW_FRAME_ORIGIN` (default `http://127.0.0.1:8089`) and `THOTH_PREVIEW_FRAME_PORT` (default 8089). Caddy reads the two origins at run time, and `Dockerfile.web` also bakes them into the web image as build args. The CI image is built with the defaults, so a dashboard on any other origin (a real domain, or `http://127.0.0.1:8088`) needs a web image rebuilt with matching values, or the preview shows as unavailable. The e2e audit must browse a dashboard origin that matches `frame-ancestors`;
+  - the production renderer's network move (see Rollback).
+- **e2e isolation audit** of the preview frame (navigation, RTCPeerConnection, fetch and cookie), read only, through the e2e MCP server.
+- **Live acceptance (the real Step 1), the operator's gate:** `thoth-control styles probe examples/style-packages/pop-caption` against a running stack (both slots `probed`), approve both in the UI, apply the style to a throwaway draft and render a real job, then compare it with style B through ffprobe (duration and frame count); change one character of `caption.tsx`, re-probe and confirm the old approval is gone.
+- Accept or reject both residual risks above.
+- **Phase 2 (prompt harness) is next**, then phase 3 (reverse path). Draft prompt-editing stays parked until after phase 3.
+
+## 2026-12-07 - Deploy record: master f6fc3561
+
+**Deploy record (master f6fc3561):** stage1 runs thoth `sha256:617cf55e1eac`, renderer `sha256:17a77a096e95` and web `sha256:00921f60f6fe`. Schema is 0038 (no migration).
+- **Rollback:** `rollback-to-12b316ce.sh`.
+- **Image scan:** it then confirmed #99-#101 and #103-#105 closed.
+- This closes the Next steps of the 2026-12-07 entry "Late Debian fixes reach the cached image; renderer ws and cross-spawn".
+
 ## 2026-12-07 - Late Debian fixes reach the cached image; renderer ws and cross-spawn
 
 **Why:** a manual Image scan of master 7bd66e69 closed the 8 Debian findings of 2026-11-30, and found 7 new ones (operator: "sekarang tolong cek temuan di code scanning", then "ya").

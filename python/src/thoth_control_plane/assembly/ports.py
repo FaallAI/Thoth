@@ -94,6 +94,16 @@ class SlideDescription(BaseModel):
         default_factory=list, description="Concrete things visible on the image, a few words each"
     )
     summary: str = Field(default="", description="One factual sentence: what the image shows")
+    cover: bool = Field(
+        default=False,
+        description="True when the image is a title card: a headline written large, introducing "
+        "the post",
+    )
+    closing: bool = Field(
+        default=False,
+        description="True only for an outro card with no story content: an outlet promotion, a "
+        "follow, subscribe, support or read-more call, or a logo-only card",
+    )
 
 
 class SlideVisionReader(Protocol):
