@@ -173,7 +173,7 @@ export function NarrationStatus({ client, projectId, documentId, state, variant,
       ) : null}
       {state?.status === "cancelled" ? <p className="px-2 text-xs text-muted-ink">{t("studio.narration.cancelled")}</p> : null}
       {summary === null ? (
-        <Button type="button" size="sm" className="self-start" disabled={busy} onClick={create}>
+        <Button type="button" variant="outline" size="sm" className="self-start" disabled={busy} onClick={create}>
           {t("studio.narration.create")}
         </Button>
       ) : null}
