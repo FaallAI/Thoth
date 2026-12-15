@@ -1,4 +1,4 @@
-import { CultButton, CultInput } from "@/components/ui/cult-controls";
+import { PlainButton, PlainInput } from "@/components/ui/plain";
 // ⌘K: go to a page, project or recent run, or switch the language (DESIGN §4; restyle D5).
 // Navigation only: full-text search is out of scope (D5).
 import { Dialog } from "@/components/ui/halo-overlays";
@@ -94,7 +94,7 @@ export function CommandPalette({
 
   return (
     <>
-      <CultButton
+      <PlainButton
         type="button"
         onClick={() => setOpen(true)}
         className="flex h-11 w-full max-w-[584px] items-center gap-3 rounded-md border border-hairline bg-well px-4 text-sm text-faint hover:bg-surface"
@@ -102,7 +102,7 @@ export function CommandPalette({
         <Search aria-hidden="true" className="size-4" />
         <span className="flex-1 truncate text-left">{t("topbar.search")}</span>
         <kbd className="rounded border border-hairline px-1.5 font-mono text-[11px]">{mac ? "⌘K" : "Ctrl+K"}</kbd>
-      </CultButton>
+      </PlainButton>
       <Dialog.Root open={open} onOpenChange={close}>
         <Dialog.Portal>
           <Dialog.Backdrop className="fixed inset-0 bg-black/50" />
@@ -110,7 +110,7 @@ export function CommandPalette({
             <Dialog.Title className="sr-only">{t("palette.title")}</Dialog.Title>
             <div className="flex items-center gap-3 border-b border-hairline px-5 py-4">
               <Search aria-hidden="true" className="size-4 text-muted-ink" />
-              <CultInput
+              <PlainInput
                 autoFocus
                 aria-label={t("palette.title")}
                 placeholder={t("palette.placeholder")}
@@ -138,7 +138,7 @@ export function CommandPalette({
                   {(index === 0 || items[index - 1].group !== item.group) && (
                     <p className="px-5 pt-3 pb-1 text-xs text-faint">{item.group}</p>
                   )}
-                  <CultButton
+                  <PlainButton
                     type="button"
                     role="option"
                     aria-selected={index === active}
@@ -151,7 +151,7 @@ export function CommandPalette({
                   >
                     {item.lead}
                     <span className="truncate">{item.label}</span>
-                  </CultButton>
+                  </PlainButton>
                 </li>
               ))}
             </ul>

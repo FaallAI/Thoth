@@ -1,4 +1,4 @@
-import { CultButton, CultInput } from "@/components/ui/cult-controls";
+import { PlainButton, PlainInput } from "@/components/ui/plain";
 import { useLocale } from "@/lib/locale";
 import { useEffect, useRef, useState, type RefObject } from "react";
 
@@ -157,7 +157,7 @@ export function AssetLibrary({
         <div className="mb-2 space-y-1">
           <label className={`${action} inline-block cursor-pointer focus-within:ring-2 focus-within:ring-ring`}>
             {t("studio.inventory.upload")}
-            <CultInput
+            <PlainInput
               type="file"
               className="sr-only"
               accept={UPLOAD_TYPES}
@@ -177,7 +177,7 @@ export function AssetLibrary({
         </div>
       ) : null}
       <div className="mb-2 space-y-1">
-        <CultInput
+        <PlainInput
           type="search"
           aria-label={t("studio.assets.search")}
           placeholder={t("studio.assets.search")}
@@ -187,7 +187,7 @@ export function AssetLibrary({
         />
         <div role="group" aria-label={t("studio.assets.filter")} className="flex flex-wrap gap-1">
           {FILTERS.map((value) => (
-            <CultButton
+            <PlainButton
               key={value}
               type="button"
               className={`${action} ${filter === value ? "bg-accent" : ""}`}
@@ -195,20 +195,20 @@ export function AssetLibrary({
               onClick={() => setFilter(value)}
             >
               {t(`studio.assets.filter.${value}`)}
-            </CultButton>
+            </PlainButton>
           ))}
         </div>
       </div>
       {failed ? (
         <div role="alert" className="space-y-2 text-xs text-destructive">
           <p>{t("studio.assets.unavailable")}</p>
-          <CultButton
+          <PlainButton
             type="button"
             className={action}
             onClick={() => setAttempt((value) => value + 1)}
           >
             {t("studio.assets.retry")}
-          </CultButton>
+          </PlainButton>
         </div>
       ) : (
         <>
@@ -229,23 +229,23 @@ export function AssetLibrary({
                 <span className="block text-muted-foreground">{detail}</span>
                 <div className="mt-1 flex flex-wrap gap-1">
                   {onAdd ? (
-                    <CultButton
+                    <PlainButton
                       type="button"
                       className={`${action} min-h-7`}
                       aria-label={t("studio.assets.addNamed", { label: name })}
                       onClick={() => onAdd(asset)}
                     >
                       {t("studio.assets.add")}
-                    </CultButton>
+                    </PlainButton>
                   ) : null}
-                  <CultButton
+                  <PlainButton
                     type="button"
                     className={`${action} min-h-7`}
                     aria-label={t("studio.assets.previewNamed", { label: name })}
                     onClick={() => preview(asset.asset_id)}
                   >
                     {t("studio.assets.preview")}
-                  </CultButton>
+                  </PlainButton>
                 </div>
                 </div>
               </li>
@@ -260,14 +260,14 @@ export function AssetLibrary({
             </p>
           ) : null}
           {cursor ? (
-            <CultButton
+            <PlainButton
               type="button"
               className={`${action} mt-2`}
               disabled={loading}
               onClick={() => load(cursor)}
             >
               {t("studio.assets.more")}
-            </CultButton>
+            </PlainButton>
           ) : null}
         </>
       )}

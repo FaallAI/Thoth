@@ -1,4 +1,4 @@
-import { CultButton } from "@/components/ui/cult-controls";
+import { PlainButton } from "@/components/ui/plain";
 import { useContextMenu } from "@/components/ContextMenu";
 import { useState, type DragEvent } from "react";
 import { Mic, Plus } from "lucide-react";
@@ -87,7 +87,7 @@ export function BeatStrip({
       </span>
       {menu.element}
       {beats.map((beat) => (
-        <CultButton
+        <PlainButton
           key={beat.id}
           type="button"
           data-beat={beat.id}
@@ -148,22 +148,22 @@ export function BeatStrip({
               {t("studio.story.missing", { count: beat.missing.length })}
             </span>
           ) : null}
-        </CultButton>
+        </PlainButton>
       ))}
       {onAddBeat && addable.length ? (
         <div className="relative ml-auto shrink-0 self-center">
-          <CultButton
+          <PlainButton
             type="button"
             aria-expanded={adding}
             onClick={() => setAdding((open) => !open)}
             className="inline-flex h-10 items-center gap-1.5 rounded-md border border-hairline px-3 text-[13px] text-ink hover:bg-surface focus-visible:outline-2 focus-visible:outline-copper"
           >
             <Plus aria-hidden="true" size={14} /> {t("studio.story.addBeat")}
-          </CultButton>
+          </PlainButton>
           {adding ? (
             <div role="menu" aria-label={t("studio.story.addBeat")} className="absolute right-0 bottom-12 z-30 flex w-40 flex-col rounded-md border border-hairline bg-raised p-1 shadow-xl">
               {addable.map((id) => (
-                <CultButton
+                <PlainButton
                   key={id}
                   type="button"
                   role="menuitem"
@@ -174,7 +174,7 @@ export function BeatStrip({
                   className="rounded px-2 py-1.5 text-left text-sm text-ink hover:bg-surface focus-visible:outline-2 focus-visible:outline-copper"
                 >
                   {t(`studio.story.beat.${id}`)}
-                </CultButton>
+                </PlainButton>
               ))}
             </div>
           ) : null}

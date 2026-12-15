@@ -1,4 +1,4 @@
-import { CultButton } from "@/components/ui/cult-controls";
+import { PlainButton } from "@/components/ui/plain";
 // The style workshop: describe a style to a model, watch it work, review its slots (spec 5.7).
 import { useCallback, useEffect, useState, type ComponentType } from "react";
 import { useNavigate, useSearchParams } from "react-router";
@@ -86,7 +86,7 @@ export function StyleWorkshop({ client = templatesClient, canWrite, templateId, 
         <h2 className="text-lg font-semibold text-ink">
           {template && templateId ? t("workshop.titleEdit", { name: template.name }) : t(templateId ? "workshop.title" : "workshop.titleCreate")}
         </h2>
-        {onBack && <CultButton type="button" className="text-sm text-muted-ink underline" onClick={onBack}>{t("workshop.back")}</CultButton>}
+        {onBack && <PlainButton type="button" className="text-sm text-muted-ink underline" onClick={onBack}>{t("workshop.back")}</PlainButton>}
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
         <WorkshopChat client={client} canWrite={canWrite} templateId={templateId} run={run} onRun={(next) => (setRun(next), refreshHistory())} />

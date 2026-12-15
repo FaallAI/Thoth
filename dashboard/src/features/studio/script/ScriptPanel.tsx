@@ -1,4 +1,4 @@
-import { CultButton, CultTextarea } from "@/components/ui/cult-controls";
+import { PlainButton, PlainTextarea } from "@/components/ui/plain";
 // Script mode (DESIGN §13.1, spec 2026-10-31): the narration's steps, the read-only approval
 // with its TTS estimate, then the editable script with per-beat re-voice.
 import { useState } from "react";
@@ -97,14 +97,14 @@ export function ScriptPanel({ client, projectId, documentId, state, onChange, on
   }
 
   const cancel = (
-    <CultButton
+    <PlainButton
       type="button"
       disabled={busy}
       className="flex-1 self-start rounded-md bg-surface px-3 py-1.5 text-[13px] text-muted-ink disabled:opacity-40"
       onClick={() => act(() => client.cancelNarration(projectId, documentId))}
     >
       {t("studio.narration.cancel")}
-    </CultButton>
+    </PlainButton>
   );
 
   if (state.status !== "awaiting_approval" && state.status !== "completed") {
@@ -147,7 +147,7 @@ export function ScriptPanel({ client, projectId, documentId, state, onChange, on
           ))}
           <label className="flex flex-col gap-1 text-xs text-muted-ink">
             {t("studio.narration.note")}
-            <CultTextarea value={note} maxLength={500} onChange={(event) => setNote(event.target.value)} className="rounded-md bg-well p-2 text-sm text-ink" />
+            <PlainTextarea value={note} maxLength={500} onChange={(event) => setNote(event.target.value)} className="rounded-md bg-well p-2 text-sm text-ink" />
           </label>
         </div>
         <div className={FOOTER}>
@@ -157,15 +157,15 @@ export function ScriptPanel({ client, projectId, documentId, state, onChange, on
               <span className="text-faint">{estimate.usd == null ? t("studio.narration.unpriced") : t("studio.narration.price", { usd: estimate.usd.toFixed(4) })}</span>
             </p>
           ) : null}
-          <CultButton type="button" disabled={busy} className="rounded-md bg-copper px-3 py-2 font-medium text-bg disabled:opacity-40"
+          <PlainButton type="button" disabled={busy} className="rounded-md bg-copper px-3 py-2 font-medium text-bg disabled:opacity-40"
             onClick={() => act(() => client.decideNarration(projectId, documentId, { decision: "approve", note: null }))}>
             {t("studio.narration.approve")}
-          </CultButton>
+          </PlainButton>
           <div className="flex gap-2">
-            <CultButton type="button" disabled={busy} className="flex-1 rounded-md bg-surface px-3 py-1.5 text-ink disabled:opacity-40"
+            <PlainButton type="button" disabled={busy} className="flex-1 rounded-md bg-surface px-3 py-1.5 text-ink disabled:opacity-40"
               onClick={() => act(() => client.decideNarration(projectId, documentId, { decision: "reject", note: note.trim() || null }))}>
               {t("studio.narration.reject")}
-            </CultButton>
+            </PlainButton>
             {cancel}
           </div>
         </div>
@@ -180,9 +180,9 @@ export function ScriptPanel({ client, projectId, documentId, state, onChange, on
       <header className={HEADER}>
         <h2 className="font-semibold text-ink">{t("studio.narration.script")}</h2>
         {onClose ? (
-          <CultButton type="button" aria-label={t("studio.narration.closeScript")} onClick={onClose} className="grid size-7 place-items-center rounded-md text-muted-ink hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-copper">
+          <PlainButton type="button" aria-label={t("studio.narration.closeScript")} onClick={onClose} className="grid size-7 place-items-center rounded-md text-muted-ink hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-copper">
             <X aria-hidden="true" size={15} />
-          </CultButton>
+          </PlainButton>
         ) : null}
       </header>
       <div data-testid="script-beats" className={BEATS}>
@@ -194,7 +194,7 @@ export function ScriptPanel({ client, projectId, documentId, state, onChange, on
         <article key={beat.beat} className="flex flex-col gap-1">
           <label className="flex flex-col gap-1 font-mono text-[11px] tracking-wide text-faint uppercase">
             {beatLabel(beat.beat)}
-            <CultTextarea
+            <PlainTextarea
               value={lines[beat.beat] ?? beat.text}
               maxLength={2000}
               onChange={(event) => setLines((current) => ({ ...current, [beat.beat]: event.target.value }))}
@@ -203,20 +203,20 @@ export function ScriptPanel({ client, projectId, documentId, state, onChange, on
             />
           </label>
           <div className="flex items-center gap-2">
-            <CultButton type="button" disabled={busy || !(lines[beat.beat] ?? "").trim()} className="rounded bg-raised px-2 py-1 text-xs disabled:opacity-40"
+            <PlainButton type="button" disabled={busy || !(lines[beat.beat] ?? "").trim()} className="rounded bg-raised px-2 py-1 text-xs disabled:opacity-40"
               onClick={() => act(async () => {
                 const updated = await client.editNarrationBeat(projectId, documentId, beat.beat, lines[beat.beat]!.trim());
                 onChange({ ...state, script: updated, stale_beats: [...new Set([...stale, beat.beat])] });
               })}>
               {t("studio.narration.saveLine")}
-            </CultButton>
+            </PlainButton>
             {stale.has(beat.beat) ? (
               <>
                 <span className="text-xs text-copper">{t("studio.narration.stale")}</span>
-                <CultButton type="button" disabled={busy} className="rounded bg-copper px-2 py-1 text-xs text-bg disabled:opacity-40"
+                <PlainButton type="button" disabled={busy} className="rounded bg-copper px-2 py-1 text-xs text-bg disabled:opacity-40"
                   onClick={() => setConfirmRevoice(beat.beat)}>
                   {t("studio.narration.revoice")}
-                </CultButton>
+                </PlainButton>
               </>
             ) : null}
           </div>
@@ -241,20 +241,20 @@ export function ScriptPanel({ client, projectId, documentId, state, onChange, on
           <div role="alert" className="flex flex-col gap-2 rounded-md bg-surface p-3 text-xs text-muted-ink">
             {t("studio.narration.restartWarning")}
             <div className="flex gap-2">
-              <CultButton type="button" disabled={busy} className="rounded bg-copper px-2 py-1 text-bg disabled:opacity-40"
+              <PlainButton type="button" disabled={busy} className="rounded bg-copper px-2 py-1 text-bg disabled:opacity-40"
                 onClick={() => act(() => client.restartNarration(projectId, documentId))}>
                 {t("studio.narration.restartConfirm")}
-              </CultButton>
-              <CultButton type="button" className="rounded bg-raised px-2 py-1 text-ink" onClick={() => setConfirmRestart(false)}>
+              </PlainButton>
+              <PlainButton type="button" className="rounded bg-raised px-2 py-1 text-ink" onClick={() => setConfirmRestart(false)}>
                 {t("common.cancel")}
-              </CultButton>
+              </PlainButton>
             </div>
           </div>
         ) : (
-          <CultButton type="button" className="rounded-md bg-surface px-3 py-1.5 text-[13px] text-muted-ink"
+          <PlainButton type="button" className="rounded-md bg-surface px-3 py-1.5 text-[13px] text-muted-ink"
             onClick={() => setConfirmRestart(true)}>
             {t("studio.narration.restart")}
-          </CultButton>
+          </PlainButton>
         )}
       </div>
     </section>

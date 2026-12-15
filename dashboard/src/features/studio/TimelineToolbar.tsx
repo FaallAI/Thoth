@@ -1,4 +1,4 @@
-import { CultButton, CultInput } from "@/components/ui/cult-controls";
+import { PlainButton, PlainInput } from "@/components/ui/plain";
 import {
   ArrowRightToLine,
   BetweenHorizontalEnd,
@@ -76,14 +76,14 @@ export function TimelineToolbar({
 
   return (
     <div className="flex flex-wrap items-center gap-3 border-y border-hairline bg-surface px-3 py-1.5">
-      <CultButton
+      <PlainButton
         type="button"
         className={`${icon} rounded-full bg-raised`}
         aria-label={t(playing ? "studio.timeline.pause" : "studio.timeline.play")}
         onClick={() => (playing ? onPause?.() : onPlay?.())}
       >
         {playing ? <Pause aria-hidden="true" size={14} /> : <Play aria-hidden="true" size={14} />}
-      </CultButton>
+      </PlainButton>
       <span className="font-mono text-sm tabular-nums text-ink">
         {formatTimecode(playheadFrame, fps)} / {formatTimecode(durationInFrames, fps)}
       </span>
@@ -92,7 +92,7 @@ export function TimelineToolbar({
       {readOnly ? null : (
       <div className="flex items-center gap-0.5" role="group" aria-label={t("studio.timeline.clipActions")}>
         {CLIP_ACTIONS.map(([action, label, Icon]) => (
-          <CultButton
+          <PlainButton
             key={action}
             type="button"
             className={icon}
@@ -102,7 +102,7 @@ export function TimelineToolbar({
             onClick={() => onClipAction(action)}
           >
             <Icon aria-hidden="true" size={15} />
-          </CultButton>
+          </PlainButton>
         ))}
       </div>
       )}
@@ -117,7 +117,7 @@ export function TimelineToolbar({
             <span aria-hidden="true" className="h-5 w-px bg-hairline" />
           </>
         )}
-        <CultButton
+        <PlainButton
           type="button"
           className={icon}
           aria-label={t("studio.timeline.zoomOut")}
@@ -125,8 +125,8 @@ export function TimelineToolbar({
           onClick={() => onZoom(clampZoom(zoom / 2))}
         >
           <Minus aria-hidden="true" size={15} />
-        </CultButton>
-        <CultInput
+        </PlainButton>
+        <PlainInput
           type="range"
           aria-label={t("studio.timeline.zoom")}
           min={ZOOM_RANGE.min}
@@ -136,7 +136,7 @@ export function TimelineToolbar({
           onChange={(event) => onZoom(clampZoom(2 ** Number(event.target.value)))}
           className="w-32 accent-copper"
         />
-        <CultButton
+        <PlainButton
           type="button"
           className={icon}
           aria-label={t("studio.timeline.zoomIn")}
@@ -144,7 +144,7 @@ export function TimelineToolbar({
           onClick={() => onZoom(clampZoom(zoom * 2))}
         >
           <Plus aria-hidden="true" size={15} />
-        </CultButton>
+        </PlainButton>
       </div>
     </div>
   );

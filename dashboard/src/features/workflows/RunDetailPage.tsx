@@ -1,5 +1,5 @@
 import { HaloCard } from "@/components/ui/halo-card";
-import { CultButton } from "@/components/ui/cult-controls";
+import { PlainButton } from "@/components/ui/plain";
 // Run detail (DESIGN §8.3-8.6): the live stepper and log, the approval card, the failure, the results.
 import { Bell, Check } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -311,7 +311,7 @@ export function RunDetailPage({
           <ul className="flex flex-wrap gap-4">
             {(summary.approval.choices ?? []).map((choice) => (
               <li key={choice.choice_id}>
-                <CultButton
+                <PlainButton
                   type="button"
                   disabled={busy}
                   aria-label={t("approval.subjectSeconds", { n: choice.seconds })}
@@ -328,7 +328,7 @@ export function RunDetailPage({
                 >
                   <img src={choice.image} alt="" className="size-24 rounded-md bg-well object-cover" />
                   <span className="text-sm text-muted-ink">{t("approval.subjectSeconds", { n: choice.seconds })}</span>
-                </CultButton>
+                </PlainButton>
               </li>
             ))}
           </ul>

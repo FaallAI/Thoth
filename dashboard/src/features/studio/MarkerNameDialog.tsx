@@ -1,4 +1,4 @@
-import { CultButton, CultInput } from "@/components/ui/cult-controls";
+import { PlainButton, PlainInput } from "@/components/ui/plain";
 // A marker's name (Tier 3a): at most 60 characters, saved only on Save.
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -52,7 +52,7 @@ export function MarkerNameDialog({ label, onSave, onClose }: Props) {
         <label htmlFor={fieldId} className="text-xs text-muted-ink">
           {t("studio.marker.name")}
         </label>
-        <CultInput
+        <PlainInput
           ref={field}
           id={fieldId}
           type="text"
@@ -62,12 +62,12 @@ export function MarkerNameDialog({ label, onSave, onClose }: Props) {
           className="rounded-md border border-hairline bg-well px-2 py-1.5 text-sm text-ink focus-visible:outline-2 focus-visible:outline-copper"
         />
         <div className="flex justify-end gap-2">
-          <CultButton type="button" className={button} onClick={onClose}>
+          <PlainButton type="button" className={button} onClick={onClose}>
             {t("studio.marker.cancel")}
-          </CultButton>
-          <CultButton type="submit" className={`${button} text-copper`}>
+          </PlainButton>
+          <PlainButton type="submit" className={`${button} text-copper`}>
             {t("studio.marker.save")}
-          </CultButton>
+          </PlainButton>
         </div>
       </form>
     </div>

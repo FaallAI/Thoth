@@ -1,4 +1,4 @@
-import { CultTable } from "@/components/ui/cult-controls";
+
 // Usage (DESIGN §8.10): this month's counts, bars per day, and today's source-account sessions.
 import { useEffect, useState } from "react";
 
@@ -62,7 +62,7 @@ function Bars({ title, days, total }: { title: string; days: Day[]; total: strin
       </div>
       <details className="border-t border-hairline pt-2 text-sm">
         <summary className="cursor-pointer py-1 text-muted-ink hover:text-ink">{t("usage.dailyDetails")}</summary>
-        <CultTable className="mt-2 w-full text-left" aria-label={title}>
+        <table className="mt-2 w-full text-left" aria-label={title}>
           <thead>
             <tr>
               <th scope="col" className="pb-1 font-medium">{t("usage.day")}</th>
@@ -72,7 +72,7 @@ function Bars({ title, days, total }: { title: string; days: Day[]; total: strin
           <tbody className="divide-y divide-hairline font-mono text-muted-ink">
             {days.map(({ day, value }) => <tr key={day}><td className="py-1">{number(day)}</td><td>{number(value)}</td></tr>)}
           </tbody>
-        </CultTable>
+        </table>
       </details>
     </figure>
   );
@@ -116,7 +116,7 @@ export function UsagePage({ client = usageClient, now }: { client?: Pick<UsageCl
           <h2 className="text-base font-semibold text-ink">{t("usage.sessions")}</h2>
           <span className="text-sm text-muted-ink">{t("usage.pricesNote")}</span>
         </div>
-        <CultTable className="w-full border-collapse text-left text-sm">
+        <table className="w-full border-collapse text-left text-sm">
           <thead>
             <tr className="border-b border-hairline text-[13px] text-muted-ink">
               <th className="py-3 pl-3 font-medium">{t("usage.col.platform")}</th>
@@ -137,7 +137,7 @@ export function UsagePage({ client = usageClient, now }: { client?: Pick<UsageCl
               </tr>
             ))}
           </tbody>
-        </CultTable>
+        </table>
         <p className="text-xs text-muted-ink">{t("usage.poolNote")}</p>
       </section>
     </div>

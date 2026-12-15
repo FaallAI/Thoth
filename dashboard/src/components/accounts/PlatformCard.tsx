@@ -1,4 +1,4 @@
-import { CultButton, CultTable } from "@/components/ui/cult-controls";
+import { PlainButton } from "@/components/ui/plain";
 import { useEffect, useState, type KeyboardEvent } from "react";
 import { CircleAlert, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -66,10 +66,10 @@ function AccessSettings({ group, available, onSave }: {
       pick(options[index]);
     };
   const radios = <T extends string>(options: T[], current: T, pick: (id: T) => void, label: (id: T) => string) =>
-    options.map((option) => <CultButton key={option} type="button" role="radio" aria-checked={current === option}
+    options.map((option) => <PlainButton key={option} type="button" role="radio" aria-checked={current === option}
       tabIndex={current === option ? 0 : -1}
       disabled={!available} onClick={() => option !== current && pick(option)}>
-      {label(option)}</CultButton>);
+      {label(option)}</PlainButton>);
   const pickMode = (mode: AccessMode) => save({ mode });
   const pickEngine = (engine: BrowserEngine) => save({ engine });
   return <div className="sa-access-grid">
@@ -86,7 +86,7 @@ function AccessSettings({ group, available, onSave }: {
         <Input id={id("spacing")} inputMode="numeric" disabled={!available} {...spacing} />
         <span>{t("sa.seconds")}</span>
       </div>
-      <CultButton type="button" className="sa-link" aria-expanded={more} onClick={() => setMore(!more)}>{t("sa.more")}</CultButton>
+      <PlainButton type="button" className="sa-link" aria-expanded={more} onClick={() => setMore(!more)}>{t("sa.more")}</PlainButton>
     </div>
     {more && <>
       <p className="sa-mode-hints">{MODES.map((mode) => `${t(`sa.mode.${mode}`)}: ${t(`sa.modeHint.${mode}`)}`).join("   ·   ")}</p>
@@ -148,7 +148,7 @@ export function PlatformCard({ group, proxies, available, now, client, onChanged
     {available && group.mode !== "anonymous" && !usable && <p role="status" className="sa-banner sa-banner--warning">
       <CircleAlert aria-hidden="true" />{t("sa.noHealthy", { platform: name })}</p>}
     {group.accounts.length === 0 && <p className="sa-empty-line"><strong>{t("sa.empty", { platform: name })}</strong> {t("sa.emptyHint")}</p>}
-    {group.accounts.length > 0 && <CultTable className="sa-rotation-table w-full border-collapse text-left text-sm" aria-label={name}>
+    {group.accounts.length > 0 && <table className="sa-rotation-table w-full border-collapse text-left text-sm" aria-label={name}>
       <thead><tr className="border-b border-hairline text-[13px] text-muted-ink">
         <th className="py-3 pl-3 font-medium">{t("sa.col.label")}</th>
         <th className="py-3 font-medium">{t("sa.col.health")}</th>
@@ -162,7 +162,7 @@ export function PlatformCard({ group, proxies, available, now, client, onChanged
       <tbody>{group.accounts.map((account) => <AccountRow key={account.id} account={account} proxies={proxies}
         budget={group.daily_budget} now={now} client={client} onChanged={onChanged} notify={notify}
         onReimport={() => onReimport(account)} onEdit={() => onEdit(account)} onImportProxies={onImportProxies} />)}</tbody>
-    </CultTable>}
+    </table>}
     <Button variant="secondary" disabled={!available} onClick={onAdd}>
       <Plus aria-hidden="true" />{t("sa.addFor", { platform: name })}</Button>
   </section>;

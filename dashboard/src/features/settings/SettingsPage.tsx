@@ -1,4 +1,4 @@
-import { CultButton } from "@/components/ui/cult-controls";
+import { PlainButton } from "@/components/ui/plain";
 // Settings (DESIGN §8.10, restyle R4): language, desktop notifications and developer tokens.
 import { Check } from "lucide-react";
 import { useState } from "react";
@@ -35,7 +35,7 @@ export function SettingsPage({ me, tokens }: { me: Me; tokens?: Parameters<typeo
             </div>
             <div role="group" aria-labelledby="settings-language" className="grid grid-cols-2 rounded-md bg-well p-1">
               {LOCALES.map((option) => (
-                <CultButton
+                <PlainButton
                   key={option}
                   type="button"
                   aria-pressed={locale === option}
@@ -43,7 +43,7 @@ export function SettingsPage({ me, tokens }: { me: Me; tokens?: Parameters<typeo
                   className={cn("rounded px-4 py-2 text-sm text-ink", locale === option && "bg-raised")}
                 >
                   {t(`language.${option}`)}
-                </CultButton>
+                </PlainButton>
               ))}
             </div>
           </div>

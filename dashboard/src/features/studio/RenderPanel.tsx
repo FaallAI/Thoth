@@ -1,4 +1,4 @@
-import { CultButton } from "@/components/ui/cult-controls";
+import { PlainButton } from "@/components/ui/plain";
 import { useCallback, useEffect, useId, useReducer, useRef, useState, type ReactNode } from "react";
 import { CircleAlert, CircleCheck, Film, Info, X } from "lucide-react";
 
@@ -824,7 +824,7 @@ function RenderSurface({
               const output = entry.status === "completed" ? entry.output : null;
               return (
                 <li key={entry.render_job_id}>
-                  <CultButton
+                  <PlainButton
                     type="button"
                     className={cn(
                       "flex w-full items-center gap-3 rounded-md px-2 py-3 text-left transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-copper",
@@ -857,7 +857,7 @@ function RenderSurface({
                           .join(" · ")}
                       </span>
                     </span>
-                  </CultButton>
+                  </PlainButton>
                 </li>
               );
             })}

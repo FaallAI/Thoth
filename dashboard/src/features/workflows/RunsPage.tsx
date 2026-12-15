@@ -1,4 +1,4 @@
-import { CultNativeSelect, CultTable } from "@/components/ui/cult-controls";
+import { PlainSelect } from "@/components/ui/plain";
 // Runs (DESIGN §8.1): metrics when real, filters kept in the URL, and live rows.
 import { Activity, FolderOpen, Link2, Plus, Search, SearchX, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
@@ -12,9 +12,10 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/halo-feedback";
 import { HaloCard } from "@/components/ui/halo-card";
 import { HaloSegmented } from "@/components/ui/halo-segmented";
-import { Select } from "@/components/ui/cult-controls";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loading, Skeleton } from "@/components/ui/halo-feedback";
-import { TextField } from "@/components/ui/cult-controls";
+import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { ALL_PROJECTS } from "@/lib/active-project";
 import { formatClock, messages, type MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
@@ -127,7 +128,7 @@ function RunRow({
           {project ? (
             project.name
           ) : (
-            <CultNativeSelect
+            <PlainSelect
               aria-label={t("runs.row.moveLabel", { name: title })}
               defaultValue=""
               onChange={(event) => event.target.value && onMove(run.workflow_id, event.target.value)}
@@ -139,7 +140,7 @@ function RunRow({
                   {item.name}
                 </option>
               ))}
-            </CultNativeSelect>
+            </PlainSelect>
           )}
         </td>
       )}
@@ -296,6 +297,11 @@ export function RunsPage({
       ].filter((tile) => tile !== null)
     : [];
 
+  const platforms = [
+    { value: "", label: t("runs.filter.platformAll") },
+    ...PLATFORMS.map((value) => ({ value: value as string, label: PLATFORM_NAMES[value] })),
+  ];
+
   return (
     <div className="production-desk">
       <PageActions>
@@ -327,30 +333,36 @@ export function RunsPage({
           items={(Object.keys(TABS) as Tab[]).map((key) => ({ value: key, label: t(`runs.filter.${key}`) }))}
         />
         <Select
-          aria-label={t("runs.filter.platform")}
-          className="run-platform"
+          items={platforms}
           value={platform}
-          onChange={(value) => setFilter("platform", value)}
-          options={[
-            { value: "", label: t("runs.filter.platformAll") },
-            ...PLATFORMS.map((value) => ({ value, label: PLATFORM_NAMES[value] })),
-          ]}
-        />
+          onValueChange={(value) => value !== null && setFilter("platform", value)}
+        >
+          <SelectTrigger aria-label={t("runs.filter.platform")} className="run-platform"><SelectValue /></SelectTrigger>
+          <SelectContent alignItemWithTrigger={false} align="start">
+            <SelectGroup>
+              {platforms.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
         <form onSubmit={search} className="run-search flex items-center gap-2" role="search">
-          <TextField
-            type="search"
-            aria-label={t("runs.filter.search")}
-            placeholder={t("runs.filter.search")}
-            value={draft}
-            maxLength={100}
-            onChange={(event) => setDraft(event.target.value)}
-            onBlur={(event) => {
-              if (!event.currentTarget.form?.contains(event.relatedTarget) && draft.trim() !== q) setFilter("q", draft.trim());
-            }}
-          />
-          <Button type="submit" variant="secondary" size="icon-lg" aria-label={t("runs.filter.submit")} title={t("runs.filter.submit")}>
-            <Search aria-hidden="true" />
-          </Button>
+          <InputGroup>
+            <InputGroupInput
+              type="search"
+              aria-label={t("runs.filter.search")}
+              placeholder={t("runs.filter.search")}
+              value={draft}
+              maxLength={100}
+              onChange={(event) => setDraft(event.target.value)}
+              onBlur={(event) => {
+                if (!event.currentTarget.form?.contains(event.relatedTarget) && draft.trim() !== q) setFilter("q", draft.trim());
+              }}
+            />
+            <InputGroupAddon align="inline-end">
+              <InputGroupButton type="submit" size="icon-xs" aria-label={t("runs.filter.submit")} title={t("runs.filter.submit")}>
+                <Search aria-hidden="true" />
+              </InputGroupButton>
+            </InputGroupAddon>
+          </InputGroup>
         </form>
         {/* A filtered empty result carries its own reset; one on screen at a time. */}
         {filtered && runs?.length !== 0 && (
@@ -400,7 +412,7 @@ export function RunsPage({
                   setDialog({ open: true, url });
                 }}
               >
-                <TextField name="url" type="url" aria-label={t("newRun.link")} placeholder={t("newRun.placeholder")} />
+                <Input name="url" type="url" aria-label={t("newRun.link")} placeholder={t("newRun.placeholder")} />
                 <Button ref={newRunButton} type="submit" icon={<Plus aria-hidden="true" />}>{t("runs.new")}</Button>
               </form>
             )}
@@ -408,7 +420,7 @@ export function RunsPage({
         ))}
       {runs && runs.length > 0 && (
         <div className="run-list overflow-x-auto">
-          <CultTable className="w-full table-fixed border-collapse text-left">
+          <table className="w-full table-fixed border-collapse text-left">
             <thead>
               <tr className="border-b border-hairline text-[13px] text-muted-ink">
                 <th className="w-24 py-3 pr-4 pl-3 font-medium">{t("runs.col.status")}</th>
@@ -427,7 +439,7 @@ export function RunsPage({
                 <RunRow key={run.workflow_id} run={run} client={client} now={now} projects={projects} allProjects={allProjects} onMove={(id, target) => void move(id, target)} />
               ))}
             </tbody>
-          </CultTable>
+          </table>
           {next && (
             <div className="run-more">
               <Button variant="secondary" onClick={() => void more()}>

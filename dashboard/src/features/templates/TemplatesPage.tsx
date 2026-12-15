@@ -1,4 +1,4 @@
-import { CultButton, CultInput, CultTextarea, CultNativeSelect } from "@/components/ui/cult-controls";
+import { PlainButton, PlainInput, PlainTextarea, PlainSelect } from "@/components/ui/plain";
 // Style templates, installable skills and the gallery (spec 2026-11-29, 6). A workspace edits its
 // own templates and skills; built-in styles are duplicated, never edited; nothing reaches the
 // gallery without its creator's approval.
@@ -224,40 +224,40 @@ function TemplateEditor({ client, template, create, onClose, onSaved }: {
     <PenDialog open onOpenChange={(open) => !open && onClose()} title={t(create ? "templates.editor.new" : "templates.editor.edit")}>
       <form className="flex flex-col gap-4" onSubmit={(event) => { event.preventDefault(); void save(); }}>
         <label className={field}>{t("templates.field.name")}
-          <CultInput className={control} value={body.name} maxLength={120} required onChange={(event) => set({ name: event.target.value })} />
+          <PlainInput className={control} value={body.name} maxLength={120} required onChange={(event) => set({ name: event.target.value })} />
         </label>
         <label className={field}>{t("templates.field.description")}
-          <CultTextarea className={control} value={body.description ?? ""} maxLength={400} rows={2} onChange={(event) => set({ description: event.target.value })} />
+          <PlainTextarea className={control} value={body.description ?? ""} maxLength={400} rows={2} onChange={(event) => set({ description: event.target.value })} />
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className={field}>{t("templates.field.captionStyle")}
-            <CultNativeSelect className={control} value={body.captions.style} onChange={(event) => set({ captions: { ...body.captions, style: event.target.value as (typeof CAPTION_STYLES)[number] } })}>
+            <PlainSelect className={control} value={body.captions.style} onChange={(event) => set({ captions: { ...body.captions, style: event.target.value as (typeof CAPTION_STYLES)[number] } })}>
               {CAPTION_STYLES.map((style) => <option key={style} value={style}>{t(`templates.caption.${style}` as MessageKey)}</option>)}
-            </CultNativeSelect>
+            </PlainSelect>
           </label>
           <label className={field}>{t("templates.field.wordsPerCaption")}
-            <CultInput type="number" min={1} max={8} className={control} value={body.captions.words_per_caption} onChange={(event) => set({ captions: { ...body.captions, words_per_caption: number(event.target.value) } })} />
+            <PlainInput type="number" min={1} max={8} className={control} value={body.captions.words_per_caption} onChange={(event) => set({ captions: { ...body.captions, words_per_caption: number(event.target.value) } })} />
           </label>
           <label className={field}>{t("templates.field.maxShot")}
-            <CultInput type="number" min={1} max={20} step="any" className={control} value={body.cuts.max_shot_seconds} onChange={(event) => set({ cuts: { ...body.cuts, max_shot_seconds: number(event.target.value) } })} />
+            <PlainInput type="number" min={1} max={20} step="any" className={control} value={body.cuts.max_shot_seconds} onChange={(event) => set({ cuts: { ...body.cuts, max_shot_seconds: number(event.target.value) } })} />
           </label>
           <label className={field}>{t("templates.field.minShot")}
-            <CultInput type="number" min={0.2} max={10} step="any" className={control} value={body.cuts.min_shot_seconds ?? 1} onChange={(event) => set({ cuts: { ...body.cuts, min_shot_seconds: number(event.target.value) } })} />
+            <PlainInput type="number" min={0.2} max={10} step="any" className={control} value={body.cuts.min_shot_seconds ?? 1} onChange={(event) => set({ cuts: { ...body.cuts, min_shot_seconds: number(event.target.value) } })} />
           </label>
         </div>
         <label className="flex items-center gap-2 text-sm text-ink">
-          <CultInput type="checkbox" checked={body.cuts.planned ?? true} onChange={(event) => set({ cuts: { ...body.cuts, planned: event.target.checked } })} />
+          <PlainInput type="checkbox" checked={body.cuts.planned ?? true} onChange={(event) => set({ cuts: { ...body.cuts, planned: event.target.checked } })} />
           {t("templates.field.planned")}
         </label>
         <label className={field}>{t("templates.field.starter")}
-          <CultTextarea className={control} value={body.narration.starter} rows={6} maxLength={12_000} required onChange={(event) => set({ narration: { ...body.narration, starter: event.target.value } })} />
+          <PlainTextarea className={control} value={body.narration.starter} rows={6} maxLength={12_000} required onChange={(event) => set({ narration: { ...body.narration, starter: event.target.value } })} />
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className={field}>{t("templates.field.stability")}
-            <CultInput type="number" min={0} max={1} step="any" className={control} value={body.narration.delivery?.stability ?? 0.48} onChange={(event) => set({ narration: { ...body.narration, delivery: { ...body.narration.delivery!, stability: number(event.target.value) } } })} />
+            <PlainInput type="number" min={0} max={1} step="any" className={control} value={body.narration.delivery?.stability ?? 0.48} onChange={(event) => set({ narration: { ...body.narration, delivery: { ...body.narration.delivery!, stability: number(event.target.value) } } })} />
           </label>
           <label className={field}>{t("templates.field.guide")}
-            <CultTextarea className={control} rows={2} maxLength={600} value={body.narration.delivery?.guide ?? ""} onChange={(event) => set({ narration: { ...body.narration, delivery: { ...body.narration.delivery!, guide: event.target.value } } })} />
+            <PlainTextarea className={control} rows={2} maxLength={600} value={body.narration.delivery?.guide ?? ""} onChange={(event) => set({ narration: { ...body.narration, delivery: { ...body.narration.delivery!, guide: event.target.value } } })} />
           </label>
         </div>
         <fieldset className="flex flex-col gap-2">
@@ -269,17 +269,17 @@ function TemplateEditor({ client, template, create, onClose, onSaved }: {
             return (
               <div key={beat} className="grid items-end gap-2 rounded-md bg-well p-2 sm:grid-cols-3">
                 <label className="flex items-center gap-2 text-sm text-ink">
-                  <CultInput type="checkbox" checked={look.use ?? true} onChange={(event) => setLook({ use: event.target.checked })} />
+                  <PlainInput type="checkbox" checked={look.use ?? true} onChange={(event) => setLook({ use: event.target.checked })} />
                   {t("templates.field.beatUse", { beat: name })}
                 </label>
                 <label className={field}>{t("templates.field.background", { beat: name })}
-                  <CultNativeSelect className={control} value={look.background ?? "none"} onChange={(event) => setLook({ background: event.target.value as "none" | "blur_fill" })}>
+                  <PlainSelect className={control} value={look.background ?? "none"} onChange={(event) => setLook({ background: event.target.value as "none" | "blur_fill" })}>
                     <option value="none">{t("templates.background.none")}</option>
                     <option value="blur_fill">{t("templates.background.blur_fill")}</option>
-                  </CultNativeSelect>
+                  </PlainSelect>
                 </label>
                 <label className={field}>{t("templates.field.dim", { beat: name })}
-                  <CultInput type="number" min={0} max={0.8} step="any" className={control} value={look.dim ?? 0} onChange={(event) => setLook({ dim: number(event.target.value) })} />
+                  <PlainInput type="number" min={0} max={0.8} step="any" className={control} value={look.dim ?? 0} onChange={(event) => setLook({ dim: number(event.target.value) })} />
                 </label>
               </div>
             );
@@ -331,18 +331,18 @@ function GenerateDialog({ client, projects, projectId, templates, onClose, onUse
       <form className="flex flex-col gap-4" onSubmit={(event) => { event.preventDefault(); void generate(); }}>
         {projects.length === 0 ? <p className="text-sm text-copper">{t("templates.generate.noProject")}</p> : (
           <label className={field}>{t("templates.generate.project")}
-            <CultNativeSelect className={control} value={project} onChange={(event) => setProject(event.target.value)}>
+            <PlainSelect className={control} value={project} onChange={(event) => setProject(event.target.value)}>
               {projects.map((entry) => <option key={entry.project_id} value={entry.project_id}>{entry.name}</option>)}
-            </CultNativeSelect>
+            </PlainSelect>
           </label>
         )}
         <label className={field}>{t("templates.generate.base")}
-          <CultNativeSelect className={control} value={base} onChange={(event) => setBase(event.target.value)}>
+          <PlainSelect className={control} value={base} onChange={(event) => setBase(event.target.value)}>
             {templates.map((entry) => <option key={entry.template_id} value={entry.template_id}>{entry.name}</option>)}
-          </CultNativeSelect>
+          </PlainSelect>
         </label>
         <label className={field}>{t("templates.generate.prompt")}
-          <CultTextarea className={control} rows={4} maxLength={2_000} value={prompt} onChange={(event) => setPrompt(event.target.value)} />
+          <PlainTextarea className={control} rows={4} maxLength={2_000} value={prompt} onChange={(event) => setPrompt(event.target.value)} />
         </label>
         {error && <Notice>{t(error)}</Notice>}
         {generated && (
@@ -424,7 +424,7 @@ function SkillsTab({ client }: { client: TemplatesClient }) {
             <li key={skill.skill_id} aria-label={skill.name} className={row}>
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="flex-1 text-base font-semibold text-ink">{skill.name}</h3>
-                <CultButton
+                <PlainButton
                   type="button"
                   role="switch"
                   aria-checked={skill.enabled !== false}
@@ -433,7 +433,7 @@ function SkillsTab({ client }: { client: TemplatesClient }) {
                   className={`h-6 w-11 rounded-full border border-hairline p-0.5 ${skill.enabled !== false ? "bg-copper" : "bg-well"}`}
                 >
                   <span className={`block size-4 rounded-full bg-ink transition-transform ${skill.enabled !== false ? "translate-x-5" : ""}`} />
-                </CultButton>
+                </PlainButton>
               </div>
               {skill.description && <p className="text-sm text-muted-ink">{skill.description}</p>}
               <div className="flex flex-wrap gap-2">
@@ -462,7 +462,7 @@ function SkillsTab({ client }: { client: TemplatesClient }) {
         <PenDialog open onOpenChange={(open) => !open && setExported(null)} title={t("skills.export.title")}>
           <div className="flex flex-col gap-3 p-6">
             <label className={field}>{t("skills.export.text")}
-              <CultTextarea readOnly rows={10} className={`${control} font-mono`} value={exported.markdown} />
+              <PlainTextarea readOnly rows={10} className={`${control} font-mono`} value={exported.markdown} />
             </label>
             <a
               className="self-end text-sm text-copper underline"
@@ -521,10 +521,10 @@ function ImportDialog({ client, onClose, onImported }: { client: TemplatesClient
     <PenDialog open onOpenChange={(open) => !open && onClose()} title={t("skills.import.title")} description={t("skills.import.empty")}>
       <form className="flex flex-col gap-4" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
         <label className={field}>{t("skills.import.file")}
-          <CultInput type="file" accept=".md,text/markdown,text/plain" className="text-sm text-muted-ink" onChange={(event) => void event.target.files?.[0]?.text().then(setText)} />
+          <PlainInput type="file" accept=".md,text/markdown,text/plain" className="text-sm text-muted-ink" onChange={(event) => void event.target.files?.[0]?.text().then(setText)} />
         </label>
         <label className={field}>{t("skills.import.text")}
-          <CultTextarea className={`${control} font-mono`} rows={10} value={text} onChange={(event) => setText(event.target.value)} />
+          <PlainTextarea className={`${control} font-mono`} rows={10} value={text} onChange={(event) => setText(event.target.value)} />
         </label>
         {preview && (
           <div data-preview className="flex flex-col gap-1 rounded-md border border-hairline bg-well p-3">
@@ -566,16 +566,16 @@ function SkillForm({ client, skill, onClose, onSaved }: { client: TemplatesClien
     <PenDialog open onOpenChange={(open) => !open && onClose()} title={t(skill ? "skills.form.edit" : "skills.form.new")}>
       <form className="flex flex-col gap-4" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
         <label className={field}>{t("skills.field.name")}
-          <CultInput className={control} value={name} maxLength={120} required onChange={(event) => setName(event.target.value)} />
+          <PlainInput className={control} value={name} maxLength={120} required onChange={(event) => setName(event.target.value)} />
         </label>
         <label className={field}>{t("skills.field.description")}
-          <CultInput className={control} value={description} maxLength={300} onChange={(event) => setDescription(event.target.value)} />
+          <PlainInput className={control} value={description} maxLength={300} onChange={(event) => setDescription(event.target.value)} />
         </label>
         <fieldset className="flex flex-wrap gap-4">
           <legend className="mb-1 text-sm text-muted-ink">{t("skills.field.targets")}</legend>
           {TARGETS.map((target) => (
             <label key={target} className="flex items-center gap-2 text-sm text-ink">
-              <CultInput
+              <PlainInput
                 type="checkbox"
                 checked={targets.includes(target)}
                 onChange={(event) => setTargets((current) => (event.target.checked ? [...current, target] : current.filter((entry) => entry !== target)))}
@@ -585,7 +585,7 @@ function SkillForm({ client, skill, onClose, onSaved }: { client: TemplatesClien
           ))}
         </fieldset>
         <label className={field}>{t("skills.field.instructions")}
-          <CultTextarea className={control} rows={8} maxLength={8_000} required value={instructions} onChange={(event) => setInstructions(event.target.value)} />
+          <PlainTextarea className={control} rows={8} maxLength={8_000} required value={instructions} onChange={(event) => setInstructions(event.target.value)} />
         </label>
         {error && <Notice>{t(error)}</Notice>}
         <div className="flex justify-end gap-2">
@@ -764,7 +764,7 @@ function AdminReview({ client }: { client: TemplatesClient }) {
             <span className="text-sm text-copper">{t(asked[candidate.item_id] === "approved" ? "gallery.admin.published" : "gallery.admin.requested")}</span>
           ) : (
             <>
-              <CultInput
+              <PlainInput
                 aria-label={t("gallery.admin.credit", { name: candidate.name })}
                 className={control}
                 maxLength={120}

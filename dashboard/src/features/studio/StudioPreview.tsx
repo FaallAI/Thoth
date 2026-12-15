@@ -1,4 +1,4 @@
-import { CultButton } from "@/components/ui/cult-controls";
+import { PlainButton } from "@/components/ui/plain";
 import { useLocale } from "@/lib/locale";
 import { Player } from "@remotion/player";
 import { useCallback, useEffect, useState, type ComponentProps, type ReactNode } from "react";
@@ -175,17 +175,17 @@ export function StudioPreview({
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-4 p-4" aria-label="Studio preview">
       <div className="flex items-center justify-between">
-        <CultButton type="button" className="text-sm text-muted-foreground underline" onClick={onBack}>
+        <PlainButton type="button" className="text-sm text-muted-foreground underline" onClick={onBack}>
           Back to Content Set
-        </CultButton>
+        </PlainButton>
         <span className="font-mono text-xs text-muted-foreground">Read-only preview</span>
       </div>
       {failed ? (
         <div role="alert" className="space-y-3 text-sm text-destructive">
           <p>Could not load Studio preview.</p>
-          <CultButton type="button" className="underline" onClick={() => setAttempt((value) => value + 1)}>
+          <PlainButton type="button" className="underline" onClick={() => setAttempt((value) => value + 1)}>
             Retry
-          </CultButton>
+          </PlainButton>
         </div>
       ) : (
         preview

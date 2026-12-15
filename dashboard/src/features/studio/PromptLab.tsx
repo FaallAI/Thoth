@@ -1,4 +1,4 @@
-import { CultButton, CultInput, CultTextarea } from "@/components/ui/cult-controls";
+import { PlainButton, PlainInput, PlainTextarea } from "@/components/ui/plain";
 import { useEffect, useId, useReducer, useRef, useState } from "react";
 
 import type {
@@ -285,9 +285,9 @@ export function PromptLab({ client, projectId, compactTextOnly = false }: Props)
           className="flex flex-wrap items-center gap-3 border-b border-destructive/50 bg-destructive/10 px-4 py-2 text-sm"
         >
           <p>{t("studio.prompt.failed")}</p>
-          <CultButton type="button" className={toolbarButton} onClick={retry}>
+          <PlainButton type="button" className={toolbarButton} onClick={retry}>
             {t("studio.prompt.retry")}
-          </CultButton>
+          </PlainButton>
         </div>
       )}
       {state.saveStatus === "conflict" && (
@@ -296,9 +296,9 @@ export function PromptLab({ client, projectId, compactTextOnly = false }: Props)
           className="flex flex-wrap items-center gap-3 border-b border-primary/40 bg-primary/10 px-4 py-2 text-sm"
         >
           <p>{t("studio.prompt.conflict")}</p>
-          <CultButton type="button" className={toolbarButton} onClick={reloadLatest}>
+          <PlainButton type="button" className={toolbarButton} onClick={reloadLatest}>
             {t("studio.prompt.reloadLatest")}
-          </CultButton>
+          </PlainButton>
         </div>
       )}
       {state.isOffline && (
@@ -311,14 +311,14 @@ export function PromptLab({ client, projectId, compactTextOnly = false }: Props)
               ? t("studio.prompt.reconnecting")
               : t("studio.prompt.offline")}
           </p>
-          <CultButton
+          <PlainButton
             type="button"
             className={toolbarButton}
             disabled={state.saveStatus === "recovering"}
             onClick={recover}
           >
             {t(state.saveStatus === "recovering" ? "studio.prompt.retrying" : "studio.prompt.retry")}
-          </CultButton>
+          </PlainButton>
         </div>
       )}
 
@@ -326,7 +326,7 @@ export function PromptLab({ client, projectId, compactTextOnly = false }: Props)
         <nav aria-label={t("studio.prompt.stages")} className="flex flex-col gap-2">
           <h3>{t("studio.prompt.stages")}</h3>
           {state.stages.map((stage) => (
-            <CultButton
+            <PlainButton
               key={stageKey(stage)}
               type="button"
               className={toolbarButton}
@@ -335,7 +335,7 @@ export function PromptLab({ client, projectId, compactTextOnly = false }: Props)
               onClick={() => dispatch({ type: "select_stage", stageId: stageKey(stage) })}
             >
               {stage.label}
-            </CultButton>
+            </PlainButton>
           ))}
           <span className="studio-prompt-stage-count">{plural("studio.prompt.stageCount", state.stages.length)}</span>
         </nav>
@@ -347,7 +347,7 @@ export function PromptLab({ client, projectId, compactTextOnly = false }: Props)
           </header>
           <nav aria-label={t("studio.prompt.templates")} className="flex flex-wrap gap-2">
             {state.templates.map((template) => (
-              <CultButton
+              <PlainButton
                 key={template.template_id}
                 type="button"
                 className={toolbarButton}
@@ -357,46 +357,46 @@ export function PromptLab({ client, projectId, compactTextOnly = false }: Props)
                 }
               >
                 {t("studio.prompt.templateRevision", { template: template.template_id, revision: template.revision })}
-              </CultButton>
+              </PlainButton>
             ))}
-            <CultButton
+            <PlainButton
               type="button"
               className={toolbarButton}
               onClick={() => dispatch({ type: "new_template" })}
             >
               {t("studio.prompt.newTemplate")}
-            </CultButton>
+            </PlainButton>
           </nav>
 
           <div className="flex flex-col gap-2">
             <label htmlFor={languageId}>{t("studio.prompt.language")}</label>
-            <CultInput
+            <PlainInput
               id={languageId}
               className="rounded-md border border-border bg-background px-3 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               value={state.languageDraft}
               onChange={(event) => dispatch({ type: "edit_language", value: event.target.value })}
             />
             <label htmlFor={bodyId}>{t("studio.prompt.body")}</label>
-            <CultTextarea
+            <PlainTextarea
               id={bodyId}
               className="min-h-32 rounded-md border border-border bg-background px-3 py-2 font-mono text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               maxLength={PROMPT_TEXT_MAX_LENGTH}
               value={state.templateBodyDraft}
               onChange={(event) => dispatch({ type: "edit_template_body", value: event.target.value })}
             />
-            <CultButton
+            <PlainButton
               type="button"
               className={toolbarButton}
               disabled={!templateSavable}
               onClick={() => void saveTemplate()}
             >
               {t("studio.prompt.saveTemplate")}
-            </CultButton>
+            </PlainButton>
           </div>
 
           <div className="flex flex-col gap-2">
             <label htmlFor={overrideId}>{t("studio.prompt.override")}</label>
-            <CultTextarea
+            <PlainTextarea
               id={overrideId}
               className="min-h-24 rounded-md border border-border bg-background px-3 py-2 font-mono text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               maxLength={PROMPT_TEXT_MAX_LENGTH}
@@ -405,14 +405,14 @@ export function PromptLab({ client, projectId, compactTextOnly = false }: Props)
                 dispatch({ type: "edit_project_override", value: event.target.value })
               }
             />
-            <CultButton
+            <PlainButton
               type="button"
               className={toolbarButton}
               disabled={!bindingSavable}
               onClick={() => void saveBinding()}
             >
               {t(state.binding === null ? "studio.prompt.createBinding" : "studio.prompt.saveBinding")}
-            </CultButton>
+            </PlainButton>
             {state.binding === null && (
               <p className="text-xs text-muted-ink">{t("studio.prompt.noBinding")}</p>
             )}

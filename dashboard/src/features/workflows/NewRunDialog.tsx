@@ -1,4 +1,4 @@
-import { CultInput, CultNativeSelect } from "@/components/ui/cult-controls";
+import { PlainInput, PlainSelect } from "@/components/ui/plain";
 // New run (DESIGN §8.2): the link with its platform detected live, then the options.
 import { Dialog } from "@/components/ui/halo-overlays";
 import { X } from "lucide-react";
@@ -126,7 +126,7 @@ export function NewRunDialog({
                     {PLATFORM_NAMES[platform]}
                   </span>
                 )}
-                <CultInput
+                <PlainInput
                   id="new-run-link"
                   autoFocus
                   type="url"
@@ -148,40 +148,40 @@ export function NewRunDialog({
             {!chosen && (
               <label className="flex flex-col gap-2 text-sm text-ink">
                 {t("newRun.project")}
-                <CultNativeSelect required value={target} onChange={(event) => setTarget(event.target.value)} className={FIELD}>
+                <PlainSelect required value={target} onChange={(event) => setTarget(event.target.value)} className={FIELD}>
                   <option value="">{t("newRun.chooseProject")}</option>
                   {projects.map((project) => (
                     <option key={project.project_id} value={project.project_id}>
                       {project.name}
                     </option>
                   ))}
-                </CultNativeSelect>
+                </PlainSelect>
               </label>
             )}
             <div className="grid gap-5 sm:grid-cols-2">
               <label className="flex flex-col gap-2 text-sm text-ink">
                 {t("newRun.style")}
-                <CultNativeSelect required value={style} onChange={(event) => setStyle(event.target.value)} className={FIELD}>
+                <PlainSelect required value={style} onChange={(event) => setStyle(event.target.value)} className={FIELD}>
                   {styles.map((preset) => (
                     <option key={preset.preset_id} value={preset.preset_id}>
                       {preset.label}
                     </option>
                   ))}
-                </CultNativeSelect>
+                </PlainSelect>
               </label>
               <label className="flex flex-col gap-2 text-sm text-ink">
                 {t("newRun.language")}
-                <CultNativeSelect value={language} onChange={(event) => setLanguage(event.target.value)} className={FIELD}>
+                <PlainSelect value={language} onChange={(event) => setLanguage(event.target.value)} className={FIELD}>
                   {[...LOCALES].reverse().map((option) => (
                     <option key={option} value={option}>
                       {t(`language.${option}`)}
                     </option>
                   ))}
-                </CultNativeSelect>
+                </PlainSelect>
               </label>
             </div>
             <label className="flex items-start gap-3 text-sm text-ink">
-              <CultInput type="checkbox" checked={review} onChange={(event) => setReview(event.target.checked)} className="mt-0.5 size-4 accent-copper" />
+              <PlainInput type="checkbox" checked={review} onChange={(event) => setReview(event.target.checked)} className="mt-0.5 size-4 accent-copper" />
               <span>
                 {t("newRun.review")}
                 <span className="block text-muted-ink">{t("newRun.reviewHint")}</span>

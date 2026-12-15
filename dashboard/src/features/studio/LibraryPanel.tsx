@@ -1,4 +1,4 @@
-import { CultButton } from "@/components/ui/cult-controls";
+import { PlainButton } from "@/components/ui/plain";
 // The workspace asset library inside Studio (spec 2026-11-13): adding an item copies it into this
 // draft's own assets, so deleting it from the library later never breaks the draft.
 import { useEffect, useState } from "react";
@@ -51,7 +51,7 @@ export function LibraryPanel({
         <>
           <div className="flex shrink-0 gap-1 overflow-x-auto">
             {KINDS.map((entry) => (
-              <CultButton
+              <PlainButton
                 key={entry.kind}
                 type="button"
                 aria-pressed={kind === entry.kind}
@@ -59,7 +59,7 @@ export function LibraryPanel({
                 onClick={() => setKind(entry.kind)}
               >
                 {t(entry.label)}
-              </CultButton>
+              </PlainButton>
             ))}
           </div>
           {/* The list scrolls on its own, so the heading and the filter stay in view. */}
@@ -72,7 +72,7 @@ export function LibraryPanel({
                   <span className="shrink-0 text-xs text-muted-ink">{asset.duration_seconds.toFixed(1)} s</span>
                 ) : null}
                 {onAdd ? (
-                  <CultButton
+                  <PlainButton
                     type="button"
                     aria-label={t("library.addToDraft", { name: asset.name })}
                     className="shrink-0 rounded bg-raised px-2 py-0.5 text-xs text-ink"
@@ -82,7 +82,7 @@ export function LibraryPanel({
                     }}
                   >
                     +
-                  </CultButton>
+                  </PlainButton>
                 ) : null}
               </li>
             ))}

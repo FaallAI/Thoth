@@ -1,4 +1,4 @@
-import { CultInput } from "@/components/ui/cult-controls";
+import { PlainInput } from "@/components/ui/plain";
 // The Studio documents list (DESIGN §13.5, screen 1): one card per draft, by state.
 import { Dialog } from "@/components/ui/halo-overlays";
 import { Clapperboard, FileSearch, Info, Search, SearchX, X } from "lucide-react";
@@ -14,7 +14,7 @@ import { EmptyState } from "@/components/ui/halo-feedback";
 import { HaloCard } from "@/components/ui/halo-card";
 import { HaloSegmented } from "@/components/ui/halo-segmented";
 import { Loading, Skeleton } from "@/components/ui/halo-feedback";
-import { TextField } from "@/components/ui/cult-controls";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { useStudioOpener, type OpenInStudioClient } from "@/features/workflows/OpenInStudio";
 import { formatDay, type MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
@@ -148,7 +148,7 @@ function NewFromRunDialog({
           <Dialog.Description className="mt-1 text-sm text-muted-ink">{t("studio.fromRun.intro")}</Dialog.Description>
           <div className="relative mt-4">
             <Search aria-hidden="true" className="absolute top-3 left-3 size-4 text-faint" />
-            <CultInput
+            <PlainInput
               type="search"
               aria-label={t("studio.fromRun.search")}
               placeholder={t("studio.fromRun.search")}
@@ -173,7 +173,7 @@ function NewFromRunDialog({
                   chosen === run.workflow_id && "bg-surface",
                 )}
               >
-                <CultInput
+                <PlainInput
                   type="radio"
                   name="run"
                   value={run.workflow_id}
@@ -362,15 +362,17 @@ export function StudioDocumentsPage({ client, projectId }: { client: DocumentsCl
             items={(["all", ...STATES] as const).map((key) => ({ value: key, label: t(`studio.docs.state.${key}` as MessageKey) }))}
           />
           <div className="run-search" role="search">
-            <TextField
-              type="search"
-              aria-label={t("studio.docs.search")}
-              placeholder={t("studio.docs.search")}
-              prefix={<Search aria-hidden="true" />}
-              value={query}
-              maxLength={100}
-              onChange={(event) => setQuery(event.target.value)}
-            />
+            <InputGroup>
+              <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+              <InputGroupInput
+                type="search"
+                aria-label={t("studio.docs.search")}
+                placeholder={t("studio.docs.search")}
+                value={query}
+                maxLength={100}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </InputGroup>
           </div>
           {filtered && shown.length > 0 && (
             <Button variant="ghost" icon={<X aria-hidden="true" />} onClick={() => { setQuery(""); setTab("all"); }}>

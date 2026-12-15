@@ -1,4 +1,4 @@
-import { CultButton, CultInput } from "@/components/ui/cult-controls";
+import { PlainButton, PlainInput } from "@/components/ui/plain";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { LockKeyhole, Upload } from "lucide-react";
 import { PenDialog } from "@/components/PenDialog";
@@ -93,15 +93,15 @@ function CookieInput({ platform, client, onChange }: {
 
   return <div className="sa-cookie-input">
     <div className="sa-segmented" role="group" aria-label={t("sa.cookieSource")}>
-      {(["file", "paste"] as const).map((option) => <CultButton key={option} type="button"
+      {(["file", "paste"] as const).map((option) => <PlainButton key={option} type="button"
         aria-pressed={mode === option} onClick={() => setMode(option)}>
-        {t(option === "file" ? "sa.file" : "sa.paste")}</CultButton>)}
+        {t(option === "file" ? "sa.file" : "sa.paste")}</PlainButton>)}
     </div>
     {mode === "file" ? <label className="sa-dropzone">
       <Upload aria-hidden="true" />
       <strong>{fileName || t("sa.chooseFile")}</strong>
       <small>{t("sa.fileHint")}</small>
-      <CultInput type="file" accept=".txt,.json,text/plain,application/json" aria-label={t("sa.fileLabel")}
+      <PlainInput type="file" accept=".txt,.json,text/plain,application/json" aria-label={t("sa.fileLabel")}
         onChange={async (event) => {
           const file = event.target.files?.[0];
           if (!file) return;
@@ -147,7 +147,7 @@ function ProxySelect({ proxies, value, onChange, currentProxyId, currentDisplay,
       </SelectContent>
     </Select>
     {proxies.length ? <p className="sa-field-hint">{t("sa.proxyHint")}</p>
-      : <p className="sa-field-hint">{t("sa.noProxies")} <CultButton type="button" className="sa-link" onClick={onImportProxies}>{t("sa.importFirst")}</CultButton></p>}
+      : <p className="sa-field-hint">{t("sa.noProxies")} <PlainButton type="button" className="sa-link" onClick={onImportProxies}>{t("sa.importFirst")}</PlainButton></p>}
   </div>;
 }
 

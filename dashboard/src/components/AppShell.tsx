@@ -1,5 +1,5 @@
 import { Dialog, Popover } from "@/components/ui/halo-overlays";
-import { CultButton } from "@/components/ui/cult-controls";
+import { PlainButton } from "@/components/ui/plain";
 // The app shell: top bar, sidebar, avatar menu and the narrow-screen sheet (DESIGN §4, §5.4).
 import {
   Clapperboard,
@@ -135,7 +135,7 @@ function AvatarMenu({ me, onSignOut }: { me: Me; onSignOut: (forgetBrowser: bool
             <p id="avatar-language" className="px-3 pb-2 text-muted-ink">{t("avatar.language")}</p>
             <div role="group" aria-labelledby="avatar-language" className="mx-3 mb-2 grid grid-cols-2 rounded-md bg-well p-0.5">
               {LOCALES.map((option) => (
-                <CultButton
+                <PlainButton
                   key={option}
                   type="button"
                   aria-pressed={locale === option}
@@ -143,7 +143,7 @@ function AvatarMenu({ me, onSignOut }: { me: Me; onSignOut: (forgetBrowser: bool
                   className={cn("rounded px-2 py-1.5 text-ink", locale === option && "bg-raised")}
                 >
                   {t(`language.${option}`)}
-                </CultButton>
+                </PlainButton>
               ))}
             </div>
             <hr className="my-2 border-hairline" />
@@ -155,13 +155,13 @@ function AvatarMenu({ me, onSignOut }: { me: Me; onSignOut: (forgetBrowser: bool
               <Settings className="size-4" />
               {t("avatar.settings")}
             </NavLink>
-            <CultButton type="button" onClick={signOut(false)} className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-ink hover:bg-surface">
+            <PlainButton type="button" onClick={signOut(false)} className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-ink hover:bg-surface">
               <LogOut className="size-4" />
               {t("avatar.signOut")}
-            </CultButton>
-            <CultButton type="button" onClick={signOut(true)} className="w-full rounded-md px-3 py-2 text-left text-muted-ink hover:bg-surface">
+            </PlainButton>
+            <PlainButton type="button" onClick={signOut(true)} className="w-full rounded-md px-3 py-2 text-left text-muted-ink hover:bg-surface">
               {t("avatar.signOutForget")}
-            </CultButton>
+            </PlainButton>
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>
@@ -197,9 +197,9 @@ function MenuSheet({ items, switcher, me, onSignOut }: { items: NavItem[]; switc
               <p className="truncate text-ink">{me.display_name ?? me.workspace.name}</p>
               {me.email && <p className="truncate text-sm text-muted-ink">{me.email}</p>}
             </div>
-            <CultButton type="button" onClick={onSignOut} className="px-2 py-1 text-ink">
+            <PlainButton type="button" onClick={onSignOut} className="px-2 py-1 text-ink">
               {t("avatar.signOut")}
-            </CultButton>
+            </PlainButton>
           </div>
         </Dialog.Popup>
       </Dialog.Portal>
@@ -278,14 +278,14 @@ export function AppShell({
             </div>
             <NavLinks items={items} collapsed={collapsed} />
           </div>
-          <CultButton
+          <PlainButton
             type="button"
             onClick={toggle}
             aria-label={t(collapsed ? "nav.expand" : "nav.collapse")}
             className="hidden h-10 items-center justify-center rounded-md text-muted-ink hover:bg-raised min-[1025px]:flex"
           >
             {collapsed ? <PanelLeftOpen className="size-5" /> : <PanelLeftClose className="size-5" />}
-          </CultButton>
+          </PlainButton>
         </nav>
         {children}
       </div>

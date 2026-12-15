@@ -1,4 +1,4 @@
-import { CultInput, CultNativeSelect } from "@/components/ui/cult-controls";
+import { PlainInput, PlainSelect } from "@/components/ui/plain";
 // The workspace asset library (spec 2026-11-13): SFX, clips, backsound and images every draft of
 // this workspace can use. Many files upload at once; one refused file never stops the others.
 import { CloudOff, Library, Search, Trash2 } from "lucide-react";
@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/halo-feedback";
 import { HaloSegmented } from "@/components/ui/halo-segmented";
 import { Loading, Skeleton } from "@/components/ui/halo-feedback";
-import { TextField } from "@/components/ui/cult-controls";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
 
@@ -101,7 +101,7 @@ function Row({
   const kinds = kindsFor(asset);
   return (
     <li data-name={asset.name} className="flex flex-wrap items-center gap-4 rounded-xl border border-hairline bg-surface p-4">
-      <CultInput
+      <PlainInput
         type="checkbox"
         aria-label={t("library.select", { name: asset.name })}
         checked={selected}
@@ -112,7 +112,7 @@ function Row({
         <Preview asset={asset} url={client.libraryMediaUrl(asset.asset_id)} />
       </div>
       <div className="flex min-w-[200px] flex-1 basis-full flex-col gap-1 sm:basis-0">
-        <CultInput
+        <PlainInput
           aria-label={t("library.name", { name: asset.name })}
           className="rounded bg-raised px-2 py-1 text-sm text-ink"
           value={name}
@@ -122,7 +122,7 @@ function Row({
             if (trimmed && trimmed !== asset.name) save({ name: trimmed });
           }}
         />
-        <CultInput
+        <PlainInput
           aria-label={t("library.labels", { name: asset.name })}
           placeholder={t("library.labelsHint")}
           className="rounded bg-raised px-2 py-1 text-xs text-muted-ink"
@@ -135,7 +135,7 @@ function Row({
         />
       </div>
       <div className="ml-auto flex items-center gap-2">
-      <CultNativeSelect
+      <PlainSelect
         aria-label={t("library.kindOf", { name: asset.name })}
         className="rounded bg-raised px-2 py-1 text-sm text-ink"
         value={asset.kind}
@@ -147,7 +147,7 @@ function Row({
             {t(entry.label)}
           </option>
         ))}
-      </CultNativeSelect>
+      </PlainSelect>
       <span className="w-12 text-right font-mono text-xs text-muted-ink">
         {asset.duration_seconds != null ? `${asset.duration_seconds.toFixed(1)} s` : ""}
       </span>
@@ -235,7 +235,7 @@ export function AssetsPage({ client = controlPlaneClient }: { client?: LibraryCl
       >
         <span className="font-semibold text-ink">{t("library.upload")}</span>
         <span>{t("library.uploadHint")}</span>
-        <CultInput
+        <PlainInput
           type="file"
           multiple
           accept={ACCEPT}
@@ -269,14 +269,16 @@ export function AssetsPage({ client = controlPlaneClient }: { client?: LibraryCl
           items={KINDS.map((entry) => ({ value: entry.kind, label: t(entry.label) }))}
         />
         <div className="run-search" role="search">
-          <TextField
-            type="search"
-            aria-label={t("library.search")}
-            placeholder={t("library.search")}
-            prefix={<Search aria-hidden="true" />}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
+          <InputGroup>
+            <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+            <InputGroupInput
+              type="search"
+              aria-label={t("library.search")}
+              placeholder={t("library.search")}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </InputGroup>
         </div>
         <Button variant="destructive" icon={<Trash2 aria-hidden="true" />} disabled={picked.length === 0} onClick={() => setConfirming(true)}>
           {t("library.deleteSelected", { count: picked.length })}

@@ -1,4 +1,4 @@
-import { CultButton } from "@/components/ui/cult-controls";
+import { PlainButton } from "@/components/ui/plain";
 import { useState } from "react";
 import { CircleCheck } from "lucide-react";
 
@@ -94,7 +94,7 @@ export function IssuesBar({ document: doc, selectedIssueId, mode, dispatch, labe
                   const clip = clipOf(issue);
                   return (
                     <li key={issue.issue_id}>
-                      <CultButton
+                      <PlainButton
                         type="button"
                         aria-current={selected}
                         className={`flex w-full items-start gap-2 rounded-md border px-2 py-1.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-copper ${
@@ -107,7 +107,7 @@ export function IssuesBar({ document: doc, selectedIssueId, mode, dispatch, labe
                           <span className="block">{sentence(issue)}</span>
                         </span>
                         {clip ? <span className="shrink-0 font-mono text-faint">{clock(clip.from_frame, doc.canvas.fps)}</span> : null}
-                      </CultButton>
+                      </PlainButton>
                     </li>
                   );
                 })}
@@ -127,14 +127,14 @@ export function IssuesBar({ document: doc, selectedIssueId, mode, dispatch, labe
             <span aria-hidden="true" className="size-2 rounded-full bg-status-waiting" />
             <span className="shrink-0 text-ink">{plural("studio.issues.warnings", issues.length)}</span>
             {inline ? null : <span className="min-w-0 truncate text-faint">{sentence(issues[0]!)}</span>}
-            <CultButton
+            <PlainButton
               type="button"
               aria-expanded={open}
               className="ml-auto shrink-0 rounded px-1 text-copper hover:underline focus-visible:outline-2 focus-visible:outline-copper"
               onClick={() => setOpen((value) => !value)}
             >
               {t("studio.issues.review")}
-            </CultButton>
+            </PlainButton>
           </>
         )}
       </div>

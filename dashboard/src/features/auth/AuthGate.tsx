@@ -1,4 +1,4 @@
-import { CultButton } from "@/components/ui/cult-controls";
+import { PlainButton } from "@/components/ui/plain";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router";
 
@@ -35,7 +35,7 @@ export function AuthGate({ client = authClient, children }: { client?: Pick<Auth
     return (
       <div role="alert" className="dashboard-auth-status">
         <p>{t("auth.unreachable")}</p>
-        <CultButton type="button" onClick={() => void check()}>{t("common.retry")}</CultButton>
+        <PlainButton type="button" onClick={() => void check()}>{t("common.retry")}</PlainButton>
       </div>
     );
   }

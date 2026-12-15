@@ -1,4 +1,4 @@
-import { CultButton } from "@/components/ui/cult-controls";
+import { PlainButton } from "@/components/ui/plain";
 // Replace media (spec 2026-11-08 §5.1): another ready asset of this project behind the same clip.
 // The server swaps media only for media of the same kind, so only that kind is offered.
 import { useEffect, useRef } from "react";
@@ -43,9 +43,9 @@ export function ReplaceMediaDialog({ currentAssetId, kind = "video", assets, nam
       >
         <header className="flex items-center justify-between">
           <h2 className="text-sm font-semibold text-ink">{t("studio.replace.title")}</h2>
-          <CultButton type="button" aria-label={t("studio.media.close")} onClick={onClose} className="rounded p-1 text-faint hover:text-ink">
+          <PlainButton type="button" aria-label={t("studio.media.close")} onClick={onClose} className="rounded p-1 text-faint hover:text-ink">
             <X aria-hidden="true" size={16} />
-          </CultButton>
+          </PlainButton>
         </header>
         {offered.length ? (
           <ul className="flex min-h-0 flex-col gap-1 overflow-auto">
@@ -53,7 +53,7 @@ export function ReplaceMediaDialog({ currentAssetId, kind = "video", assets, nam
               const name = nameOf(asset);
               return (
                 <li key={asset.asset_id}>
-                  <CultButton
+                  <PlainButton
                     type="button"
                     aria-label={t("studio.replace.use", { name })}
                     onClick={() => onReplace(asset.asset_id)}
@@ -65,7 +65,7 @@ export function ReplaceMediaDialog({ currentAssetId, kind = "video", assets, nam
                       <Film aria-hidden="true" size={15} className="shrink-0 text-muted-ink" />
                     )}
                     <span className="truncate">{name}</span>
-                  </CultButton>
+                  </PlainButton>
                 </li>
               );
             })}
@@ -74,9 +74,9 @@ export function ReplaceMediaDialog({ currentAssetId, kind = "video", assets, nam
           <p className="text-sm text-muted-ink">{t(kind === "image" ? "studio.replace.noneImage" : "studio.replace.none")}</p>
         )}
         <footer className="flex justify-end">
-          <CultButton type="button" onClick={onClose} className="rounded-md border border-hairline px-3 py-1.5 text-[13px] text-ink">
+          <PlainButton type="button" onClick={onClose} className="rounded-md border border-hairline px-3 py-1.5 text-[13px] text-ink">
             {t("studio.media.cancel")}
-          </CultButton>
+          </PlainButton>
         </footer>
       </div>
     </div>

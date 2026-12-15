@@ -1,4 +1,4 @@
-import { CultButton } from "@/components/ui/cult-controls";
+import { PlainButton } from "@/components/ui/plain";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { CircleAlert, Info } from "lucide-react";
@@ -70,12 +70,12 @@ export function SourceAccounts({ client }: { client: SourceAccountsClient }) {
       {error === "sa.error.signIn" || error === "sa.error.forbidden" ? (
         <Link className="sa-link" to={`/login?next=${encodeURIComponent(window.location.pathname + window.location.hash)}`}>{t("signin.back")}</Link>
       ) : (
-        <CultButton type="button" className="sa-link" onClick={changed}>{t("common.retry")}</CultButton>
+        <PlainButton type="button" className="sa-link" onClick={changed}>{t("common.retry")}</PlainButton>
       )}
     </div>}
     {overview && !available && <p role="status" className="sa-banner"><Info aria-hidden="true" />{t("sa.notConfigured")}</p>}
     {notice && <p role="status" className={`sa-toast sa-toast--${notice.tone}`}>{notice.text}
-      <CultButton type="button" aria-label={t("sa.dismiss")} onClick={() => setNotice(null)}>×</CultButton></p>}
+      <PlainButton type="button" aria-label={t("sa.dismiss")} onClick={() => setNotice(null)}>×</PlainButton></p>}
     {overview?.platforms.map((group) => <PlatformCard key={group.platform} group={group} proxies={proxies}
       available={available} now={now} client={client} onChanged={changed} notify={notify}
       onAdd={() => setAdding(group.platform)} onReimport={setReimporting} onEdit={setEditing}

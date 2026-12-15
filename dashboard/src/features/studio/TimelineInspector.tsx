@@ -1,4 +1,4 @@
-import { CultButton, CultInput, CultNativeSelect } from "@/components/ui/cult-controls";
+import { PlainButton, PlainInput, PlainSelect } from "@/components/ui/plain";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { PanelRight } from "lucide-react";
 
@@ -79,7 +79,7 @@ function TimeField({
   return (
     <div className={field}>
       <label htmlFor={id}>{label}</label>
-      <CultInput
+      <PlainInput
         id={id}
         type="text"
         inputMode="decimal"
@@ -131,7 +131,7 @@ function NumberField({
   return (
     <div className={field}>
       <label htmlFor={id}>{label}</label>
-      <CultInput
+      <PlainInput
         id={id}
         type="text"
         inputMode="decimal"
@@ -254,7 +254,7 @@ function EffectsFields({
     <>
       <div className={field}>
         <label htmlFor={ids.background}>{t("studio.effects.background")}</label>
-        <CultNativeSelect
+        <PlainSelect
           id={ids.background}
           className={input}
           value={clip.background ?? "none"}
@@ -268,11 +268,11 @@ function EffectsFields({
               {t(`studio.effects.background.${value}`)}
             </option>
           ))}
-        </CultNativeSelect>
+        </PlainSelect>
       </div>
       <div className={field}>
         <label htmlFor={ids.dim}>{t("studio.effects.dim")}</label>
-        <CultInput
+        <PlainInput
           id={ids.dim}
           type="range"
           min={0}
@@ -291,7 +291,7 @@ function EffectsFields({
         <span className="text-xs text-muted-ink">{t("studio.effects.moves")}</span>
         <div className="flex flex-wrap gap-1">
           {MOVE_PRESETS.map((kind) => (
-            <CultButton
+            <PlainButton
               key={kind}
               type="button"
               className={button}
@@ -301,7 +301,7 @@ function EffectsFields({
               }
             >
               {t(`studio.effects.preset.${kind}`)}
-            </CultButton>
+            </PlainButton>
           ))}
         </div>
         {moves.map((move, index) => {
@@ -309,7 +309,7 @@ function EffectsFields({
           return (
             <div key={move.frame} className={field}>
               <span className="font-mono">{`${time} · ${Math.round(move.scale * 100)}%`}</span>
-              <CultButton
+              <PlainButton
                 type="button"
                 className={button}
                 disabled={frozen}
@@ -317,25 +317,25 @@ function EffectsFields({
                 onClick={() => setMoves(moves.filter((_, at) => at !== index))}
               >
                 ×
-              </CultButton>
+              </PlainButton>
             </div>
           );
         })}
         {moves.length ? (
-          <CultButton type="button" className={button} disabled={frozen} onClick={() => setMoves([])}>
+          <PlainButton type="button" className={button} disabled={frozen} onClick={() => setMoves([])}>
             {t("studio.effects.clearMoves")}
-          </CultButton>
+          </PlainButton>
         ) : null}
       </div>
       <div role="group" aria-label={t("studio.effects.marks")} className="space-y-2">
         <span className="text-xs text-muted-ink">{t("studio.effects.marks")}</span>
         <div className="flex gap-1">
-          <CultButton type="button" className={button} disabled={frozen} onClick={() => addMark("box")}>
+          <PlainButton type="button" className={button} disabled={frozen} onClick={() => addMark("box")}>
             {t("studio.effects.addBox")}
-          </CultButton>
-          <CultButton type="button" className={button} disabled={frozen} onClick={() => addMark("arrow")}>
+          </PlainButton>
+          <PlainButton type="button" className={button} disabled={frozen} onClick={() => addMark("arrow")}>
             {t("studio.effects.addArrow")}
-          </CultButton>
+          </PlainButton>
         </div>
         {marks.map((mark, index) => {
           const name = t(`studio.effects.mark.${mark.kind}`, { n: String(index + 1) });
@@ -363,7 +363,7 @@ function EffectsFields({
               />
               <div className={field}>
                 <label htmlFor={`${clip.clip_id}_mark_${index}_color`}>{t("studio.effects.mark.color")}</label>
-                <CultNativeSelect
+                <PlainSelect
                   id={`${clip.clip_id}_mark_${index}_color`}
                   className={input}
                   value={mark.color ?? "accent"}
@@ -375,12 +375,12 @@ function EffectsFields({
                       {t(`studio.effects.color.${color}`)}
                     </option>
                   ))}
-                </CultNativeSelect>
+                </PlainSelect>
               </div>
               {mark.kind === "arrow" ? (
                 <div className={field}>
                   <label htmlFor={`${clip.clip_id}_mark_${index}_side`}>{t("studio.effects.mark.side")}</label>
-                  <CultNativeSelect
+                  <PlainSelect
                     id={`${clip.clip_id}_mark_${index}_side`}
                     className={input}
                     value={mark.side ?? "top"}
@@ -392,17 +392,17 @@ function EffectsFields({
                         {t(`studio.effects.side.${side}`)}
                       </option>
                     ))}
-                  </CultNativeSelect>
+                  </PlainSelect>
                 </div>
               ) : null}
-              <CultButton
+              <PlainButton
                 type="button"
                 className={button}
                 disabled={frozen}
                 onClick={() => setMarks(marks.filter((_, at) => at !== index))}
               >
                 {t("studio.effects.removeMark", { name })}
-              </CultButton>
+              </PlainButton>
             </div>
           );
         })}
@@ -475,7 +475,7 @@ export function TimelineInspector({
   const readOnlyField = (id: string, label: string, value: string) => (
     <div className={field} key={id}>
       <label htmlFor={id}>{label}</label>
-      <CultInput id={id} className={input} value={value} readOnly disabled />
+      <PlainInput id={id} className={input} value={value} readOnly disabled />
     </div>
   );
   const checkbox = (
@@ -487,7 +487,7 @@ export function TimelineInspector({
   ) => (
     <div className={field}>
       <label htmlFor={id}>{label}</label>
-      <CultInput
+      <PlainInput
         id={id}
         type="checkbox"
         className="accent-copper"
@@ -544,14 +544,14 @@ export function TimelineInspector({
             onCommit={(percent) => set(side, percent)}
           />
         ))}
-        <CultButton
+        <PlainButton
           type="button"
           className={button}
           disabled={frozen || !video.crop}
           onClick={() => emit({ kind: "set_clip_crop", clip_id: video.clip_id, crop: null })}
         >
           {t("studio.timeline.resetCrop")}
-        </CultButton>
+        </PlainButton>
       </>
     );
   };
@@ -586,14 +586,14 @@ export function TimelineInspector({
           disabled={frozen}
           onCommit={within(1, 400, (percent) => place({ scale: fractionOf(percent) }))}
         />
-        <CultButton
+        <PlainButton
           type="button"
           className={button}
           disabled={frozen || !video.position}
           onClick={() => place({ x: 0, y: 0, scale: 1 })}
         >
           {t("studio.timeline.resetPosition")}
-        </CultButton>
+        </PlainButton>
       </>
     );
   };
@@ -615,7 +615,7 @@ export function TimelineInspector({
     return (
       <div className={field}>
         <label htmlFor={ids.speed}>{t("studio.timeline.speed")}</label>
-        <CultNativeSelect
+        <PlainSelect
           id={ids.speed}
           className={input}
           value={String(sped.speed ?? 1)}
@@ -627,7 +627,7 @@ export function TimelineInspector({
               {`${speed}×`}
             </option>
           ))}
-        </CultNativeSelect>
+        </PlainSelect>
       </div>
     );
   };
@@ -746,7 +746,7 @@ export function TimelineInspector({
             <div className={field}>
               <label htmlFor={ids.start}>{t("studio.timeline.startFrame")}</label>
               <span className="ml-auto font-mono text-faint">{formatTimecode(clip.from_frame, fps)}</span>
-              <CultInput
+              <PlainInput
                 id={ids.start}
                 type="number"
                 className={input}
@@ -763,7 +763,7 @@ export function TimelineInspector({
               <span className="ml-auto font-mono text-faint">
                 {formatTimecode(clip.from_frame + clip.duration_in_frames, fps)}
               </span>
-              <CultInput
+              <PlainInput
                 id={ids.end}
                 type="number"
                 className={input}
@@ -787,7 +787,7 @@ export function TimelineInspector({
               {clip.position ? (
                 <div className="flex gap-1">
                   {PRESETS.map((preset) => (
-                    <CultButton
+                    <PlainButton
                       key={preset}
                       type="button"
                       className={button}
@@ -795,13 +795,13 @@ export function TimelineInspector({
                       onClick={() => setPositionPreset(document, [clip.clip_id], preset).forEach(onOperation)}
                     >
                       {t(`studio.inspector.position.${preset}`)}
-                    </CultButton>
+                    </PlainButton>
                   ))}
                 </div>
               ) : null}
               <div className={field}>
                 <label htmlFor={ids.fit}>{t("studio.timeline.fit")}</label>
-                <CultNativeSelect
+                <PlainSelect
                   id={ids.fit}
                   className={input}
                   value={clip.fit}
@@ -815,7 +815,7 @@ export function TimelineInspector({
                       {t(`studio.timeline.fit.${fit}`)}
                     </option>
                   ))}
-                </CultNativeSelect>
+                </PlainSelect>
               </div>
               {speedField(clip)}
               {sourceStartField(clip)}
@@ -832,16 +832,16 @@ export function TimelineInspector({
                 <div className={field}>
                   <span>{plural("studio.timeline.subtitles", clip.blur_regions.length)}</span>
                   {clip.blur_enabled ? (
-                    <CultButton
+                    <PlainButton
                       type="button"
                       className={button}
                       disabled={frozen}
                       onClick={() => emit({ kind: "set_clip_blur", clip_id: clip.clip_id, blur_enabled: false })}
                     >
                       {t("studio.timeline.removeBlur")}
-                    </CultButton>
+                    </PlainButton>
                   ) : (
-                    <CultButton
+                    <PlainButton
                       type="button"
                       className={button}
                       disabled={frozen}
@@ -851,7 +851,7 @@ export function TimelineInspector({
                       }}
                     >
                       {t("studio.timeline.blurAndMute")}
-                    </CultButton>
+                    </PlainButton>
                   )}
                 </div>
               ) : null}
@@ -875,7 +875,7 @@ export function TimelineInspector({
             <Section title={t("studio.timeline.section.audio")}>
               <div className={field}>
                 <label htmlFor={ids.volume}>{t("studio.timeline.volume")}</label>
-                <CultInput
+                <PlainInput
                   id={ids.volume}
                   type="range"
                   className="w-28 accent-copper"
@@ -915,7 +915,7 @@ export function TimelineInspector({
             <Section title={t("studio.timeline.section.content")}>
               <div className={field}>
                 <label htmlFor={ids.textPlace}>{t("studio.inspector.headingPlace")}</label>
-                <CultNativeSelect
+                <PlainSelect
                   id={ids.textPlace}
                   className={input}
                   // Any older slot draws mid-frame, so it reads as Middle, as in Story.
@@ -934,7 +934,7 @@ export function TimelineInspector({
                       {t(`studio.inspector.position.${label}`)}
                     </option>
                   ))}
-                </CultNativeSelect>
+                </PlainSelect>
               </div>
             </Section>
           ) : null}
@@ -962,7 +962,7 @@ export function TimelineInspector({
             )}
             <div className={field}>
               <label htmlFor={ids.ownership}>{t("studio.timeline.ownership")}</label>
-              <CultNativeSelect
+              <PlainSelect
                 id={ids.ownership}
                 className="rounded-md border border-hairline bg-well px-2 py-1 text-xs text-ink focus-visible:outline-2 focus-visible:outline-copper disabled:opacity-40"
                 value={clip.ownership}
@@ -980,7 +980,7 @@ export function TimelineInspector({
                     {t(`studio.timeline.ownership.${value}`)}
                   </option>
                 ))}
-              </CultNativeSelect>
+              </PlainSelect>
             </div>
           </Section>
           {clipIssues.length ? (
@@ -1009,13 +1009,13 @@ export function TimelineInspector({
               emit({ kind: "set_track_locked", track_id: track.track_id, locked }),
             )}
             {track.clip_ids?.length === 0 && track.locked !== true ? (
-              <CultButton
+              <PlainButton
                 type="button"
                 className={button}
                 onClick={() => emit({ kind: "remove_empty_track", track_id: track.track_id })}
               >
                 {t("studio.timeline.removeEmptyTrack")}
-              </CultButton>
+              </PlainButton>
             ) : null}
           </Section>
         </>

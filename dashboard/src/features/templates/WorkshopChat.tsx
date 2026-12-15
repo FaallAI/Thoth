@@ -1,4 +1,4 @@
-import { CultInput, CultTextarea, CultNativeSelect } from "@/components/ui/cult-controls";
+import { PlainInput, PlainTextarea, PlainSelect } from "@/components/ui/plain";
 // The workshop's chat column: ask a model for a style, see what it costs, confirm, and follow the
 // run. Event text is model-written: always rendered as text.
 import { useEffect, useState } from "react";
@@ -127,15 +127,15 @@ export function WorkshopChat({ client, canWrite, templateId, run, onRun }: Props
           <form className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); void ask(); }}>
             {models.length > 1 && (
               <label className="flex flex-col gap-1 text-sm text-muted-ink">{t("workshop.model")}
-                <CultNativeSelect className={control} value={modelKey} onChange={(event) => (setModelKey(event.target.value), reset())}>
+                <PlainSelect className={control} value={modelKey} onChange={(event) => (setModelKey(event.target.value), reset())}>
                   {models.map((model) => (
                     <option key={`${model.provider_id}\n${model.model_id}`} value={`${model.provider_id}\n${model.model_id}`}>{model.label}</option>
                   ))}
-                </CultNativeSelect>
+                </PlainSelect>
               </label>
             )}
             <label className="flex flex-col gap-1 text-sm text-muted-ink">{t("workshop.prompt")}
-              <CultTextarea className={control} rows={5} maxLength={PROMPT_LIMIT} value={prompt} onChange={(event) => (setPrompt(event.target.value), reset())} />
+              <PlainTextarea className={control} rows={5} maxLength={PROMPT_LIMIT} value={prompt} onChange={(event) => (setPrompt(event.target.value), reset())} />
             </label>
             <div>
               <Button type="submit" variant="outline" disabled={busy || !prompt.trim() || !modelId}>{t("workshop.estimate")}</Button>
@@ -145,7 +145,7 @@ export function WorkshopChat({ client, canWrite, templateId, run, onRun }: Props
                 {changed && <p role="status" className="text-sm text-copper">{t("workshop.estimateChanged", { usd: usd(price) })}</p>}
                 <p className="text-sm text-ink">{t("workshop.estimateIs", { usd: usd(price) })}</p>
                 <label className="flex flex-col gap-1 text-sm text-muted-ink">{t("workshop.cap")}
-                  <CultInput className={control} type="number" step="0.5" min={estimate.min_cap_usd} max={estimate.max_cap_usd} value={cap} onChange={(event) => setCap(event.target.value)} />
+                  <PlainInput className={control} type="number" step="0.5" min={estimate.min_cap_usd} max={estimate.max_cap_usd} value={cap} onChange={(event) => setCap(event.target.value)} />
                 </label>
                 <div>
                   <Button type="button" disabled={busy || !capOk} onClick={() => void start()}>{t("workshop.go")}</Button>

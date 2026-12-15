@@ -1,4 +1,4 @@
-import { CultButton, CultInput } from "@/components/ui/cult-controls";
+import { PlainButton, PlainInput } from "@/components/ui/plain";
 // The project's narration preset (spec 2026-10-31, decision 2).
 import { useEffect, useState } from "react";
 
@@ -64,7 +64,7 @@ export function NarrationPresetForm({
         {TEXT_FIELDS.map((name) => (
           <label key={name} className="flex flex-col gap-1 text-xs text-muted-ink">
             {field(name)}
-            <CultInput
+            <PlainInput
               value={preset[name] ?? ""}
               onChange={(event) => setPreset({ ...preset, [name]: event.target.value })}
               className="rounded-md bg-well px-2 py-1.5 text-sm text-ink"
@@ -74,7 +74,7 @@ export function NarrationPresetForm({
         {NUMBER_FIELDS.map(([name, step]) => (
           <label key={name} className="flex flex-col gap-1 text-xs text-muted-ink">
             {field(name)}
-            <CultInput
+            <PlainInput
               type="number"
               step={step}
               value={preset[name] ?? 0}
@@ -85,9 +85,9 @@ export function NarrationPresetForm({
         ))}
       </div>
       <div className="flex items-center gap-3">
-        <CultButton type="button" onClick={save} className="rounded-md bg-copper px-3 py-1.5 text-[13px] text-bg">
+        <PlainButton type="button" onClick={save} className="rounded-md bg-copper px-3 py-1.5 text-[13px] text-bg">
           {t("studio.narration.presetSave")}
-        </CultButton>
+        </PlainButton>
         {message ? (
           <span role="status" className="text-xs text-muted-ink">
             {t(message)}

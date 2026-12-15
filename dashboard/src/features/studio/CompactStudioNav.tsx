@@ -1,4 +1,4 @@
-import { CultButton } from "@/components/ui/cult-controls";
+import { PlainButton } from "@/components/ui/plain";
 import { useLocale } from "@/lib/locale";
 import type { StudioEditPane } from "./studio_viewport";
 
@@ -13,7 +13,7 @@ export function CompactStudioNav({ panes, selected, onSelect }: CompactStudioNav
   return (
     <nav aria-label={t("studio.pane.navigation")} className="flex flex-wrap gap-1 border-b border-border bg-card px-2 py-1">
       {panes.map((pane) => (
-        <CultButton
+        <PlainButton
           key={pane.id}
           type="button"
           aria-current={pane.id === selected ? "page" : undefined}
@@ -21,7 +21,7 @@ export function CompactStudioNav({ panes, selected, onSelect }: CompactStudioNav
           className="min-h-11 rounded-md px-3 text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-accent aria-[current=page]:font-semibold"
         >
           {pane.label}
-        </CultButton>
+        </PlainButton>
       ))}
     </nav>
   );

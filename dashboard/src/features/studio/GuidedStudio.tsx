@@ -1,4 +1,4 @@
-import { CultButton, CultInput } from "@/components/ui/cult-controls";
+import { PlainButton, PlainInput } from "@/components/ui/plain";
 import { useEffect, useId, useMemo, useReducer, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { Redo2, Sparkles, Undo2 } from "lucide-react";
 
@@ -802,7 +802,7 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
         {timeline ? (
           <div role="group" aria-label={t("studio.editor.mode")} id={modeGroupId} className="flex rounded-md bg-well p-0.5">
             {(["simple", "advanced"] as const).map((mode) => (
-              <CultButton
+              <PlainButton
                 key={mode}
                 type="button"
                 className="rounded px-2.5 py-1 text-[13px] text-muted-ink aria-[pressed=true]:bg-raised aria-[pressed=true]:text-ink focus-visible:outline-2 focus-visible:outline-copper"
@@ -810,23 +810,23 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
                 onClick={() => dispatch({ type: "set_editor_mode", mode })}
               >
                 {t(mode === "simple" ? "studio.editor.story" : "studio.editor.timeline")}
-              </CultButton>
+              </PlainButton>
             ))}
           </div>
         ) : null}
         {!compact && !timeline ? (
           <div className="flex rounded-md bg-well p-0.5" role="group" aria-label={t("studio.editor.mode")}>
-            <CultButton type="button" aria-pressed="true" className="rounded bg-raised px-2.5 py-1 text-[13px] text-ink">
+            <PlainButton type="button" aria-pressed="true" className="rounded bg-raised px-2.5 py-1 text-[13px] text-ink">
               {t("studio.editor.story")}
-            </CultButton>
-            <CultButton
+            </PlainButton>
+            <PlainButton
               type="button"
               disabled
               title={t("studio.editor.advancedDisabled")}
               className="rounded px-2.5 py-1 text-[13px] text-faint"
             >
               {t("studio.editor.timeline")}
-            </CultButton>
+            </PlainButton>
           </div>
         ) : null}
           </>
@@ -842,7 +842,7 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
           <>
         {viewport === "phone" ? null : (
         <div className="flex items-center gap-0.5">
-          <CultButton
+          <PlainButton
             type="button"
             className={iconButton}
             aria-label={t("studio.editor.undo")}
@@ -850,8 +850,8 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
             onClick={undo}
           >
             <Undo2 aria-hidden="true" size={16} />
-          </CultButton>
-          <CultButton
+          </PlainButton>
+          <PlainButton
             type="button"
             className={iconButton}
             aria-label={t("studio.editor.redo")}
@@ -859,7 +859,7 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
             onClick={redo}
           >
             <Redo2 aria-hidden="true" size={16} />
-          </CultButton>
+          </PlainButton>
         </div>
         )}
           </>
@@ -876,13 +876,13 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
           </>
         }
         primary={
-        <CultButton
+        <PlainButton
           type="button"
           onClick={requestReview}
           className="h-9 rounded-md border border-hairline px-3 text-[13px] text-ink hover:bg-surface focus-visible:outline-2 focus-visible:outline-copper"
         >
           {t("studio.editor.requestReview")}
-        </CultButton>
+        </PlainButton>
         }
         narration={
           <>
@@ -928,7 +928,7 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
             {story && timeline && narrationClient ? (
               <div className="flex flex-wrap gap-2 border-b border-hairline pb-3">
             {story && askAssist ? (
-              <CultButton
+              <PlainButton
                 type="button"
                 aria-haspopup="dialog"
                 aria-expanded={assistOn}
@@ -936,11 +936,11 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
                 className="inline-flex h-9 items-center gap-1.5 rounded-md border border-studio-ai/60 px-3 text-[13px] text-studio-ai focus-visible:outline-2 focus-visible:outline-copper"
               >
                 <Sparkles aria-hidden="true" size={14} /> {t("studio.assist.toggle")}
-              </CultButton>
+              </PlainButton>
             ) : null}
               </div>
             ) : story && askAssist ? (
-              <CultButton
+              <PlainButton
                 type="button"
                 aria-haspopup="dialog"
                 aria-expanded={assistOn}
@@ -948,11 +948,11 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
                 className="inline-flex h-9 items-center gap-1.5 self-start rounded-md border border-studio-ai/60 px-3 text-[13px] text-studio-ai focus-visible:outline-2 focus-visible:outline-copper"
               >
                 <Sparkles aria-hidden="true" size={14} /> {t("studio.assist.toggle")}
-              </CultButton>
+              </PlainButton>
             ) : null}
             <span className="text-muted-ink">{t("studio.editor.project", { name: projectName ?? base.project_id })}</span>
             {workspaceControls ?? <p className="text-muted-ink">{t("studio.editor.noSwitch")}</p>}
-            <CultButton
+            <PlainButton
               type="button"
               aria-haspopup="dialog"
               className={`${toolbarButton} self-start`}
@@ -962,31 +962,31 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
               }}
             >
               {t("studio.shortcuts.open")}
-            </CultButton>
+            </PlainButton>
             {/* Phones hide the top bar's Undo and Redo; they stay reachable here (final review I5). */}
             {viewport === "phone" ? (
             <div className="flex flex-wrap gap-2 border-t border-hairline pt-3">
-              <CultButton
+              <PlainButton
                 type="button"
                 className={toolbarButton}
                 disabled={undoDisabled}
                 onClick={undo}
               >
                 {t("studio.editor.undo")}
-              </CultButton>
-              <CultButton
+              </PlainButton>
+              <PlainButton
                 type="button"
                 className={toolbarButton}
                 disabled={redoDisabled}
                 onClick={redo}
               >
                 {t("studio.editor.redo")}
-              </CultButton>
+              </PlainButton>
             </div>
             ) : null}
             {!compact && !timeline && client.upgradeEditDocument ? (
               <div className="flex flex-col gap-1">
-                <CultButton
+                <PlainButton
                   type="button"
                   className={`${toolbarButton} self-start`}
                   disabled={!canStartUpgrade(state)}
@@ -994,7 +994,7 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
                   onClick={upgradeDocument}
                 >
                   {t("studio.editor.enableAdvanced")}
-                </CultButton>
+                </PlainButton>
                 <span id={upgradeReasonId} className="sr-only">
                   {t("studio.editor.enableReason")}
                 </span>
@@ -1005,24 +1005,24 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
               <div className="flex flex-col gap-2 text-xs text-muted-ink" aria-label={t("studio.editor.layout")}>
                 {collapsible ? (
                   <div className="flex flex-wrap gap-2">
-                    <CultButton type="button" className={toolbarButton} aria-expanded={sceneBoardOpen} aria-controls="studio-region-scenes" onClick={() => setSceneBoardOpen((open) => !open)}>
+                    <PlainButton type="button" className={toolbarButton} aria-expanded={sceneBoardOpen} aria-controls="studio-region-scenes" onClick={() => setSceneBoardOpen((open) => !open)}>
                       {t(story ? "studio.editor.materialsPanel" : advanced ? "studio.editor.assetsPanel" : "studio.editor.scenePanel")}
-                    </CultButton>
-                    <CultButton type="button" className={toolbarButton} aria-expanded={inspectorOpen} aria-controls="studio-region-inspector" onClick={() => setInspectorOpen((open) => !open)}>
+                    </PlainButton>
+                    <PlainButton type="button" className={toolbarButton} aria-expanded={inspectorOpen} aria-controls="studio-region-inspector" onClick={() => setInspectorOpen((open) => !open)}>
                       {t("studio.editor.inspectorPanel")}
-                    </CultButton>
+                    </PlainButton>
                   </div>
                 ) : null}
                 {sceneRegionOpen && !stripLayout && !story ? (
                   <>
                     <label htmlFor={sceneWidthId}>{t("studio.editor.sceneWidth")}</label>
-                    <CultInput id={sceneWidthId} type="range" min={12} max={22} step={1} value={sceneBoardWidth} onChange={(event) => setSceneBoardWidth(event.target.valueAsNumber)} />
+                    <PlainInput id={sceneWidthId} type="range" min={12} max={22} step={1} value={sceneBoardWidth} onChange={(event) => setSceneBoardWidth(event.target.valueAsNumber)} />
                   </>
                 ) : null}
                 {inspectorRegionOpen ? (
                   <>
                     <label htmlFor={inspectorWidthId}>{t("studio.editor.inspectorWidth")}</label>
-                    <CultInput id={inspectorWidthId} type="range" min={16} max={28} step={0.25} value={inspectorWidth} onChange={(event) => setInspectorWidth(event.target.valueAsNumber)} />
+                    <PlainInput id={inspectorWidthId} type="range" min={16} max={28} step={0.25} value={inspectorWidth} onChange={(event) => setInspectorWidth(event.target.valueAsNumber)} />
                   </>
                 ) : null}
               </div>
@@ -1045,43 +1045,43 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
         <div role="alert" className={`${banner} bg-status-failed/10`}>
           <p>{t(state.saveRefused ? "studio.editor.saveRefused" : "studio.editor.saveFailed")}</p>
           {state.saveRefused ? null : (
-            <CultButton type="button" className={toolbarButton} onClick={() => dispatch({ type: "retry_save" })}>
+            <PlainButton type="button" className={toolbarButton} onClick={() => dispatch({ type: "retry_save" })}>
               {t("studio.editor.retry")}
-            </CultButton>
+            </PlainButton>
           )}
         </div>
       )}
       {restoreFailed && (
         <div role="alert" className={`${banner} bg-status-failed/10`}>
           <p>{t("studio.editor.undoFailed")}</p>
-          <CultButton type="button" className={toolbarButton} onClick={() => setRestoreFailed(false)}>
+          <PlainButton type="button" className={toolbarButton} onClick={() => setRestoreFailed(false)}>
             {t("studio.editor.dismiss")}
-          </CultButton>
+          </PlainButton>
         </div>
       )}
       {placedNotice && (
         <div role="status" aria-label={t("studio.assets.placedTitle")} className={`${banner} bg-copper/10`}>
           <p>{placedNotice}</p>
-          <CultButton type="button" className={toolbarButton} onClick={() => setPlacedNotice(null)}>
+          <PlainButton type="button" className={toolbarButton} onClick={() => setPlacedNotice(null)}>
             {t("studio.editor.dismiss")}
-          </CultButton>
+          </PlainButton>
         </div>
       )}
       {noRoom && (
         <div role="status" className={`${banner} bg-copper/10`}>
           <p>{t("studio.assets.noRoom")}</p>
-          <CultButton type="button" className={toolbarButton} onClick={() => setNoRoom(false)}>
+          <PlainButton type="button" className={toolbarButton} onClick={() => setNoRoom(false)}>
             {t("studio.editor.dismiss")}
-          </CultButton>
+          </PlainButton>
         </div>
       )}
       {state.saveStatus === "conflict" && (
         <div role="alert" className={`${banner} bg-copper/10`}>
           <p>{t("studio.editor.conflict", { revision: state.latestConflict?.revision ?? "" })}</p>
-          <CultButton type="button" className={toolbarButton} onClick={() => dispatch({ type: "reload_latest" })}>
+          <PlainButton type="button" className={toolbarButton} onClick={() => dispatch({ type: "reload_latest" })}>
             {t("studio.editor.reloadLatest")}
-          </CultButton>
-          <CultButton
+          </PlainButton>
+          <PlainButton
             type="button"
             className={toolbarButton}
             onClick={() => dispatch({
@@ -1090,15 +1090,15 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
             })}
           >
             {t("studio.editor.keepLocal")}
-          </CultButton>
+          </PlainButton>
         </div>
       )}
       {state.refusedEdits > refusalsSeen && (
         <div role="status" aria-label={t("studio.editor.refusedTitle")} className={`${banner} bg-copper/10`}>
           <p>{t("studio.editor.refused")}</p>
-          <CultButton type="button" className={toolbarButton} onClick={() => setRefusalsSeen(state.refusedEdits)}>
+          <PlainButton type="button" className={toolbarButton} onClick={() => setRefusalsSeen(state.refusedEdits)}>
             {t("studio.editor.dismiss")}
-          </CultButton>
+          </PlainButton>
         </div>
       )}
       {state.saveStatus === "offline" && (
@@ -1179,7 +1179,7 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
                 {client.listLibrary && client.addLibraryItemToProject ? (
                   <div role="tablist" className="flex shrink-0 gap-1 border-r border-border bg-card/60 px-3 pt-2">
                     {(["draft", "library"] as const).map((tab) => (
-                      <CultButton
+                      <PlainButton
                         key={tab}
                         type="button"
                         role="tab"
@@ -1188,7 +1188,7 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
                         onClick={() => setAssetTab(tab)}
                       >
                         {t(tab === "draft" ? "library.tabDraft" : "library.title")}
-                      </CultButton>
+                      </PlainButton>
                     ))}
                   </div>
                 ) : null}
@@ -1274,14 +1274,14 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
               <div className="flex items-center justify-end gap-2">
                 {/* No style preset names a target platform yet, so TikTok's areas are shown. */}
                 {safeZone ? <span className="text-xs text-muted-ink">{t("studio.story.safeZonePlatform")}</span> : null}
-                <CultButton
+                <PlainButton
                   type="button"
                   aria-pressed={safeZone}
                   onClick={() => setSafeZone((value) => !value)}
                   className="rounded-md border border-hairline px-2.5 py-1 text-[13px] text-muted-ink aria-[pressed=true]:border-copper aria-[pressed=true]:text-ink focus-visible:outline-2 focus-visible:outline-copper"
                 >
                   {t("studio.story.safeZone")}
-                </CultButton>
+                </PlainButton>
               </div>
             ) : null}
             {/* On a compact Timeline pane the preview sits above the lanes at a fixed share of the
@@ -1497,7 +1497,7 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
                       })
                     }
                   />
-                  {timeline ? <CaptionTextInspector document={timeline} selectedSceneId={state.selectedSceneId} disabled={upgrading} compact onOperation={(operation) => dispatch({ type: "commit_timeline_operation", operation })} /> : <section className="studio-caption-summary" aria-label="Captions"><h3>Captions</h3><p>No editable captions in this document.</p><CultButton className="studio-style-trigger" type="button" disabled>Caption style unavailable</CultButton></section>}
+                  {timeline ? <CaptionTextInspector document={timeline} selectedSceneId={state.selectedSceneId} disabled={upgrading} compact onOperation={(operation) => dispatch({ type: "commit_timeline_operation", operation })} /> : <section className="studio-caption-summary" aria-label="Captions"><h3>Captions</h3><p>No editable captions in this document.</p><PlainButton className="studio-style-trigger" type="button" disabled>Caption style unavailable</PlainButton></section>}
                 </Inspector>
                 {timeline && viewport !== "phone" ? (
                   <>
@@ -1602,8 +1602,8 @@ export function GuidedStudio(props: Props) {
         <div role="alert" className="text-center text-sm">
           <p>Could not load Studio. Check your connection and try again.</p>
         </div>
-        <CultButton type="button" className={toolbarButton} onClick={() => setAttempt((value) => value + 1)}>Retry</CultButton>
-        <CultButton type="button" className={toolbarButton} onClick={props.onBack}>Back</CultButton>
+        <PlainButton type="button" className={toolbarButton} onClick={() => setAttempt((value) => value + 1)}>Retry</PlainButton>
+        <PlainButton type="button" className={toolbarButton} onClick={props.onBack}>Back</PlainButton>
       </section>
     );
   }

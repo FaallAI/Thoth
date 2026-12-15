@@ -1,4 +1,4 @@
-import { CultButton } from "@/components/ui/cult-controls";
+import { PlainButton } from "@/components/ui/plain";
 // Where pasted text goes (spec 2026-11-08 §6): the person picks the place, and nothing is placed
 // until they do. Text comes from the system clipboard; clips and media never do.
 import { useEffect, useId, useRef } from "react";
@@ -49,15 +49,15 @@ export function PasteTextDialog({ text, targets, onPick, onClose }: Props) {
       >
         <header className="flex items-center justify-between">
           <h2 className="text-sm font-semibold text-ink">{t("studio.paste.title")}</h2>
-          <CultButton type="button" aria-label={t("studio.media.close")} onClick={onClose} className="rounded p-1 text-faint hover:text-ink">
+          <PlainButton type="button" aria-label={t("studio.media.close")} onClick={onClose} className="rounded p-1 text-faint hover:text-ink">
             <X aria-hidden="true" size={16} />
-          </CultButton>
+          </PlainButton>
         </header>
         <blockquote className="line-clamp-3 break-words rounded-md bg-well px-3 py-2 text-xs text-muted-ink">{text}</blockquote>
         <div className="flex flex-col gap-2">
           {/* A place that does not apply stays in the tab order and says why in words (final review 2026-11-08). */}
           {targets.map(({ target, disabled, reason }) => (
-            <CultButton
+            <PlainButton
               key={target}
               type="button"
               className={choice}
@@ -72,7 +72,7 @@ export function PasteTextDialog({ text, targets, onPick, onClose }: Props) {
                   {reason}
                 </span>
               ) : null}
-            </CultButton>
+            </PlainButton>
           ))}
         </div>
       </div>

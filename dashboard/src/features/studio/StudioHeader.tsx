@@ -1,4 +1,4 @@
-import { CultButton } from "@/components/ui/cult-controls";
+import { PlainButton } from "@/components/ui/plain";
 // Studio's top bar (spec 2026-11-01, Studio shell v2): one 56 px row from 1024 up; whatever does
 // not fit lives in the overflow menu, so nothing wraps or stacks.
 import { useId, type ReactNode } from "react";
@@ -53,7 +53,7 @@ export function StudioHeader({
         oneRow ? "h-14 flex-nowrap" : "min-h-14 flex-wrap gap-y-1 py-1"
       }`}
     >
-      <CultButton
+      <PlainButton
         type="button"
         className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm text-muted-ink hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-copper disabled:cursor-not-allowed disabled:opacity-40"
         onClick={onBack}
@@ -63,7 +63,7 @@ export function StudioHeader({
       >
         <ArrowLeft aria-hidden="true" size={16} />
         {viewport === "compact_desktop" ? null : t("studio.editor.back")}
-      </CultButton>
+      </PlainButton>
       <span id={backDescriptionId} className="sr-only">
         {t("studio.editor.backDisabled")}
       </span>

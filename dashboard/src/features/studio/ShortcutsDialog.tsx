@@ -1,4 +1,4 @@
-import { CultButton, CultTable } from "@/components/ui/cult-controls";
+import { PlainButton } from "@/components/ui/plain";
 // The keyboard shortcut list (spec 2026-11-08 §5.1), opened with ? or Ctrl+/ and from the workspace menu.
 // It reads SHORTCUTS, the same list the right-click menus show their keys from.
 import { useEffect, useRef } from "react";
@@ -35,13 +35,13 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
       >
         <header className="flex items-center justify-between">
           <h2 className="text-sm font-semibold text-ink">{t("studio.shortcuts.title")}</h2>
-          <CultButton type="button" aria-label={t("studio.media.close")} onClick={onClose} className="rounded p-1 text-faint hover:text-ink">
+          <PlainButton type="button" aria-label={t("studio.media.close")} onClick={onClose} className="rounded p-1 text-faint hover:text-ink">
             <X aria-hidden="true" size={16} />
-          </CultButton>
+          </PlainButton>
         </header>
         <div className="grid gap-4 sm:grid-cols-2">
           {GROUPS.map((group) => (
-            <CultTable key={group} aria-label={t(`studio.shortcuts.group.${group}`)} className="self-start text-[13px]">
+            <table key={group} aria-label={t(`studio.shortcuts.group.${group}`)} className="self-start text-left text-[13px]">
               <caption className="pb-1 text-left text-[11px] uppercase tracking-wide text-faint">{t(`studio.shortcuts.group.${group}`)}</caption>
               <tbody>
                 {SHORTCUTS.filter((entry) => entry.group === group).map((entry) => (
@@ -55,7 +55,7 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
                   </tr>
                 ))}
               </tbody>
-            </CultTable>
+            </table>
           ))}
         </div>
       </div>

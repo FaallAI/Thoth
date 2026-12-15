@@ -1,4 +1,4 @@
-import { CultButton, CultNativeSelect } from "@/components/ui/cult-controls";
+import { PlainButton, PlainSelect } from "@/components/ui/plain";
 import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/Feedback";
 import { PlatformIcon } from "@/components/PlatformIcon";
@@ -132,7 +132,7 @@ export function AccountRow({ account, proxies, budget, now, client, onChanged, n
     </td>
     <td data-label={t("sa.col.cooldown")} className="py-3 font-mono text-[13px] text-status-waiting">{cooling ? formatClock(left) : <span className="text-faint">—</span>}</td>
     <td data-label={t("sa.col.proxy")} className="py-3">
-      <CultNativeSelect className="sa-proxy-select" aria-label={t("sa.proxyFor", label)} value={proxyId}
+      <PlainSelect className="sa-proxy-select" aria-label={t("sa.proxyFor", label)} value={proxyId}
         onChange={(event) => (event.target.value === IMPORT ? onImportProxies() : void pickProxy(event.target.value))}>
         <option value="">{t("sa.direct")}</option>
         {!listed && account.proxy_id && <option value={account.proxy_id}>{account.proxy_display ?? t("sa.unlisted")}</option>}
@@ -146,7 +146,7 @@ export function AccountRow({ account, proxies, budget, now, client, onChanged, n
           </option>;
         })}
         <option value={IMPORT}>+ {t("px.import")}</option>
-      </CultNativeSelect>
+      </PlainSelect>
     </td>
     <td data-label={t("sa.col.leases")} className="py-3">
       <span className="flex items-center gap-2 font-mono text-[13px] whitespace-nowrap text-ink">
@@ -163,20 +163,20 @@ export function AccountRow({ account, proxies, budget, now, client, onChanged, n
       {expiry === null ? t("sa.sessionOnly") : expiry <= 0 ? t("sa.cookiesExpired") : plural("sa.expiresIn", expiry)}
     </td>
     <td className="py-3 pr-3"><div className="sa-row-actions">
-      <CultButton type="button" disabled={testing} aria-label={t("sa.testLabel", label)}
-        onClick={() => void test()}>{testing ? t("sa.testing") : t("sa.test")}</CultButton>
-      {cooling && <CultButton type="button" aria-label={t("sa.releaseLabel", label)}
-        onClick={() => (RISKY.has(account.last_outcome ?? "") ? setConfirm("release") : void release())}>{t("sa.release")}</CultButton>}
+      <PlainButton type="button" disabled={testing} aria-label={t("sa.testLabel", label)}
+        onClick={() => void test()}>{testing ? t("sa.testing") : t("sa.test")}</PlainButton>
+      {cooling && <PlainButton type="button" aria-label={t("sa.releaseLabel", label)}
+        onClick={() => (RISKY.has(account.last_outcome ?? "") ? setConfirm("release") : void release())}>{t("sa.release")}</PlainButton>}
       <details ref={menu} className="sa-menu">
         <summary><span aria-hidden="true">⋯</span><span className="sr-only">{t("sa.moreActions", label)}</span></summary>
         <div className="sa-menu-list">
-          <CultButton type="button" aria-label={t("sa.reimportLabel", label)} onClick={() => { if (menu.current) menu.current.open = false; onReimport(); }}>{t("sa.reimport")}</CultButton>
-          <CultButton type="button" aria-label={t("sa.editLabel", label)} onClick={() => { if (menu.current) menu.current.open = false; onEdit(); }}>{t("sa.edit")}</CultButton>
+          <PlainButton type="button" aria-label={t("sa.reimportLabel", label)} onClick={() => { if (menu.current) menu.current.open = false; onReimport(); }}>{t("sa.reimport")}</PlainButton>
+          <PlainButton type="button" aria-label={t("sa.editLabel", label)} onClick={() => { if (menu.current) menu.current.open = false; onEdit(); }}>{t("sa.edit")}</PlainButton>
           {account.status === "disabled"
-            ? <CultButton type="button" aria-label={t("sa.enableLabel", label)} onClick={() => void act(() => client.update(account.id, { disabled: false }), t("sa.enabledDone", label))}>{t("sa.enable")}</CultButton>
-            : <CultButton type="button" aria-label={t("sa.disableLabel", label)} onClick={() => void act(() => client.update(account.id, { disabled: true }), t("sa.disabledDone", label))}>{t("sa.disable")}</CultButton>}
-          <CultButton type="button" className="sa-danger" aria-label={t("sa.deleteLabel", label)}
-            onClick={() => { if (menu.current) menu.current.open = false; setConfirm("delete"); }}>{t("sa.delete")}</CultButton>
+            ? <PlainButton type="button" aria-label={t("sa.enableLabel", label)} onClick={() => void act(() => client.update(account.id, { disabled: false }), t("sa.enabledDone", label))}>{t("sa.enable")}</PlainButton>
+            : <PlainButton type="button" aria-label={t("sa.disableLabel", label)} onClick={() => void act(() => client.update(account.id, { disabled: true }), t("sa.disabledDone", label))}>{t("sa.disable")}</PlainButton>}
+          <PlainButton type="button" className="sa-danger" aria-label={t("sa.deleteLabel", label)}
+            onClick={() => { if (menu.current) menu.current.open = false; setConfirm("delete"); }}>{t("sa.delete")}</PlainButton>
         </div>
       </details>
       <ConfirmDialog open={confirm === "release"} onOpenChange={(open) => !open && setConfirm(null)}

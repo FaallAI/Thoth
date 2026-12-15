@@ -1,4 +1,4 @@
-import { CultButton } from "@/components/ui/cult-controls";
+import { PlainButton } from "@/components/ui/plain";
 import { useEffect, useState } from "react";
 import { controlPlaneClient, type ControlPlaneClient, type Project } from "@/api/control-plane";
 import { Button } from "@/components/ui/button";
@@ -126,8 +126,8 @@ export function ProjectSwitcher({
             </SelectItem>
           ))}
           {compact && <div className="pen-project-actions">
-            <CultButton type="button" onClick={() => { setMenuOpen(false); setCreating(true); }}><Plus aria-hidden="true" />{t("ps.new")}</CultButton>
-            <CultButton type="button" onClick={() => { setMenuOpen(false); setManaging(true); }}><FolderOpen aria-hidden="true" />{t("ps.manage")}</CultButton>
+            <PlainButton type="button" onClick={() => { setMenuOpen(false); setCreating(true); }}><Plus aria-hidden="true" />{t("ps.new")}</PlainButton>
+            <PlainButton type="button" onClick={() => { setMenuOpen(false); setManaging(true); }}><FolderOpen aria-hidden="true" />{t("ps.manage")}</PlainButton>
           </div>}
         </SelectContent>
       </Select>
@@ -135,7 +135,7 @@ export function ProjectSwitcher({
         {t("ps.new")}
       </Button>}
       {compact && <PenDialog open={creating} onOpenChange={setCreating} title={t("ps.new")} description={t("ps.newDescription")}>{createForm}</PenDialog>}
-      {compact && <PenDialog open={managing} onOpenChange={setManaging} title={t("ps.manage")} description={t("ps.manageDescription")}><div className="pen-managed-projects">{projects.map((project) => <CultButton type="button" key={project.project_id} onClick={() => { onSelect(project.project_id); setManaging(false); }}><span className="pen-project-dot" />{project.name}<small>{t(project.project_id === projectId ? "ps.current" : "project.switch")}</small></CultButton>)}<Button onClick={() => { setManaging(false); setCreating(true); }}>{t("ps.new")}</Button></div></PenDialog>}
+      {compact && <PenDialog open={managing} onOpenChange={setManaging} title={t("ps.manage")} description={t("ps.manageDescription")}><div className="pen-managed-projects">{projects.map((project) => <PlainButton type="button" key={project.project_id} onClick={() => { onSelect(project.project_id); setManaging(false); }}><span className="pen-project-dot" />{project.name}<small>{t(project.project_id === projectId ? "ps.current" : "project.switch")}</small></PlainButton>)}<Button onClick={() => { setManaging(false); setCreating(true); }}>{t("ps.new")}</Button></div></PenDialog>}
     </div>
   );
 }

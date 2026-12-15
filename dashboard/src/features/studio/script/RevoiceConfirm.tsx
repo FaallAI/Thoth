@@ -1,4 +1,4 @@
-import { CultButton } from "@/components/ui/cult-controls";
+import { PlainButton } from "@/components/ui/plain";
 // Every re-voice is a paid TTS call, so its characters and price show before any voice is made
 // (operator, 2026-11-01). Shared by the narration status and the script panel.
 import type { BeatName, NarrationState } from "@/api/control-plane";
@@ -57,12 +57,12 @@ export function RevoiceConfirm({
         })}
       </p>
       <div className="flex gap-2">
-        <CultButton type="button" className="rounded-md bg-copper px-3 py-1 text-[13px] text-bg disabled:opacity-40" disabled={busy} onClick={onConfirm}>
+        <PlainButton type="button" className="rounded-md bg-copper px-3 py-1 text-[13px] text-bg disabled:opacity-40" disabled={busy} onClick={onConfirm}>
           {t("studio.narration.revoiceYes", { count: beats.length })}
-        </CultButton>
-        <CultButton type="button" className="rounded-md border border-hairline px-3 py-1 text-[13px] text-ink" onClick={onCancel}>
+        </PlainButton>
+        <PlainButton type="button" className="rounded-md border border-hairline px-3 py-1 text-[13px] text-ink" onClick={onCancel}>
           {t("studio.narration.notNow")}
-        </CultButton>
+        </PlainButton>
       </div>
     </div>
   );
