@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-12-15 - Start the dashboard page restyle (Stage 3, Tasks 9 and 10)
+
+- Runs: the metrics are one row above a full-width table, rows become cards on phones, and the New run dialog says what a start does and names the platform inside the link field. Runs, Studio documents and Assets share one filter bar.
+- Inbox: three framed groups with their counts, approvals first. An inbox that could not load showed loading rows forever; it now says so and offers a retry.
+- The offline fixtures fill every page and add empty, failed and long-name states, read from `?state=` in the page address.
+- Verified: 2,213 dashboard tests, `tsc -b`, oxlint with 0 errors, and 152 of 152 offline browser tests. The preview frame build was not repeated.
+- Next steps: Tasks 11 to 19 (Studio documents, Assets, Templates, Usage, Billing, Settings and tokens, Accounts, sign-in, shortcuts), then Stage 4 after its own approval. Push, merge, deploy and live checks stay gated.
+
 ## 2026-12-15 - Build the dashboard visual parity foundation (Stage 2)
 
 - Replaced the theme with neutral dark surfaces, the copper accent and Inter. Removed Cult UI, `motion` and Geist Sans. Shared buttons, fields, dialogs, menus, badges and empty states now come from one set of primitives.
