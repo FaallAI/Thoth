@@ -72,3 +72,9 @@ test("a failed run ends its feed with the stage that failed and what to do", () 
   expect(screen.getByText("Collect footage failed")).toBeDefined();
   expect(screen.getByText("What to do: retry the run")).toBeDefined();
 });
+
+test("a step that failed is not told as done", () => {
+  render(feed({ steps: [step(1, "footage.search_platforms", { kind: "error", params: { platform: "instagram" } })], active: false }));
+  expect(screen.getByText("Searching Instagram")).toBeDefined();
+  expect(screen.queryByText("Searched Instagram")).toBeNull();
+});

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import type { ControlPlaneClient } from "@/api/control-plane";
 import { PlatformIcon } from "@/components/PlatformIcon";
+import { Badge } from "@/components/ui/badge";
 import { useLocale } from "@/lib/locale";
 import { PLATFORM_NAMES } from "@/lib/platforms";
 
@@ -34,7 +35,7 @@ const FIGURE_ICONS = { person: User, organization: Building2, community: Users }
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-3">
-      <h3 className="text-sm text-muted-ink">{title}</h3>
+      <h3 className="text-xs font-medium text-muted-ink">{title}</h3>
       {children}
     </section>
   );
@@ -62,7 +63,7 @@ export function RunResults({
   const verdict = set.attribution_verdict === "none" ? null : set.attribution_verdict;
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6 text-sm">
       <Section title={t("results.main")}>
         <div className="flex items-center gap-4">
           {main.video ? (
@@ -71,33 +72,33 @@ export function RunResults({
             <img src={url(still)} alt="" className="h-28 w-20 shrink-0 rounded-md bg-well object-cover object-top" />
           ) : null}
           <div className="min-w-0">
-            {main.title && <p className="text-base font-semibold text-ink">{main.title}</p>}
+            {main.title && <p className="text-sm font-semibold text-ink [overflow-wrap:anywhere]">{main.title}</p>}
             <p className="text-sm text-muted-ink">
               @{main.owner_handle} · {PLATFORM_NAMES[main.platform] ?? main.platform}
               {main.video?.duration_seconds ? ` · ${duration(main.video.duration_seconds)}` : ""}
             </p>
             {verdict && (
-              <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-raised px-2.5 py-0.5 text-sm text-status-done">
-                <Check aria-hidden="true" className="size-3.5" />
+              <Badge tone={verdict === "unresolved" ? "neutral" : "done"} className="mt-2">
+                {verdict !== "unresolved" && <Check aria-hidden="true" />}
                 {t(`results.verdict.${verdict}`)}
-              </span>
+              </Badge>
             )}
           </div>
         </div>
       </Section>
 
       <Section title={t("results.cards")}>
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           {cards.map(({ label, media }) =>
             media ? (
               <figure key={label} className="flex flex-col gap-2">
                 <img src={url(media)} alt={label} className="w-full rounded-md bg-well" />
-                <figcaption className="text-sm text-muted-ink">{label}</figcaption>
+                <figcaption className="text-xs text-muted-ink">{label}</figcaption>
               </figure>
             ) : set.style_a ? (
               <figure key={label} className="flex flex-col gap-2">
-                <div className="grid aspect-[4/5] place-items-center rounded-md bg-well text-sm text-faint">{t("results.notCaptured")}</div>
-                <figcaption className="text-sm text-muted-ink">{label}</figcaption>
+                <div className="grid aspect-[4/3] place-items-center rounded-md border border-dashed border-hairline bg-well p-2 text-center text-xs text-faint">{t("results.notCaptured")}</div>
+                <figcaption className="text-xs text-muted-ink">{label}</figcaption>
               </figure>
             ) : null,
           )}
@@ -106,7 +107,7 @@ export function RunResults({
               {commentCards.slice(0, 3).map((comment) => (
                 <img key={comment.card!.location} src={url(comment.card!)} alt={`@${comment.author}`} className="w-full rounded-md bg-well" />
               ))}
-              <figcaption className="text-sm text-muted-ink">{t("results.card.comments", { count: commentCards.length })}</figcaption>
+              <figcaption className="text-xs text-muted-ink">{t("results.card.comments", { count: commentCards.length })}</figcaption>
             </figure>
           )}
         </div>
@@ -135,7 +136,7 @@ export function RunResults({
               return (
                 <li key={figure.name} className="flex items-center gap-3 text-sm">
                   <Icon aria-hidden="true" className="size-4 text-muted-ink" />
-                  <span className="text-base text-ink">{figure.name}</span>
+                  <span className="text-ink">{figure.name}</span>
                   <span className="text-muted-ink">
                     {t(`results.figure.${figure.type}`)}
                     {figure.role ? ` · ${figure.role}` : ""}

@@ -112,6 +112,7 @@ function Shell() {
     <AppShell
       me={me}
       title={ownHeading ? undefined : t(page.title)}
+      section={{ to: page.path, label: t(page.title) }}
       switcher={switcher}
       palette={palette}
       activity={<><RunTray projects={projects} /><InboxBell /></>}

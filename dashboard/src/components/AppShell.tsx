@@ -1,5 +1,6 @@
 // The app shell: the sidebar, its phone drawer and the page header (DESIGN §4, §5.4; layout from app-shell-1).
 import {
+  ChevronLeft,
   Clapperboard,
   CreditCard,
   Gauge,
@@ -14,6 +15,7 @@ import {
   Users,
 } from "lucide-react";
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Link } from "react-router";
 
 import type { Me } from "@/api/auth";
 import { ShellSidebar, type NavItem } from "@/components/ShellSidebar";
@@ -66,6 +68,7 @@ const typing = (target: EventTarget | null) =>
 export function AppShell({
   me,
   title,
+  section,
   switcher,
   palette,
   activity,
@@ -76,6 +79,8 @@ export function AppShell({
   me: Me;
   /** The page's name; a page that brings its own heading leaves it out. */
   title?: string;
+  /** For such a page: the list it belongs to, as the way back. */
+  section?: { to: string; label: string };
   switcher: ReactNode;
   palette: ReactNode;
   /** The run tray and the inbox bell (§4). */
@@ -147,6 +152,12 @@ export function AppShell({
             {collapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
           </Button>
           {title && <h1 className="min-w-0 truncate text-base font-semibold text-ink md:text-xl md:leading-7">{title}</h1>}
+          {!title && section && (
+            <Link to={section.to} className="-ml-1 inline-flex min-w-0 items-center gap-1 rounded-md px-1 text-sm text-muted-ink hover:text-ink pointer-coarse:min-h-11">
+              <ChevronLeft aria-hidden="true" className="size-4 shrink-0" />
+              <span className="truncate">{section.label}</span>
+            </Link>
+          )}
           <div className="ml-auto flex shrink-0 items-center gap-2">
             {palette}
             {activity}

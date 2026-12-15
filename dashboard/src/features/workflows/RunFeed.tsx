@@ -32,15 +32,15 @@ export function RunFeed({ title, steps, now, active, failure, footer }: {
         role="group"
         aria-label={title}
         onScroll={({ currentTarget: box }) => { following.current = box.scrollHeight - box.scrollTop - box.clientHeight < 24; }}
-        className="max-h-[440px] overflow-y-auto py-2 focus-visible:-outline-offset-2"
+        className="max-h-[440px] overflow-y-auto pt-2 focus-visible:-outline-offset-2"
       >
         <ul>
-          {steps.length === 0 && <li className="px-4 py-1.5 text-[13px]">{t("detail.emptyLog")}</li>}
+          {steps.length === 0 && <li className="px-4 pt-1 pb-3 text-[13px]">{t("detail.emptyLog")}</li>}
           {steps.map((step, index) => (
             <StepRow key={step.seq} step={step} now={now} current={active && index === steps.length - 1} />
           ))}
           {failure && (
-            <li className="mt-1 flex gap-2 border-t border-hairline px-4 pt-2.5 pb-1 text-[13px]">
+            <li className="mt-1 flex gap-2 border-t border-hairline px-4 py-2.5 text-[13px]">
               <CircleX aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-status-failed" />
               <div>
                 <p className="font-medium text-ink">{t("detail.failedStep", { stage: failure.stage })}</p>

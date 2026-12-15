@@ -92,11 +92,7 @@
 .run-list { border-radius: 12px; }
 .run-list thead { background: var(--raised); }
 .run-list tbody td { padding-block: .95rem; }
-.run-detail-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 1.1rem; }
-.run-detail-summary h2 { font-size: clamp(1.35rem, 3vw, 2.35rem); letter-spacing: -.045em; }
 .document-tile-featured .document-card { padding: clamp(1rem, 2vw, 1.5rem); }
 @media (max-width: 767px) {
   .queue-panel { border: 0; background: transparent; padding: 0; }
-  .run-detail-summary { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; }
-  .run-detail-actions { grid-column: 1 / -1; }
 }

@@ -221,12 +221,12 @@ export function StepRow({ step, current = false, now }: { step: Step; current?: 
     hourCycle: "h23",
   }).format(new Date(step.at));
   const left = step.wait_until ? Math.ceil(seconds(now.toISOString(), new Date(step.wait_until))) : 0;
-  const sentence = stepText(locale, step, !current && left <= 0);
+  const sentence = stepText(locale, step, !current && left <= 0 && step.kind !== "error");
   const counted = step.n != null && step.total != null && step.total > 0;
   return (
     <li
       className={cn(
-        "flex min-h-[34px] items-start gap-2 border-y border-transparent px-4 py-1.5 text-[13px]/5",
+        "flex min-h-[34px] items-start gap-2 border-y border-transparent px-4 py-1.5 text-[13px]/5 last:border-b-0 max-sm:flex-wrap",
         current && "border-hairline bg-raised/50",
       )}
     >
@@ -240,7 +240,7 @@ export function StepRow({ step, current = false, now }: { step: Step; current?: 
       <span
         title={sentence}
         className={cn(
-          "min-w-0 flex-1 [overflow-wrap:anywhere] text-ink sm:truncate",
+          "min-w-0 flex-1 basis-40 [overflow-wrap:anywhere] text-ink sm:truncate",
           step.kind === "warning" && "text-status-waiting",
           step.kind === "error" && "text-status-failed",
         )}
@@ -259,7 +259,7 @@ export function StepRow({ step, current = false, now }: { step: Step; current?: 
         </span>
       )}
       {left > 0 && (
-        <span className="shrink-0 rounded-md bg-status-waiting/15 px-1.5 text-xs/5 text-status-waiting tabular-nums">
+        <span className="ml-auto shrink-0 rounded-md bg-status-waiting/15 px-1.5 text-xs/5 text-status-waiting tabular-nums">
           {t("step.waitNext", { time: duration(left) })}
         </span>
       )}
