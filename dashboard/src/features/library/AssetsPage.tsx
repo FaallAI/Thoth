@@ -218,7 +218,7 @@ export function AssetsPage({ client = controlPlaneClient }: { client?: LibraryCl
   if (!items) return <Skeleton rows={4} height={64} className="gap-2" />;
   return (
     <div className="flex max-w-[1200px] flex-col gap-6">
-      <p className="-mt-4 text-sm text-muted-ink">{t("library.subtitle")}</p>
+      <p className="text-sm text-muted-ink">{t("library.subtitle")}</p>
       <label
         className="flex cursor-pointer flex-col items-center gap-2 rounded-[10px] border border-dashed border-hairline p-6 text-sm text-muted-ink"
         onDragOver={(event) => event.preventDefault()}

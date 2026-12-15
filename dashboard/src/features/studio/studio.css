@@ -1,7 +1,5 @@
 /* Creator Studio's canvas. Its colours are the dashboard's own tokens (index.css). */
 .studio-shell > header { min-height: 56px; }
-.studio-shell [aria-label="Studio jobs"] button[aria-current="page"] { position: relative; background: transparent; color: var(--primary); }
-.studio-shell [aria-label="Studio jobs"] button[aria-current="page"]::after { content: ""; position: absolute; bottom: 5px; left: 12px; right: 12px; height: 2px; background: var(--primary); }
 .studio-shell [aria-label="Guided editing workstation"] > main { background: var(--well); }
 .studio-shell [aria-label="Studio preview"] { align-items: center; }
 .studio-shell [aria-label="Studio preview"] > div { width: min(100%, 420px); padding: 0; border-radius: 8px; }

@@ -24,7 +24,7 @@ export function SettingsPage({ me, tokens }: { me: Me; tokens?: Parameters<typeo
 
   return (
     <div className="flex max-w-[1140px] flex-col gap-10">
-      {me.email && <p className="-mt-4 text-sm text-muted-ink">{me.email}</p>}
+      {me.email && <p className="text-sm text-muted-ink">{me.email}</p>}
       <section className="flex flex-col gap-4">
         <h2 className="text-base font-semibold text-ink">{t("settings.preferences")}</h2>
         <div className="flex flex-col divide-y divide-hairline rounded-[10px] bg-surface px-5">

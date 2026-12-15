@@ -96,7 +96,7 @@ export function UsagePage({ client = usageClient, now }: { client?: Pick<UsageCl
   const videos = monthDays(usage.month, usage.days, (item) => item.videos, today);
   return (
     <div className="flex max-w-[1200px] flex-col gap-8">
-      <p className="-mt-4 text-sm text-muted-ink">{t("usage.subtitle", { month: usage.month })}</p>
+      <p className="text-sm text-muted-ink">{t("usage.subtitle", { month: usage.month })}</p>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <MetricTile value={number(usage.workflows)} label={t("usage.workflows")} />
         <MetricTile value={number(usage.videos)} label={t("usage.videos")} />
