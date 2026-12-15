@@ -110,3 +110,10 @@ test("a row the log has moved past reads in the past tense; the current one does
   expect(screen.getByText("Fetched the post from TikTok")).toBeDefined();
   expect(screen.getByText("Fetching the post from TikTok")).toBeDefined();
 });
+
+test("the slot content sits inside its stage's row", () => {
+  inLocale("en", <StageStepper stages={stages} now={now} slot={{ stageId: "footage", content: <button>Decide</button> }} />);
+  const items = within(screen.getByRole("list", { name: "Run progress" })).getAllByRole("listitem");
+  expect(within(items[2]).getByRole("button", { name: "Decide" })).toBeDefined();
+  expect(screen.getAllByRole("button")).toHaveLength(1);
+});

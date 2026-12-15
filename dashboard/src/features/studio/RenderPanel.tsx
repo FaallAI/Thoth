@@ -742,7 +742,7 @@ function RenderSurface({
                 <div className="h-full bg-status-running" style={{ width: `${selected.progress_percent}%` }} />
               </div>
             ) : null}
-            {running ? <StageStepper label={t("studio.render.stepsLabel")} now={now} stages={steps(selected)} /> : null}
+            {running ? <StageStepper className="overflow-hidden rounded-lg border border-hairline" label={t("studio.render.stepsLabel")} now={now} stages={steps(selected)} /> : null}
             {selected.status === "failed" ? (
               <p className="text-sm text-status-failed">{t(failureKey(selected))}</p>
             ) : null}

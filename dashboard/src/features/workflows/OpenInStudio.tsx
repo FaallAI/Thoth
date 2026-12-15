@@ -211,6 +211,7 @@ export function useStudioOpener(
         {importing && (
           <div>
             <StageStepper
+              className="overflow-hidden rounded-lg border border-hairline"
               label={t("studio.progress.label")}
               now={now}
               stages={[
