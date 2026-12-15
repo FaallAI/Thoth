@@ -20,9 +20,9 @@ import { cn } from "@/lib/utils";
 export function MetricTile({ value, label, delta }: { value: string | null; label: string; delta?: string }) {
   if (value === null) return null;
   return (
-    <div className="rounded-xl bg-card p-4 ring-1 ring-foreground/10">
-      <p className="text-2xl font-semibold text-ink tabular-nums">{value}</p>
-      <p className="mt-1 text-sm text-muted-ink">
+    <div className="rounded-xl bg-card p-3 ring-1 md:p-4 ring-foreground/10">
+      <p className="text-lg font-semibold whitespace-nowrap md:text-xl lg:text-2xl text-ink tabular-nums">{value}</p>
+      <p className="text-xs text-muted-ink md:mt-1 md:text-sm">
         {label}
         {delta && <span className="ml-2 text-faint">{delta}</span>}
       </p>

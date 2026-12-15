@@ -240,6 +240,24 @@ test("metric tiles appear only for real figures", async () => {
   expect(screen.queryByText("Content sets")).toBeNull();
 });
 
+test("the figures sit above the list, so the list keeps the full width", async () => {
+  page(client([run({})], { runs_this_week: 14, median_run_seconds: 460, success_rate: 0.92, content_sets: 3 }));
+
+  const figures = await screen.findByRole("group", { name: "Run metrics" });
+  const list = await screen.findByRole("table");
+  expect(within(figures).getByText("Content sets")).toBeDefined();
+  expect(Boolean(figures.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+});
+
+test("the New run dialog says what a start does", async () => {
+  page(client([run({})]));
+  await screen.findByRole("link");
+  await userEvent.setup().click(screen.getByRole("button", { name: "New run" }));
+  const dialog = await screen.findByRole("dialog");
+  const described = document.getElementById(dialog.getAttribute("aria-describedby") ?? "");
+  expect(described?.textContent).toBe("Thoth fetches the post behind this link and prepares the materials for a video.");
+});
+
 test("an empty project invites a link, and a filtered list says nothing matches", async () => {
   const fake = client([]);
   page(fake);

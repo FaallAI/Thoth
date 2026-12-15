@@ -11,6 +11,7 @@ import { PlatformIcon } from "@/components/PlatformIcon";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState, Skeleton } from "@/components/Feedback";
+import { FilterBar } from "@/components/FilterBar";
 import { Card } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/segmented";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
@@ -348,32 +349,35 @@ export function StudioDocumentsPage({ client, projectId }: { client: DocumentsCl
       )}
 
       {items && (items.length > 0 || next || filtered) && (
-        <div className="run-filters">
+        <FilterBar
+          search={
+            <div role="search">
+              <InputGroup>
+                <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+                <InputGroupInput
+                  type="search"
+                  aria-label={t("studio.docs.search")}
+                  placeholder={t("studio.docs.search")}
+                  value={query}
+                  maxLength={100}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+              </InputGroup>
+            </div>
+          }
+        >
           <Segmented
             aria-label={t("studio.docs.filter")}
             value={tab}
             onValueChange={(key) => setTab(key)}
             items={(["all", ...STATES] as const).map((key) => ({ value: key, label: t(`studio.docs.state.${key}` as MessageKey) }))}
           />
-          <div className="run-search" role="search">
-            <InputGroup>
-              <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-              <InputGroupInput
-                type="search"
-                aria-label={t("studio.docs.search")}
-                placeholder={t("studio.docs.search")}
-                value={query}
-                maxLength={100}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </InputGroup>
-          </div>
           {filtered && shown.length > 0 && (
             <Button variant="ghost" icon={<X aria-hidden="true" />} onClick={() => { setQuery(""); setTab("all"); }}>
               {t("common.clearFilters")}
             </Button>
           )}
-        </div>
+        </FilterBar>
       )}
 
       {error && (

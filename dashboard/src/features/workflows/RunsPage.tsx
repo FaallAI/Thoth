@@ -1,6 +1,5 @@
-import { PlainSelect } from "@/components/ui/plain";
 // Runs (DESIGN §8.1): metrics when real, filters kept in the URL, and live rows.
-import { Activity, FolderOpen, Link2, Plus, Search, SearchX, X } from "lucide-react";
+import { FolderOpen, Link2, Plus, Search, SearchX, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 
@@ -9,12 +8,15 @@ import { PageActions } from "@/components/PageActions";
 import { PlatformIcon } from "@/components/PlatformIcon";
 import { SegmentedStageBar, StatusPill } from "@/components/RunProgress";
 import { Button } from "@/components/ui/button";
-import { EmptyState, LoadError, Skeleton } from "@/components/Feedback";
-import { Card, CardContent } from "@/components/ui/card";
+import { EmptyState, LoadError, MetricTile, Skeleton } from "@/components/Feedback";
+import { FilterBar } from "@/components/FilterBar";
+import { NativeSelect } from "@/components/ui/field";
 import { Segmented } from "@/components/ui/segmented";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
+import { Skeleton as SkeletonBar } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ALL_PROJECTS } from "@/lib/active-project";
 import { formatClock, messages, type MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
@@ -86,16 +88,16 @@ function RunRow({
   const seconds = (new Date(ACTIVE.has(run.status) ? now : run.updated_at).getTime() - new Date(run.created_at).getTime()) / 1_000;
   const project = projects.find((item) => item.project_id === run.project_id);
   return (
-    <tr className="group border-b border-hairline hover:bg-raised">
-      <td className="py-4 pr-4 pl-3">
+    <TableRow className="group relative text-[13px] max-md:grid max-md:gap-1.5 max-md:p-3">
+      <TableCell className="pl-4 max-md:order-2 max-md:p-0 max-md:pl-13">
         <StatusPill status={run.history_expired ? "expired" : run.status} />
-      </td>
-      <td className="py-3 pr-4">
+      </TableCell>
+      <TableCell className="whitespace-normal max-md:min-w-0 max-md:p-0">
         <div className="flex min-w-0 items-center gap-3">
           {run.has_post_card ? (
-            <img src={client.cardUrl(run.workflow_id, "post")} alt="" className="size-12 shrink-0 rounded-md bg-well object-cover object-top" />
+            <img src={client.cardUrl(run.workflow_id, "post")} alt="" className="size-10 shrink-0 rounded-lg bg-well object-cover object-top" />
           ) : (
-            <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-md bg-well text-muted-ink">
+            <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-lg bg-raised text-muted-ink">
               <PlatformIcon platform={run.source.platform} />
             </span>
           )}
@@ -103,11 +105,11 @@ function RunRow({
             <Link
               to={`/workflows/${encodeURIComponent(run.workflow_id)}`}
               title={title}
-              className="block truncate text-[15px] text-ink group-hover:underline after:absolute after:inset-0"
+              className="block truncate text-sm font-medium text-ink group-hover:underline after:absolute after:inset-0"
             >
               {title}
             </Link>
-            <p className="text-[13px] text-muted-ink max-md:break-words md:truncate">
+            <p className="text-xs text-muted-ink max-md:break-words md:truncate">
               {displayHost(run.source.display_url)}
               {line && (
                 <span className={cn(run.status === "failed" ? "text-status-failed" : run.status === "awaiting_approval" && "text-status-waiting")}>
@@ -118,20 +120,19 @@ function RunRow({
             </p>
           </div>
         </div>
-      </td>
-      <td className="py-3 pr-4 text-muted-ink max-md:hidden">
+      </TableCell>
+      <TableCell className="text-muted-ink max-lg:hidden">
         <PlatformIcon platform={run.source.platform} label />
-      </td>
+      </TableCell>
       {allProjects && (
-        <td className="relative z-10 py-3 pr-4 text-sm text-ink [overflow-wrap:anywhere] max-lg:hidden">
+        <TableCell className="relative z-10 whitespace-normal text-ink [overflow-wrap:anywhere] max-lg:hidden">
           {project ? (
             project.name
           ) : (
-            <PlainSelect
+            <NativeSelect
               aria-label={t("runs.row.moveLabel", { name: title })}
               defaultValue=""
               onChange={(event) => event.target.value && onMove(run.workflow_id, event.target.value)}
-              className="h-8 max-w-full rounded-md border border-hairline bg-well px-2 text-sm text-muted-ink"
             >
               <option value="">{t("runs.row.move")}</option>
               {projects.map((item) => (
@@ -139,16 +140,16 @@ function RunRow({
                   {item.name}
                 </option>
               ))}
-            </PlainSelect>
+            </NativeSelect>
           )}
-        </td>
+        </TableCell>
       )}
-      <td className="py-3 pr-4 max-lg:hidden">{stages.length > 0 && <SegmentedStageBar stages={stages} className="flex w-full [&>span]:w-auto [&>span]:flex-1" />}</td>
-      <td className="py-3 pr-4 text-sm whitespace-nowrap text-ink max-md:hidden">{day(run.created_at)}</td>
-      <td className="py-3 pr-3 font-mono text-[13px] text-ink max-md:hidden">
+      <TableCell className="max-lg:hidden">{stages.length > 0 && <SegmentedStageBar stages={stages} className="flex w-full [&>span]:w-auto [&>span]:flex-1" />}</TableCell>
+      <TableCell className="text-muted-ink max-md:hidden">{day(run.created_at)}</TableCell>
+      <TableCell className="pr-4 text-right font-mono text-xs text-muted-ink max-md:hidden">
         {run.status === "awaiting_approval" ? "–" : formatClock(seconds)}
-      </td>
-    </tr>
+      </TableCell>
+    </TableRow>
   );
 }
 
@@ -173,7 +174,7 @@ export function RunsPage({
   const [draft, setDraft] = useState(q);
   const [runs, setRuns] = useState<WorkflowRun[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
-  const [metrics, setMetrics] = useState<RunMetrics | null>(null);
+  const [metrics, setMetrics] = useState<RunMetrics | null | undefined>(undefined);
   const [error, setError] = useState<"load" | "move" | null>(null);
   const newRunButton = useRef<HTMLButtonElement>(null);
   const [dialog, setDialog] = useState<{ open: boolean; url: string }>({ open: false, url: "" });
@@ -223,11 +224,11 @@ export function RunsPage({
 
   useEffect(() => {
     let active = true;
-    setMetrics(null);
+    setMetrics(undefined);
     if (projectId) {
       client.runMetrics(scope).then(
         (value) => { if (active) setMetrics(value); },
-        () => {},
+        () => { if (active) setMetrics(null); },
       );
     }
     return () => { active = false; };
@@ -302,10 +303,10 @@ export function RunsPage({
   ];
 
   return (
-    <div className="production-desk">
+    <div className="flex flex-col gap-6">
       <PageActions>
         {!inlineCreate && (
-          <Button ref={newRunButton} size="lg" icon={<Plus aria-hidden="true" />} onClick={() => setDialog({ open: true, url: "" })} disabled={!canCreate}>
+          <Button ref={newRunButton} icon={<Plus aria-hidden="true" />} onClick={() => setDialog({ open: true, url: "" })} disabled={!canCreate}>
             {t("runs.new")}
           </Button>
         )}
@@ -321,145 +322,142 @@ export function RunsPage({
         onStarted={(workflowId) => navigate(`/workflows/${encodeURIComponent(workflowId)}`)}
       />
 
-      <section className="queue-panel">
-        <h2 className="queue-heading">{t("runs.queueTitle")}</h2>
-      <div className="run-filters">
-        <Segmented
-          aria-label={t("runs.filter.label")}
-          value={tab}
-          onValueChange={(key) => setFilter("status", key === "all" ? "" : key)}
-          items={(Object.keys(TABS) as Tab[]).map((key) => ({ value: key, label: t(`runs.filter.${key}`) }))}
-        />
-        <Select
-          items={platforms}
-          value={platform}
-          onValueChange={(value) => value !== null && setFilter("platform", value)}
+      {/* The row holds its height while the figures load, so the list never jumps under the pointer. */}
+      {(metrics === undefined || tiles.length > 0) && projectId && (
+        <div
+          {...(metrics ? { role: "group", "aria-label": t("runs.performance") } : { "aria-hidden": true })}
+          className="grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fit,minmax(0,1fr))]"
         >
-          <SelectTrigger aria-label={t("runs.filter.platform")} className="run-platform"><SelectValue /></SelectTrigger>
-          <SelectContent alignItemWithTrigger={false} align="start">
-            <SelectGroup>
-              {platforms.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-        <form onSubmit={search} className="run-search flex items-center gap-2" role="search">
-          <InputGroup>
-            <InputGroupInput
-              type="search"
-              aria-label={t("runs.filter.search")}
-              placeholder={t("runs.filter.search")}
-              value={draft}
-              maxLength={100}
-              onChange={(event) => setDraft(event.target.value)}
-              onBlur={(event) => {
-                if (!event.currentTarget.form?.contains(event.relatedTarget) && draft.trim() !== q) setFilter("q", draft.trim());
-              }}
-            />
-            <InputGroupAddon align="inline-end">
-              <InputGroupButton type="submit" size="icon-xs" aria-label={t("runs.filter.submit")} title={t("runs.filter.submit")}>
-                <Search aria-hidden="true" />
-              </InputGroupButton>
-            </InputGroupAddon>
-          </InputGroup>
-        </form>
-        {/* A filtered empty result carries its own reset; one on screen at a time. */}
-        {filtered && runs?.length !== 0 && (
-          <Button variant="ghost" icon={<X aria-hidden="true" />} onClick={clearFilters}>
-            {t("common.clearFilters")}
-          </Button>
-        )}
-      </div>
-
-      {error === "move" && (
-        <p role="alert" className="text-sm text-status-failed">
-          {t("runs.moveFailed")}
-        </p>
-      )}
-      {error === "load" && (
-        <LoadError message={t("runs.error")} onRetry={() => setReload((n) => n + 1)} />
-      )}
-      {!projectId && <EmptyState icon={<FolderOpen aria-hidden="true" />}>{t("project.choose")}</EmptyState>}
-      {projectId && runs === null && error === null && (
-        <Skeleton rows={6} height={44} className="gap-2" />
-      )}
-      {projectId && runs?.length === 0 && error === null &&
-        (filtered ? (
-          <div role="status">
-            <EmptyState
-              icon={<SearchX aria-hidden="true" />}
-              action={<Button variant="secondary" onClick={clearFilters}>{t("common.clearFilters")}</Button>}
-            >
-              {t("runs.emptyFiltered")}
-            </EmptyState>
-          </div>
-        ) : (
-          <EmptyState
-            icon={<Link2 aria-hidden="true" />}
-            text={t("runs.empty")}
-            action={inlineCreate && (
-              <form
-                className="run-inline-create"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const url = String(new FormData(event.currentTarget).get("url") ?? "");
-                  setDialog({ open: true, url });
-                }}
-              >
-                <Input name="url" type="url" aria-label={t("newRun.link")} placeholder={t("newRun.placeholder")} />
-                <Button ref={newRunButton} type="submit" icon={<Plus aria-hidden="true" />}>{t("runs.new")}</Button>
-              </form>
-            )}
-          >
-            {t("runs.emptyTitle")}
-          </EmptyState>
-        ))}
-      {runs && runs.length > 0 && (
-        <div className="run-list overflow-x-auto">
-          <table className="w-full table-fixed border-collapse text-left">
-            <thead>
-              <tr className="border-b border-hairline text-[13px] text-muted-ink">
-                <th className="w-36 py-3 pr-4 pl-3 font-medium">{t("runs.col.status")}</th>
-                <th className="py-3 pr-4 font-medium">{t("runs.col.post")}</th>
-                <th className="w-9 py-3 pr-4 font-medium max-md:hidden">
-                  <span className="sr-only">{t("runs.col.platform")}</span>
-                </th>
-                {allProjects && <th className="w-32 py-3 pr-4 font-medium max-lg:hidden">{t("runs.col.project")}</th>}
-                <th className="w-28 py-3 pr-4 font-medium max-lg:hidden xl:w-36">{t("runs.col.stage")}</th>
-                <th className="w-32 py-3 pr-4 font-medium max-md:hidden">{t("runs.col.started")}</th>
-                <th className="w-24 py-3 pr-3 font-medium max-md:hidden">{t("runs.col.duration")}</th>
-              </tr>
-            </thead>
-            <tbody className="[&_tr]:relative">
-              {runs.map((run) => (
-                <RunRow key={run.workflow_id} run={run} client={client} now={now} projects={projects} allProjects={allProjects} onMove={(id, target) => void move(id, target)} />
-              ))}
-            </tbody>
-          </table>
-          {next && (
-            <div className="run-more">
-              <Button variant="secondary" onClick={() => void more()}>
-                {t("runs.more")}
-              </Button>
-            </div>
-          )}
+          {metrics
+            ? tiles.map((tile) => <MetricTile key={tile.label} value={tile.value} label={tile.label} />)
+            : Array.from({ length: 4 }, (_, index) => <SkeletonBar key={index} className="h-[68px] rounded-xl md:h-[88px] lg:h-[92px]" />)}
         </div>
       )}
+
+      <section aria-label={t("runs.queueTitle")} className="flex min-w-0 flex-col gap-3">
+        <FilterBar
+          search={
+            <form onSubmit={search} role="search">
+              <InputGroup>
+                <InputGroupInput
+                  type="search"
+                  aria-label={t("runs.filter.search")}
+                  placeholder={t("runs.filter.search")}
+                  value={draft}
+                  maxLength={100}
+                  onChange={(event) => setDraft(event.target.value)}
+                  onBlur={(event) => {
+                    if (!event.currentTarget.form?.contains(event.relatedTarget) && draft.trim() !== q) setFilter("q", draft.trim());
+                  }}
+                />
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton type="submit" size="icon-xs" aria-label={t("runs.filter.submit")} title={t("runs.filter.submit")}>
+                    <Search aria-hidden="true" />
+                  </InputGroupButton>
+                </InputGroupAddon>
+              </InputGroup>
+            </form>
+          }
+        >
+          <Segmented
+            aria-label={t("runs.filter.label")}
+            value={tab}
+            onValueChange={(key) => setFilter("status", key === "all" ? "" : key)}
+            items={(Object.keys(TABS) as Tab[]).map((key) => ({ value: key, label: t(`runs.filter.${key}`) }))}
+          />
+          <Select
+            items={platforms}
+            value={platform}
+            onValueChange={(value) => value !== null && setFilter("platform", value)}
+          >
+            <SelectTrigger aria-label={t("runs.filter.platform")} className="w-full md:w-40"><SelectValue /></SelectTrigger>
+            <SelectContent alignItemWithTrigger={false} align="start">
+              <SelectGroup>
+                {platforms.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          {/* A filtered empty result carries its own reset; one on screen at a time. */}
+          {filtered && runs?.length !== 0 && (
+            <Button variant="ghost" icon={<X aria-hidden="true" />} onClick={clearFilters}>
+              {t("common.clearFilters")}
+            </Button>
+          )}
+        </FilterBar>
+
+        {error === "move" && (
+          <p role="alert" className="text-sm text-status-failed">
+            {t("runs.moveFailed")}
+          </p>
+        )}
+        {error === "load" && (
+          <LoadError message={t("runs.error")} onRetry={() => setReload((n) => n + 1)} />
+        )}
+        {!projectId && <EmptyState icon={<FolderOpen aria-hidden="true" />}>{t("project.choose")}</EmptyState>}
+        {projectId && runs === null && error === null && (
+          <Skeleton rows={6} height={57} className="gap-px overflow-hidden rounded-xl [&>*]:rounded-none" />
+        )}
+        {projectId && runs?.length === 0 && error === null &&
+          (filtered ? (
+            <div role="status">
+              <EmptyState
+                icon={<SearchX aria-hidden="true" />}
+                action={<Button variant="outline" onClick={clearFilters}>{t("common.clearFilters")}</Button>}
+              >
+                {t("runs.emptyFiltered")}
+              </EmptyState>
+            </div>
+          ) : (
+            <EmptyState
+              icon={<Link2 aria-hidden="true" />}
+              text={t("runs.empty")}
+              action={inlineCreate && (
+                <form
+                  className="flex w-full gap-2"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const url = String(new FormData(event.currentTarget).get("url") ?? "");
+                    setDialog({ open: true, url });
+                  }}
+                >
+                  <Input name="url" type="url" aria-label={t("newRun.link")} placeholder={t("newRun.placeholder")} />
+                  <Button ref={newRunButton} type="submit" icon={<Plus aria-hidden="true" />}>{t("runs.new")}</Button>
+                </form>
+              )}
+            >
+              {t("runs.emptyTitle")}
+            </EmptyState>
+          ))}
+        {runs && runs.length > 0 && (
+          <div className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
+            <Table className="table-fixed max-md:block">
+              <TableHeader className="max-md:sr-only">
+                <TableRow className="text-xs hover:bg-transparent [&>th]:text-muted-ink">
+                  <TableHead className="w-40 pl-4">{t("runs.col.status")}</TableHead>
+                  <TableHead>{t("runs.col.post")}</TableHead>
+                  <TableHead className="w-9 max-lg:hidden"><span className="sr-only">{t("runs.col.platform")}</span></TableHead>
+                  {allProjects && <TableHead className="w-40 max-lg:hidden">{t("runs.col.project")}</TableHead>}
+                  <TableHead className="w-28 max-lg:hidden xl:w-36">{t("runs.col.stage")}</TableHead>
+                  <TableHead className="w-32">{t("runs.col.started")}</TableHead>
+                  <TableHead className="w-24 pr-4 text-right">{t("runs.col.duration")}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody className="max-md:block">
+                {runs.map((run) => (
+                  <RunRow key={run.workflow_id} run={run} client={client} now={now} projects={projects} allProjects={allProjects} onMove={(id, target) => void move(id, target)} />
+                ))}
+              </TableBody>
+            </Table>
+            {next && (
+              <div className="flex justify-center border-t border-hairline p-2">
+                <Button variant="ghost" onClick={() => void more()}>
+                  {t("runs.more")}
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
       </section>
-      {tiles.length > 0 && (
-        <aside className="performance-panel" aria-labelledby="run-performance-title">
-          <Card><CardContent>
-            <h2 id="run-performance-title"><Activity aria-hidden="true" />{t("runs.performance")}</h2>
-            <dl>
-              {tiles.map((tile) => (
-                <div key={tile.label}>
-                  <dt>{tile.label}</dt>
-                  <dd>{tile.value}</dd>
-                </div>
-              ))}
-            </dl>
-          </CardContent></Card>
-        </aside>
-      )}
     </div>
   );
 }

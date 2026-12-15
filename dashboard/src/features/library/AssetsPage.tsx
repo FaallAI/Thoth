@@ -12,6 +12,7 @@ import {
   type WorkspaceAsset,
 } from "@/api/control-plane";
 import { ConfirmDialog, EmptyState, Skeleton } from "@/components/Feedback";
+import { FilterBar } from "@/components/FilterBar";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
@@ -254,29 +255,32 @@ export function AssetsPage({ client = controlPlaneClient }: { client?: LibraryCl
           ))}
         </ul>
       ) : null}
-      <div className="run-filters">
+      <FilterBar
+        search={
+          <div role="search">
+            <InputGroup>
+              <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+              <InputGroupInput
+                type="search"
+                aria-label={t("library.search")}
+                placeholder={t("library.search")}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </InputGroup>
+          </div>
+        }
+      >
         <Segmented
           aria-label={t("library.title")}
           value={kind}
           onValueChange={(value) => setKind(value)}
           items={KINDS.map((entry) => ({ value: entry.kind, label: t(entry.label) }))}
         />
-        <div className="run-search" role="search">
-          <InputGroup>
-            <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-            <InputGroupInput
-              type="search"
-              aria-label={t("library.search")}
-              placeholder={t("library.search")}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          </InputGroup>
-        </div>
         <Button variant="destructive" icon={<Trash2 aria-hidden="true" />} disabled={picked.length === 0} onClick={() => setConfirming(true)}>
           {t("library.deleteSelected", { count: picked.length })}
         </Button>
-      </div>
+      </FilterBar>
       {items.length === 0 ? (
         <EmptyState icon={<Library aria-hidden="true" />} text={t("library.empty")}>{t("library.title")}</EmptyState>
       ) : (
