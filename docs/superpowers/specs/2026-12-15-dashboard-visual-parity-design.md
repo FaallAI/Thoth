@@ -264,7 +264,7 @@ Measured side by side at 1440 px.
 |---|---|---|
 | **Frame in a frame.** An outer tray (`#1c1c1c`, radius 14, 3 px padding) holds the title strip and one or more inner cards (radius 10) | Only on the run page; elsewhere one flat card | `RunPanel` becomes the shared `Panel` and frames Usage, Billing, Settings, Accounts, Inbox |
 | **Square badges**, radius 6 | Pills | Radius 6 everywhere |
-| **Reading column.** Settings 672 px, billing and connections 768 px, centred | Every page 1200 px wide | Settings 672, Billing 768, Inbox 768, centred. Tables that need the width keep it |
+| **Reading column.** Settings 672 px, billing and connections 768 px, centred | Every page 1200 px wide | Settings, Billing and Inbox 768, centred; the token table needs more than 672. Tables that need the width keep it |
 | **Shell.** Content on `#0a0a0a` beside a lighter sidebar, captions above groups, small links over the user card, a 14 px breadcrumb, a handle on the sidebar edge | One background, no captions, a 20 px title, a fold button in the header | All five adopted |
 | **Dashed dividers and icon tiles** in connection rows | Plain table | Platform tile, dashed dividers between accounts |
 | **File table** with column heads, kind badges and a row menu inside one frame, kinds listed at the left | Loose filter row over tall rows | Adopted, with the fields the API has: name, kind, length, size, added |
@@ -321,3 +321,5 @@ Blocks: `agent-activity-2` for the run, `agent-activity-5` for its ending, the w
 
 Existing tests keep their assertions unless they name a look that this section changes. Each changed
 test is listed in the report.
+
+Added 2026-12-16: the operator also allows blocks and components from the `reui-complete` skill. Its paid blocks carry no code, and a new npm package still needs approval. The library API has no file size, so the Assets table has no size column.
