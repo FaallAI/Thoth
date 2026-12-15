@@ -106,6 +106,29 @@ test("lists built-in and workspace templates; a built-in one is only duplicated"
   expect(card("Style A copy")).toBeTruthy();
 });
 
+test("templates and skills that cannot load say so and load on a retry", async () => {
+  const api = client({ listSkills: mock(async () => [skill("skl_1", "Calm News", ["planner"])]) });
+  api.listTemplates.mockImplementationOnce(async () => { throw new Error("503"); });
+  api.listSkills.mockImplementationOnce(async () => { throw new Error("503"); });
+  await open(api);
+  expect(screen.getByRole("alert").textContent).toContain("The templates could not be loaded.");
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Try again" })); });
+  expect(card("Style A")).toBeTruthy();
+
+  await tab("Skills");
+  expect(screen.getByRole("alert").textContent).toContain("The skills could not be loaded.");
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Try again" })); });
+  expect(card("Calm News")).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("an action that fails is not reported as a failed load", async () => {
+  await open(client({ duplicateTemplate: mock(async () => { throw new Error("503"); }) }));
+  await act(async () => { fireEvent.click(within(card("Style A")).getByRole("button", { name: "Duplicate" })); });
+  expect(screen.getByRole("alert").textContent).toBe("The request failed. Try again.");
+  expect(card("Style A")).toBeTruthy();
+});
+
 test("edits a workspace template as a new revision", async () => {
   const api = await open();
   await act(async () => { fireEvent.click(within(card("Radio Malam")).getByRole("button", { name: "Edit" })); });

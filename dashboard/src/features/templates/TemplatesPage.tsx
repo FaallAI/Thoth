@@ -1,7 +1,7 @@
-import { PlainInput, PlainTextarea, PlainSelect } from "@/components/ui/plain";
 // Style templates, installable skills and the gallery (spec 2026-11-29, 6). A workspace edits its
 // own templates and skills; built-in styles are duplicated, never edited; nothing reaches the
 // gallery without its creator's approval.
+import { Images, Sparkles } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
@@ -19,7 +19,7 @@ import {
   type TemplatesClient,
   type WorkspaceSkill,
 } from "@/api/templates-skills";
-import { ConfirmDialog, EmptyState, Skeleton } from "@/components/Feedback";
+import { ConfirmDialog, EmptyState, LoadError, Skeleton } from "@/components/Feedback";
 import { Segmented } from "@/components/ui/segmented";
 import { SlotReview } from "./SlotReview";
 import { FormDialog } from "@/components/FormDialog";
@@ -27,7 +27,11 @@ import { Badge as UiBadge } from "@/components/ui/badge";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Field, NativeSelect } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { PlainInput } from "@/components/ui/plain";
+import { Textarea } from "@/components/ui/textarea";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
 
@@ -43,9 +47,9 @@ const TARGETS: SkillTarget[] = ["narration_script", "planner", "story_assist"];
 /** The skill text one AI step's prompt takes (domain/skills.py MAX_SKILL_PROMPT_CHARS). */
 const SKILL_BUDGET = 6_000;
 
-const field = "flex flex-col gap-1 text-sm text-muted-ink";
-const control = "rounded-md border border-hairline bg-well px-3 py-2 text-sm text-ink";
-const row = "flex flex-col gap-3 rounded-xl border border-hairline bg-surface p-5";
+const row = "flex h-full min-w-0 flex-col gap-3 rounded-xl border border-hairline bg-surface p-4";
+/** Names are the person's own words: any length, and they never push the card wider. */
+const cardName = "min-w-0 text-sm font-medium text-ink [overflow-wrap:anywhere]";
 
 type Props = {
   client?: TemplatesClient;
@@ -60,8 +64,8 @@ export function TemplatesPage({ client = templatesClient, me, projects, projectI
   const { t } = useLocale();
   const [tab, setTab] = useState<Tab>("templates");
   return (
-    <section className="flex flex-col gap-6">
-      <Tabs value={tab} onValueChange={(value) => { if (value === "templates" || value === "skills" || value === "gallery") setTab(value); }}>
+    <section className="flex min-w-0 flex-col">
+      <Tabs className="gap-4" value={tab} onValueChange={(value) => { if (value === "templates" || value === "skills" || value === "gallery") setTab(value); }}>
         <TabsList aria-label={t("templates.tabs")}>
           {TABS.map((entry) => <TabsTrigger key={entry.id} value={entry.id}>{t(entry.label)}</TabsTrigger>)}
         </TabsList>
@@ -79,8 +83,9 @@ function Badge({ children }: { children: ReactNode }) {
   return <UiBadge variant="outline" className="text-muted-ink">{children}</UiBadge>;
 }
 
-function Notice({ children }: { children: ReactNode }) {
-  return <p role="status" className="text-sm text-copper">{children}</p>;
+/** What went wrong; `warning` is advice that blocks nothing. */
+function Notice({ warning = false, children }: { warning?: boolean; children: ReactNode }) {
+  return <p role={warning ? "status" : "alert"} className={warning ? "text-sm text-status-waiting" : "text-sm text-status-failed"}>{children}</p>;
 }
 
 function codeOf(error: unknown): string | null {
@@ -100,13 +105,16 @@ function TemplatesTab({ client, canWrite, projects, projectId, onOpenWorkshop }:
   const { t } = useLocale();
   const [templates, setTemplates] = useState<StyleTemplateView[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [actionFailed, setActionFailed] = useState(false);
   const [editing, setEditing] = useState<{ template: StyleTemplateView; create: boolean } | null>(null);
   const [archiving, setArchiving] = useState<StyleTemplateView | null>(null);
   const [generating, setGenerating] = useState(false);
 
   useEffect(() => {
+    setFailed(false);
     client.listTemplates().then(setTemplates, () => setFailed(true));
-  }, [client]);
+  }, [client, attempt]);
 
   const add = (template: StyleTemplateView) => setTemplates((list) => [...(list ?? []), template]);
   const replace = (template: StyleTemplateView) =>
@@ -121,29 +129,27 @@ function TemplatesTab({ client, canWrite, projects, projectId, onOpenWorkshop }:
           <Button onClick={() => setGenerating(true)}>{t("templates.generate.open")}</Button>
         </div>
       </div>
-      {failed && <Notice>{t("templates.error.load")}</Notice>}
-      {templates === null && !failed ? <Skeleton rows={3} /> : (
-        <ul aria-label={t("templates.list")} className="grid gap-3 md:grid-cols-2">
-          {(templates ?? []).map((template) => (
-            <li key={template.template_id} aria-label={template.name} >
-              <div className={row}>
+      {actionFailed && <Notice>{t("templates.slots.error.failed")}</Notice>}
+      {failed ? <LoadError message={t("templates.error.load")} onRetry={() => setAttempt((n) => n + 1)} /> : templates === null ? <Skeleton rows={4} height={148} className="grid md:grid-cols-2" /> : (
+        <ul aria-label={t("templates.list")} className="grid items-start gap-3 md:grid-cols-2">
+          {templates.map((template) => (
+            <li key={template.template_id} aria-label={template.name} className={row}>
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-base font-semibold text-ink">{template.name}</h3>
+                <h3 className={cardName}>{template.name}</h3>
                 <Badge>{t(`templates.origin.${template.origin ?? "built_in"}` as MessageKey)}</Badge>
                 {template.creator_credit && <Badge>{t("gallery.credit", { credit: template.creator_credit })}</Badge>}
               </div>
               {template.description && <p className="text-sm text-muted-ink">{template.description}</p>}
-              <p className="text-xs text-faint">{t(`templates.caption.${template.captions.style}` as MessageKey)}</p>
-              <div className="flex flex-wrap gap-2">
+              <p className="text-xs text-muted-ink">{t(`templates.caption.${template.captions.style}` as MessageKey)}</p>
+              <div className="mt-auto flex flex-wrap gap-2">
                 {template.editable && <Button variant="outline" onClick={() => setEditing({ template, create: false })}>{t("templates.edit")}</Button>}
                 {template.editable && onOpenWorkshop && <Button variant="outline" onClick={() => onOpenWorkshop(template.template_id)}>{t("templates.promptEdit")}</Button>}
-                <Button variant="outline" onClick={() => void client.duplicateTemplate(template.template_id).then(add, () => setFailed(true))}>
+                <Button variant="outline" onClick={() => { setActionFailed(false); void client.duplicateTemplate(template.template_id).then(add, () => setActionFailed(true)); }}>
                   {t("templates.duplicate")}
                 </Button>
                 {template.editable && <Button variant="ghost" onClick={() => setArchiving(template)}>{t("templates.archive")}</Button>}
               </div>
               {template.editable && <SlotReview template={template} client={client} canWrite={canWrite} onChanged={replace} />}
-            </div>
             </li>
           ))}
         </ul>
@@ -186,7 +192,7 @@ function TemplatesTab({ client, canWrite, projects, projectId, onOpenWorkshop }:
           if (!target) return;
           void client.archiveTemplate(target.template_id).then(
             () => setTemplates((list) => (list ?? []).filter((entry) => entry.template_id !== target.template_id)),
-            () => setFailed(true),
+            () => setActionFailed(true),
           );
         }}
       />
@@ -223,64 +229,64 @@ function TemplateEditor({ client, template, create, onClose, onSaved }: {
   return (
     <FormDialog open onOpenChange={(open) => !open && onClose()} title={t(create ? "templates.editor.new" : "templates.editor.edit")}>
       <form className="flex flex-col gap-4" onSubmit={(event) => { event.preventDefault(); void save(); }}>
-        <label className={field}>{t("templates.field.name")}
-          <PlainInput className={control} value={body.name} maxLength={120} required onChange={(event) => set({ name: event.target.value })} />
-        </label>
-        <label className={field}>{t("templates.field.description")}
-          <PlainTextarea className={control} value={body.description ?? ""} maxLength={400} rows={2} onChange={(event) => set({ description: event.target.value })} />
-        </label>
+        <Field label={t("templates.field.name")}>
+          <Input  value={body.name} maxLength={120} required onChange={(event) => set({ name: event.target.value })} />
+        </Field>
+        <Field label={t("templates.field.description")}>
+          <Textarea value={body.description ?? ""} maxLength={400} rows={2} onChange={(event) => set({ description: event.target.value })} />
+        </Field>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className={field}>{t("templates.field.captionStyle")}
-            <PlainSelect className={control} value={body.captions.style} onChange={(event) => set({ captions: { ...body.captions, style: event.target.value as (typeof CAPTION_STYLES)[number] } })}>
+          <Field label={t("templates.field.captionStyle")}>
+            <NativeSelect value={body.captions.style} onChange={(event) => set({ captions: { ...body.captions, style: event.target.value as (typeof CAPTION_STYLES)[number] } })}>
               {CAPTION_STYLES.map((style) => <option key={style} value={style}>{t(`templates.caption.${style}` as MessageKey)}</option>)}
-            </PlainSelect>
-          </label>
-          <label className={field}>{t("templates.field.wordsPerCaption")}
-            <PlainInput type="number" min={1} max={8} className={control} value={body.captions.words_per_caption} onChange={(event) => set({ captions: { ...body.captions, words_per_caption: number(event.target.value) } })} />
-          </label>
-          <label className={field}>{t("templates.field.maxShot")}
-            <PlainInput type="number" min={1} max={20} step="any" className={control} value={body.cuts.max_shot_seconds} onChange={(event) => set({ cuts: { ...body.cuts, max_shot_seconds: number(event.target.value) } })} />
-          </label>
-          <label className={field}>{t("templates.field.minShot")}
-            <PlainInput type="number" min={0.2} max={10} step="any" className={control} value={body.cuts.min_shot_seconds ?? 1} onChange={(event) => set({ cuts: { ...body.cuts, min_shot_seconds: number(event.target.value) } })} />
-          </label>
+            </NativeSelect>
+          </Field>
+          <Field label={t("templates.field.wordsPerCaption")}>
+            <Input type="number" min={1} max={8}  value={body.captions.words_per_caption} onChange={(event) => set({ captions: { ...body.captions, words_per_caption: number(event.target.value) } })} />
+          </Field>
+          <Field label={t("templates.field.maxShot")}>
+            <Input type="number" min={1} max={20} step="any"  value={body.cuts.max_shot_seconds} onChange={(event) => set({ cuts: { ...body.cuts, max_shot_seconds: number(event.target.value) } })} />
+          </Field>
+          <Field label={t("templates.field.minShot")}>
+            <Input type="number" min={0.2} max={10} step="any"  value={body.cuts.min_shot_seconds ?? 1} onChange={(event) => set({ cuts: { ...body.cuts, min_shot_seconds: number(event.target.value) } })} />
+          </Field>
         </div>
         <label className="flex items-center gap-2 text-sm text-ink">
-          <PlainInput type="checkbox" checked={body.cuts.planned ?? true} onChange={(event) => set({ cuts: { ...body.cuts, planned: event.target.checked } })} />
+          <PlainInput type="checkbox" className="size-4 shrink-0 accent-[var(--copper)]" checked={body.cuts.planned ?? true} onChange={(event) => set({ cuts: { ...body.cuts, planned: event.target.checked } })} />
           {t("templates.field.planned")}
         </label>
-        <label className={field}>{t("templates.field.starter")}
-          <PlainTextarea className={control} value={body.narration.starter} rows={6} maxLength={12_000} required onChange={(event) => set({ narration: { ...body.narration, starter: event.target.value } })} />
-        </label>
+        <Field label={t("templates.field.starter")}>
+          <Textarea value={body.narration.starter} rows={6} maxLength={12_000} required onChange={(event) => set({ narration: { ...body.narration, starter: event.target.value } })} />
+        </Field>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className={field}>{t("templates.field.stability")}
-            <PlainInput type="number" min={0} max={1} step="any" className={control} value={body.narration.delivery?.stability ?? 0.48} onChange={(event) => set({ narration: { ...body.narration, delivery: { ...body.narration.delivery!, stability: number(event.target.value) } } })} />
-          </label>
-          <label className={field}>{t("templates.field.guide")}
-            <PlainTextarea className={control} rows={2} maxLength={600} value={body.narration.delivery?.guide ?? ""} onChange={(event) => set({ narration: { ...body.narration, delivery: { ...body.narration.delivery!, guide: event.target.value } } })} />
-          </label>
+          <Field label={t("templates.field.stability")}>
+            <Input type="number" min={0} max={1} step="any"  value={body.narration.delivery?.stability ?? 0.48} onChange={(event) => set({ narration: { ...body.narration, delivery: { ...body.narration.delivery!, stability: number(event.target.value) } } })} />
+          </Field>
+          <Field label={t("templates.field.guide")}>
+            <Textarea rows={2} maxLength={600} value={body.narration.delivery?.guide ?? ""} onChange={(event) => set({ narration: { ...body.narration, delivery: { ...body.narration.delivery!, guide: event.target.value } } })} />
+          </Field>
         </div>
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1 text-sm font-semibold text-ink">{t("templates.field.beats")}</legend>
+          <legend className="mb-2 text-sm font-medium text-ink">{t("templates.field.beats")}</legend>
           {BEATS.map((beat) => {
             const look = body.beats[beat]!;
             const name = t(`studio.story.beat.${beat}` as MessageKey);
             const setLook = (patch: Partial<typeof look>) => set({ beats: { ...body.beats, [beat]: { ...look, ...patch } } });
             return (
-              <div key={beat} className="grid items-end gap-2 rounded-md bg-well p-2 sm:grid-cols-3">
-                <label className="flex items-center gap-2 text-sm text-ink">
-                  <PlainInput type="checkbox" checked={look.use ?? true} onChange={(event) => setLook({ use: event.target.checked })} />
+              <div key={beat} className="grid items-end gap-3 rounded-lg border border-hairline p-3 sm:grid-cols-3">
+                <label className="flex min-h-8 items-center gap-2 text-sm text-ink">
+                  <PlainInput type="checkbox" className="size-4 shrink-0 accent-[var(--copper)]" checked={look.use ?? true} onChange={(event) => setLook({ use: event.target.checked })} />
                   {t("templates.field.beatUse", { beat: name })}
                 </label>
-                <label className={field}>{t("templates.field.background", { beat: name })}
-                  <PlainSelect className={control} value={look.background ?? "none"} onChange={(event) => setLook({ background: event.target.value as "none" | "blur_fill" })}>
+                <Field label={t("templates.field.background", { beat: name })}>
+                  <NativeSelect value={look.background ?? "none"} onChange={(event) => setLook({ background: event.target.value as "none" | "blur_fill" })}>
                     <option value="none">{t("templates.background.none")}</option>
                     <option value="blur_fill">{t("templates.background.blur_fill")}</option>
-                  </PlainSelect>
-                </label>
-                <label className={field}>{t("templates.field.dim", { beat: name })}
-                  <PlainInput type="number" min={0} max={0.8} step="any" className={control} value={look.dim ?? 0} onChange={(event) => setLook({ dim: number(event.target.value) })} />
-                </label>
+                  </NativeSelect>
+                </Field>
+                <Field label={t("templates.field.dim", { beat: name })}>
+                  <Input type="number" min={0} max={0.8} step="any"  value={look.dim ?? 0} onChange={(event) => setLook({ dim: number(event.target.value) })} />
+                </Field>
               </div>
             );
           })}
@@ -329,27 +335,27 @@ function GenerateDialog({ client, projects, projectId, templates, onClose, onUse
   return (
     <FormDialog open onOpenChange={(open) => !open && onClose()} title={t("templates.generate.title")} description={t("templates.generate.description")}>
       <form className="flex flex-col gap-4" onSubmit={(event) => { event.preventDefault(); void generate(); }}>
-        {projects.length === 0 ? <p className="text-sm text-copper">{t("templates.generate.noProject")}</p> : (
-          <label className={field}>{t("templates.generate.project")}
-            <PlainSelect className={control} value={project} onChange={(event) => setProject(event.target.value)}>
+        {projects.length === 0 ? <p className="text-sm text-status-waiting">{t("templates.generate.noProject")}</p> : (
+          <Field label={t("templates.generate.project")}>
+            <NativeSelect value={project} onChange={(event) => setProject(event.target.value)}>
               {projects.map((entry) => <option key={entry.project_id} value={entry.project_id}>{entry.name}</option>)}
-            </PlainSelect>
-          </label>
+            </NativeSelect>
+          </Field>
         )}
-        <label className={field}>{t("templates.generate.base")}
-          <PlainSelect className={control} value={base} onChange={(event) => setBase(event.target.value)}>
+        <Field label={t("templates.generate.base")}>
+          <NativeSelect value={base} onChange={(event) => setBase(event.target.value)}>
             {templates.map((entry) => <option key={entry.template_id} value={entry.template_id}>{entry.name}</option>)}
-          </PlainSelect>
-        </label>
-        <label className={field}>{t("templates.generate.prompt")}
-          <PlainTextarea className={control} rows={4} maxLength={2_000} value={prompt} onChange={(event) => setPrompt(event.target.value)} />
-        </label>
+          </NativeSelect>
+        </Field>
+        <Field label={t("templates.generate.prompt")}>
+          <Textarea rows={4} maxLength={2_000} value={prompt} onChange={(event) => setPrompt(event.target.value)} />
+        </Field>
         {error && <Notice>{t(error)}</Notice>}
         {generated && (
-          <div className="flex flex-col gap-1 rounded-md border border-hairline bg-well p-3">
-            <p className="text-base font-semibold text-ink">{generated.name}</p>
+          <div className="flex flex-col gap-1 rounded-lg border border-hairline bg-well p-3 [overflow-wrap:anywhere]">
+            <p className="text-sm font-medium text-ink">{generated.name}</p>
             {generated.description && <p className="text-sm text-muted-ink">{generated.description}</p>}
-            <p className="text-xs text-faint">{t(`templates.caption.${generated.captions.style}` as MessageKey)}</p>
+            <p className="text-xs text-muted-ink">{t(`templates.caption.${generated.captions.style}` as MessageKey)}</p>
             <p className="line-clamp-3 text-sm text-muted-ink">{generated.narration.starter}</p>
           </div>
         )}
@@ -388,14 +394,17 @@ function SkillsTab({ client }: { client: TemplatesClient }) {
   const { t } = useLocale();
   const [skills, setSkills] = useState<WorkspaceSkill[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [actionFailed, setActionFailed] = useState(false);
   const [importing, setImporting] = useState(false);
   const [form, setForm] = useState<{ skill: WorkspaceSkill | null } | null>(null);
   const [exported, setExported] = useState<{ name: string; slug: string; markdown: string } | null>(null);
   const [deleting, setDeleting] = useState<WorkspaceSkill | null>(null);
 
   useEffect(() => {
+    setFailed(false);
     client.listSkills().then(setSkills, () => setFailed(true));
-  }, [client]);
+  }, [client, attempt]);
 
   const put = (skill: WorkspaceSkill) =>
     setSkills((list) => {
@@ -409,25 +418,25 @@ function SkillsTab({ client }: { client: TemplatesClient }) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-ink">{t("skills.subtitle")}</p>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => setImporting(true)}>{t("skills.import")}</Button>
           <Button onClick={() => setForm({ skill: null })}>{t("skills.new")}</Button>
         </div>
       </div>
-      {failed && <Notice>{t("skills.error.load")}</Notice>}
+      {actionFailed && <Notice>{t("templates.slots.error.failed")}</Notice>}
       {overBudget(skills ?? []).map((target) => (
-        <Notice key={target}>{t("skills.budget", { stage: t(`skills.target.${target}` as MessageKey) })}</Notice>
+        <Notice warning key={target}>{t("skills.budget", { stage: t(`skills.target.${target}` as MessageKey) })}</Notice>
       ))}
-      {skills === null && !failed ? <Skeleton rows={2} /> : skills?.length === 0 ? <EmptyState>{t("skills.empty")}</EmptyState> : (
+      {failed ? <LoadError message={t("skills.error.load")} onRetry={() => setAttempt((n) => n + 1)} /> : skills === null ? <Skeleton rows={2} height={132} /> : skills.length === 0 ? <EmptyState icon={<Sparkles aria-hidden="true" />}>{t("skills.empty")}</EmptyState> : (
         <ul aria-label={t("skills.list")} className="flex flex-col gap-3">
-          {(skills ?? []).map((skill) => (
+          {skills.map((skill) => (
             <li key={skill.skill_id} aria-label={skill.name} className={row}>
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="flex-1 text-base font-semibold text-ink">{skill.name}</h3>
+              <div className="flex items-start gap-3">
+                <h3 className={`flex-1 ${cardName}`}>{skill.name}</h3>
                 <Switch
                   aria-label={t("skills.toggle", { name: skill.name })}
                   checked={skill.enabled !== false}
-                  onCheckedChange={(enabled) => void client.patchSkill(skill.skill_id, { enabled }).then(put, () => setFailed(true))}
+                  onCheckedChange={(enabled) => void client.patchSkill(skill.skill_id, { enabled }).then(put, () => setActionFailed(true))}
                 />
               </div>
               {skill.description && <p className="text-sm text-muted-ink">{skill.description}</p>}
@@ -441,7 +450,7 @@ function SkillsTab({ client }: { client: TemplatesClient }) {
                 <Button variant="outline" onClick={() => setForm({ skill })}>{t("skills.edit")}</Button>
                 <Button
                   variant="outline"
-                  onClick={() => void client.getSkill(skill.skill_id).then((view) => setExported({ name: view.name, slug: view.slug, markdown: view.markdown }), () => setFailed(true))}
+                  onClick={() => void client.getSkill(skill.skill_id).then((view) => setExported({ name: view.name, slug: view.slug, markdown: view.markdown }), () => setActionFailed(true))}
                 >
                   {t("skills.export")}
                 </Button>
@@ -456,11 +465,11 @@ function SkillsTab({ client }: { client: TemplatesClient }) {
       {exported && (
         <FormDialog open onOpenChange={(open) => !open && setExported(null)} title={t("skills.export.title")}>
           <div className="flex flex-col gap-3">
-            <label className={field}>{t("skills.export.text")}
-              <PlainTextarea readOnly rows={10} className={`${control} font-mono`} value={exported.markdown} />
-            </label>
+            <Field label={t("skills.export.text")}>
+              <Textarea readOnly rows={10} className="max-h-96 font-mono" value={exported.markdown} />
+            </Field>
             <a
-              className="self-end text-sm text-copper underline"
+              className={buttonVariants({ variant: "outline", className: "self-end" })}
               download={`${exported.slug}.md`}
               href={`data:text/markdown;charset=utf-8,${encodeURIComponent(exported.markdown)}`}
             >
@@ -481,7 +490,7 @@ function SkillsTab({ client }: { client: TemplatesClient }) {
           if (!target) return;
           void client.deleteSkill(target.skill_id).then(
             () => setSkills((list) => (list ?? []).filter((entry) => entry.skill_id !== target.skill_id)),
-            () => setFailed(true),
+            () => setActionFailed(true),
           );
         }}
       />
@@ -515,16 +524,16 @@ function ImportDialog({ client, onClose, onImported }: { client: TemplatesClient
   return (
     <FormDialog open onOpenChange={(open) => !open && onClose()} title={t("skills.import.title")} description={t("skills.import.empty")}>
       <form className="flex flex-col gap-4" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-        <label className={field}>{t("skills.import.file")}
-          <PlainInput type="file" accept=".md,text/markdown,text/plain" className="text-sm text-muted-ink" onChange={(event) => void event.target.files?.[0]?.text().then(setText)} />
-        </label>
-        <label className={field}>{t("skills.import.text")}
-          <PlainTextarea className={`${control} font-mono`} rows={10} value={text} onChange={(event) => setText(event.target.value)} />
-        </label>
+        <Field label={t("skills.import.file")}>
+          <Input type="file" accept=".md,text/markdown,text/plain" onChange={(event) => void event.target.files?.[0]?.text().then(setText)} />
+        </Field>
+        <Field label={t("skills.import.text")}>
+          <Textarea className="max-h-96 font-mono" rows={10} value={text} onChange={(event) => setText(event.target.value)} />
+        </Field>
         {preview && (
-          <div data-preview className="flex flex-col gap-1 rounded-md border border-hairline bg-well p-3">
-            <p className="text-xs text-faint">{t("skills.import.preview")}</p>
-            <p className="text-base font-semibold text-ink">{preview.name}</p>
+          <div data-preview className="flex flex-col gap-1 rounded-lg border border-hairline bg-well p-3 [overflow-wrap:anywhere]">
+            <p className="text-xs text-muted-ink">{t("skills.import.preview")}</p>
+            <p className="text-sm font-medium text-ink">{preview.name}</p>
             {preview.targets && <p className="text-xs text-muted-ink">{preview.targets}</p>}
           </div>
         )}
@@ -560,18 +569,19 @@ function SkillForm({ client, skill, onClose, onSaved }: { client: TemplatesClien
   return (
     <FormDialog open onOpenChange={(open) => !open && onClose()} title={t(skill ? "skills.form.edit" : "skills.form.new")}>
       <form className="flex flex-col gap-4" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-        <label className={field}>{t("skills.field.name")}
-          <PlainInput className={control} value={name} maxLength={120} required onChange={(event) => setName(event.target.value)} />
-        </label>
-        <label className={field}>{t("skills.field.description")}
-          <PlainInput className={control} value={description} maxLength={300} onChange={(event) => setDescription(event.target.value)} />
-        </label>
+        <Field label={t("skills.field.name")}>
+          <Input  value={name} maxLength={120} required onChange={(event) => setName(event.target.value)} />
+        </Field>
+        <Field label={t("skills.field.description")}>
+          <Input  value={description} maxLength={300} onChange={(event) => setDescription(event.target.value)} />
+        </Field>
         <fieldset className="flex flex-wrap gap-4">
-          <legend className="mb-1 text-sm text-muted-ink">{t("skills.field.targets")}</legend>
+          <legend className="mb-2 text-sm font-medium text-ink">{t("skills.field.targets")}</legend>
           {TARGETS.map((target) => (
             <label key={target} className="flex items-center gap-2 text-sm text-ink">
               <PlainInput
                 type="checkbox"
+                className="size-4 shrink-0 accent-[var(--copper)]"
                 checked={targets.includes(target)}
                 onChange={(event) => setTargets((current) => (event.target.checked ? [...current, target] : current.filter((entry) => entry !== target)))}
               />
@@ -579,9 +589,9 @@ function SkillForm({ client, skill, onClose, onSaved }: { client: TemplatesClien
             </label>
           ))}
         </fieldset>
-        <label className={field}>{t("skills.field.instructions")}
-          <PlainTextarea className={control} rows={8} maxLength={8_000} required value={instructions} onChange={(event) => setInstructions(event.target.value)} />
-        </label>
+        <Field label={t("skills.field.instructions")}>
+          <Textarea rows={8} maxLength={8_000} required value={instructions} onChange={(event) => setInstructions(event.target.value)} />
+        </Field>
         {error && <Notice>{t(error)}</Notice>}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>{t("common.cancel")}</Button>
@@ -640,16 +650,18 @@ function GalleryTab({ client, me }: { client: TemplatesClient; me: Props["me"] }
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-ink">{t("gallery.subtitle")}</p>
       {pending.length > 0 && (
-        <section aria-label={t("gallery.pending")} className="flex flex-col gap-3 rounded-[10px] border border-copper bg-raised p-4">
-          <h3 className="text-base font-semibold text-ink">{t("gallery.pending")}</h3>
+        <section aria-label={t("gallery.pending")} className="flex flex-col gap-3 rounded-xl border border-status-waiting/40 bg-surface p-4">
+          <h3 className="text-base font-medium text-ink">{t("gallery.pending")}</h3>
           <p className="text-sm text-muted-ink">{t("gallery.pending.body")}</p>
           {pending.map((request) => (
-            <div key={request.request_id} className="flex flex-wrap items-center gap-2 rounded-md bg-well p-3">
+            <div key={request.request_id} className="flex flex-wrap items-center gap-2 rounded-lg border border-hairline p-3">
               <Badge>{t(`gallery.kind.${request.kind}` as MessageKey)}</Badge>
               <span className="text-sm text-ink">{t("gallery.credit", { credit: request.proposed_credit })}</span>
-              {request.note && <span className="flex-1 text-sm text-muted-ink">{request.note}</span>}
-              <Button onClick={() => decide(request, "approve")}>{t("gallery.approve")}</Button>
-              <Button variant="ghost" onClick={() => decide(request, "decline")}>{t("gallery.decline")}</Button>
+              {request.note && <span className="min-w-0 flex-1 basis-40 text-sm text-muted-ink">{request.note}</span>}
+              <div className="ml-auto flex gap-2">
+                <Button onClick={() => decide(request, "approve")}>{t("gallery.approve")}</Button>
+                <Button variant="ghost" onClick={() => decide(request, "decline")}>{t("gallery.decline")}</Button>
+              </div>
             </div>
           ))}
         </section>
@@ -665,23 +677,21 @@ function GalleryTab({ client, me }: { client: TemplatesClient; me: Props["me"] }
       />
       {error && <Notice>{t(error)}</Notice>}
       {loadFailed ? (
-        <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-status-failed">
-          {t("gallery.error.load")}
-          <Button variant="secondary" onClick={refreshList}>{t("common.retry")}</Button>
-        </div>
-      ) : items === null ? <Skeleton rows={2} /> : items.length === 0 ? <EmptyState>{t("gallery.empty")}</EmptyState> : (
+        <LoadError message={t("gallery.error.load")} onRetry={refreshList} />
+      ) : items === null ? <Skeleton rows={2} height={132} className="grid md:grid-cols-2" /> : items.length === 0 ? <EmptyState icon={<Images aria-hidden="true" />}>{t("gallery.empty")}</EmptyState> : (
         <ul aria-label={t("gallery.list")} className="grid gap-3 md:grid-cols-2">
           {items.map((item) => (
             <li key={item.gallery_id} aria-label={item.name} className={row}>
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-base font-semibold text-ink">{item.name}</h3>
+                <h3 className={cardName}>{item.name}</h3>
                 <Badge>{t(`gallery.kind.${item.kind}` as MessageKey)}</Badge>
                 <Badge>{t("gallery.credit", { credit: item.creator_credit })}</Badge>
               </div>
               {item.description && <p className="text-sm text-muted-ink">{item.description}</p>}
-              {installed.has(item.gallery_id) ? <p className="text-sm text-copper">{t("gallery.installed")}</p> : (
+              {installed.has(item.gallery_id) ? <p role="status" className="mt-auto text-sm text-status-done">{t("gallery.installed")}</p> : (
                 <Button
-                  className="self-start"
+                  variant="outline"
+                  className="mt-auto self-start"
                   onClick={() => void client.installGalleryItem(item.gallery_id).then(
                     () => setInstalled((done) => new Set(done).add(item.gallery_id)),
                     () => setError("gallery.error.install"),
@@ -736,31 +746,32 @@ function AdminReview({ client }: { client: TemplatesClient }) {
   }
 
   return (
-    <section aria-label={t("gallery.admin")} className="flex flex-col gap-3 rounded-[10px] border border-hairline bg-surface p-4">
-      <h3 className="text-base font-semibold text-ink">{t("gallery.admin")}</h3>
+    <section aria-label={t("gallery.admin")} className="mt-4 flex flex-col gap-3 rounded-xl border border-hairline bg-surface p-4">
+      <h3 className="text-base font-medium text-ink">{t("gallery.admin")}</h3>
       <p className="text-sm text-muted-ink">{t("gallery.admin.body")}</p>
       {error && <Notice>{t(error)}</Notice>}
       {loadError ? (
-        <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-status-failed">
-          {t(loadError)}
-          {loadError === "gallery.error.adminAccess" ? (
+        loadError === "gallery.error.adminAccess" ? (
+          <p role="alert" className="flex flex-wrap items-center gap-3 text-sm text-status-waiting">
+            {t(loadError)}
             <Link className="underline" to="/login?next=%2Ftemplates">{t("signin.back")}</Link>
-          ) : (
-            <Button variant="secondary" onClick={() => { setLoadError(null); setReload((value) => value + 1); }}>{t("common.retry")}</Button>
-          )}
-        </div>
+          </p>
+        ) : (
+          <LoadError message={t(loadError)} onRetry={() => { setLoadError(null); setReload((value) => value + 1); }} />
+        )
       ) : candidates === null ? <Skeleton rows={2} /> : candidates.map((candidate) => (
-        <div key={`${candidate.kind}:${candidate.source_workspace_id}:${candidate.item_id}`} className="flex flex-wrap items-center gap-2 rounded-md bg-well p-3">
+        <div key={`${candidate.kind}:${candidate.source_workspace_id}:${candidate.item_id}`} className="flex flex-wrap items-center gap-2 rounded-lg border border-hairline p-3">
           <Badge>{t(`gallery.kind.${candidate.kind}` as MessageKey)}</Badge>
-          <span className="text-sm text-ink">{candidate.name}</span>
+          <span className="min-w-0 text-sm text-ink [overflow-wrap:anywhere]">{candidate.name}</span>
           <span className="flex-1 text-xs text-faint">{candidate.source_workspace_id}</span>
           {asked[candidate.item_id] ? (
-            <span className="text-sm text-copper">{t(asked[candidate.item_id] === "approved" ? "gallery.admin.published" : "gallery.admin.requested")}</span>
+            <span role="status" className="text-sm text-status-done">{t(asked[candidate.item_id] === "approved" ? "gallery.admin.published" : "gallery.admin.requested")}</span>
           ) : (
             <>
-              <PlainInput
+              <Input
                 aria-label={t("gallery.admin.credit", { name: candidate.name })}
-                className={control}
+                placeholder={t("gallery.admin.creditHint")}
+                className="sm:w-44"
                 maxLength={120}
                 value={credits[candidate.item_id] ?? ""}
                 onChange={(event) => setCredits((all) => ({ ...all, [candidate.item_id]: event.target.value }))}
