@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-/** Page-owned actions share the row under the page header and remain inline in isolated views. */
+/** Page-owned actions share the row of the page title and remain inline in isolated views. */
 export function PageActions({ children }: { children: ReactNode }) {
   const [target, setTarget] = useState<HTMLElement | null>(null);
   useEffect(() => {

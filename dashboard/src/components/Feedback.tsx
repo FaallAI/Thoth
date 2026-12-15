@@ -1,5 +1,5 @@
 // Metric tile, empty state, load error, skeleton and confirm dialog (DESIGN §6).
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import {
   AlertDialog,
@@ -16,16 +16,28 @@ import { Skeleton as SkeletonBar } from "@/components/ui/skeleton";
 import { useLocale } from "@/lib/locale";
 import { cn } from "@/lib/utils";
 
+/** Figures side by side on one card, divided by lines. */
+export function MetricStrip({ className, children, ...props }: ComponentProps<"div">) {
+  return (
+    <div className={cn("grid grid-cols-2 overflow-hidden rounded-xl border border-hairline bg-card", className)} {...props}>
+      {children}
+    </div>
+  );
+}
+
 /** Only real numbers: with no value there is no tile. */
-export function MetricTile({ value, label, delta }: { value: string | null; label: string; delta?: string }) {
+export function MetricTile({ value, label, delta, icon }: { value: string | null; label: string; delta?: string; icon?: ReactNode }) {
   if (value === null) return null;
   return (
-    <div className="rounded-xl bg-card p-3 ring-1 md:p-4 ring-foreground/10">
-      <p className="text-lg font-semibold whitespace-nowrap md:text-xl lg:text-2xl text-ink tabular-nums">{value}</p>
-      <p className="text-xs text-muted-ink md:mt-1 md:text-sm">
-        {label}
-        {delta && <span className="ml-2 text-faint">{delta}</span>}
+    <div className="flex flex-col justify-between gap-3 -mr-px -mb-px border-r border-b border-hairline p-4 md:gap-4 md:px-5">
+      <p className="flex items-center gap-3 text-xs text-muted-ink md:text-sm">
+        {icon && <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg border border-hairline bg-raised text-ink shadow-sm max-md:hidden [&_svg]:size-4">{icon}</span>}
+        <span>
+          {label}
+          {delta && <span className="ml-2 text-faint">{delta}</span>}
+        </span>
       </p>
+      <p className="text-lg font-semibold tracking-tight whitespace-nowrap text-ink tabular-nums">{value}</p>
     </div>
   );
 }

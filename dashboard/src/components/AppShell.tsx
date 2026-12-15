@@ -1,6 +1,6 @@
 // The app shell: the sidebar, its phone drawer and the page header (DESIGN §4, §5.4; layout from app-shell-1).
 import {
-  ChevronLeft,
+  ChevronRight,
   Clapperboard,
   CreditCard,
   Gauge,
@@ -8,8 +8,6 @@ import {
   Library,
   ListVideo,
   Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
   Settings,
   Sparkles,
   Users,
@@ -20,7 +18,9 @@ import { Link } from "react-router";
 import type { Me } from "@/api/auth";
 import { ShellSidebar, type NavItem } from "@/components/ShellSidebar";
 import { Button } from "@/components/ui/button";
+import { PlainButton } from "@/components/ui/plain";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useLocale } from "@/lib/locale";
 import { cn } from "@/lib/utils";
 
@@ -28,16 +28,19 @@ export type { NavItem } from "@/components/ShellSidebar";
 
 /** Sidebar order (§4). */
 export const NAV: NavItem[] = [
-  { path: "/workflows", label: "nav.runs", icon: ListVideo },
-  { path: "/inbox", label: "nav.inbox", icon: Inbox },
-  { path: "/studio", label: "nav.studio", icon: Clapperboard },
-  { path: "/assets", label: "nav.assets", icon: Library },
-  { path: "/templates", label: "nav.templates", icon: Sparkles },
-  { path: "/usage", label: "nav.usage", icon: Gauge, section: true },
-  { path: "/billing", label: "nav.billing", icon: CreditCard },
-  { path: "/accounts", label: "nav.accounts", icon: Users, admin: true },
+  { path: "/workflows", label: "nav.runs", icon: ListVideo, group: "nav.group.work" },
+  { path: "/inbox", label: "nav.inbox", icon: Inbox, group: "nav.group.work" },
+  { path: "/studio", label: "nav.studio", icon: Clapperboard, group: "nav.group.work" },
+  { path: "/assets", label: "nav.assets", icon: Library, group: "nav.group.work" },
+  { path: "/templates", label: "nav.templates", icon: Sparkles, group: "nav.group.work" },
+  { path: "/usage", label: "nav.usage", icon: Gauge, group: "nav.group.manage" },
+  { path: "/billing", label: "nav.billing", icon: CreditCard, group: "nav.group.manage" },
+  { path: "/accounts", label: "nav.accounts", icon: Users, admin: true, group: "nav.group.manage" },
   { path: "/settings", label: "nav.settings", icon: Settings },
 ];
+
+/** Half of the handle's bar. */
+const HALF = "h-2 w-0.5 bg-ink/40 transition-transform duration-150 group-hover/handle:bg-ink/60 motion-reduce:transition-none";
 
 const COLLAPSED_KEY = "thoth.sidebarCollapsed";
 
@@ -67,8 +70,7 @@ const typing = (target: EventTarget | null) =>
  */
 export function AppShell({
   me,
-  title,
-  section,
+  crumbs = [],
   switcher,
   palette,
   activity,
@@ -77,10 +79,8 @@ export function AppShell({
   children,
 }: {
   me: Me;
-  /** The page's name; a page that brings its own heading leaves it out. */
-  title?: string;
-  /** For such a page: the list it belongs to, as the way back. */
-  section?: { to: string; label: string };
+  /** The trail in the header: the group or the list a page belongs to, then the page. */
+  crumbs?: { label: string; to?: string }[];
   switcher: ReactNode;
   palette: ReactNode;
   /** The run tray and the inbox bell (§4). */
@@ -131,7 +131,24 @@ export function AppShell({
       >
         <ShellSidebar {...sidebar} rail={rail} />
       </div>
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="relative flex min-w-0 flex-1 flex-col bg-well">
+        {/* The handle on the sidebar's edge. Under the pointer it bends towards where the sidebar goes. */}
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <PlainButton
+                type="button"
+                onClick={toggle}
+                aria-label={t(collapsed ? "nav.expand" : "nav.collapse")}
+                className="group/handle absolute top-1/2 left-px z-10 hidden h-8 w-4 -translate-y-1/2 flex-col items-center justify-center rounded-md min-[1025px]:flex"
+              />
+            }
+          >
+            <span aria-hidden="true" className={cn(HALF, "rounded-t-full", collapsed ? "group-hover/handle:-rotate-40" : "group-hover/handle:rotate-40")} />
+            <span aria-hidden="true" className={cn(HALF, "rounded-b-full", collapsed ? "group-hover/handle:rotate-40" : "group-hover/handle:-rotate-40")} />
+          </TooltipTrigger>
+          <TooltipContent side="right">{t(collapsed ? "nav.expand" : "nav.collapse")}</TooltipContent>
+        </Tooltip>
         <header className="flex h-12 shrink-0 items-center gap-2 px-4 pointer-coarse:h-14 md:px-6">
           <Sheet open={drawer} onOpenChange={setDrawer}>
             <SheetTrigger render={<Button variant="ghost" size="icon-sm" aria-label={t("nav.menu")} className="-ml-1 md:hidden" />}>
@@ -142,22 +159,22 @@ export function AppShell({
               <ShellSidebar {...sidebar} onPick={() => setDrawer(false)} />
             </SheetContent>
           </Sheet>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={toggle}
-            aria-label={t(collapsed ? "nav.expand" : "nav.collapse")}
-            className="-ml-2 hidden text-muted-ink min-[1025px]:inline-flex"
-          >
-            {collapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
-          </Button>
-          {title && <h1 className="min-w-0 truncate text-base font-semibold text-ink md:text-xl md:leading-7">{title}</h1>}
-          {!title && section && (
-            <Link to={section.to} className="-ml-1 inline-flex min-w-0 items-center gap-1 rounded-md px-1 text-sm text-muted-ink hover:text-ink pointer-coarse:min-h-11">
-              <ChevronLeft aria-hidden="true" className="size-4 shrink-0" />
-              <span className="truncate">{section.label}</span>
-            </Link>
-          )}
+          <nav aria-label={t("nav.breadcrumb")} className="min-w-0">
+            <ol className="flex min-w-0 items-center gap-1.5 text-sm text-muted-ink">
+              {crumbs.map((crumb, index) => {
+                const last = index === crumbs.length - 1;
+                return (
+                  // A phone has room for one name: the list to go back to, or else the page.
+                  <li key={crumb.label} className={cn("flex min-w-0 items-center gap-1.5", crumbs.length > 1 && (crumbs.some((item) => item.to) ? !crumb.to : !last) && "max-md:hidden")}>
+                    {index > 0 && <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 max-md:hidden" />}
+                    {crumb.to
+                      ? <Link to={crumb.to} className="truncate rounded-md hover:text-ink pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">{crumb.label}</Link>
+                      : <span aria-current={last ? "page" : undefined} className={cn("truncate", last && "text-ink")}>{crumb.label}</span>}
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
           <div className="ml-auto flex shrink-0 items-center gap-2">
             {palette}
             {activity}

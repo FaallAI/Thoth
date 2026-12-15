@@ -31,19 +31,19 @@ import type { MessageKey } from "@/lib/i18n";
 import { LocaleProvider, useLocale } from "@/lib/locale";
 import { documentLabel } from "@/lib/document-label";
 
-/** Each page's title, by path prefix; the longest prefix wins. Runs and Studio are project pages. */
-const PAGES: { path: string; title: MessageKey; project?: boolean }[] = [
+/** Each page's title, what it is for and its column, by path prefix; the longest prefix wins. Runs
+ *  and Studio are project pages: the project in view takes the place of the description. */
+const PAGES: { path: string; title: MessageKey; about?: MessageKey; project?: boolean; narrow?: boolean }[] = [
   { path: "/workflows", title: "nav.runs", project: true },
   { path: "/studio/presets", title: "studio.presets.title", project: true },
   { path: "/studio", title: "nav.studio", project: true },
-  { path: "/assets", title: "nav.assets" },
-  { path: "/templates", title: "nav.templates" },
-  { path: "/inbox", title: "nav.inbox" },
-  { path: "/usage", title: "nav.usage" },
-  { path: "/billing", title: "nav.billing" },
-  { path: "/accounts/proxies", title: "page.proxies" },
-  { path: "/accounts", title: "page.accounts" },
-  { path: "/settings", title: "page.settings" },
+  { path: "/assets", title: "nav.assets", about: "library.subtitle" },
+  { path: "/templates", title: "nav.templates", about: "templates.subtitle" },
+  { path: "/inbox", title: "nav.inbox", about: "page.about.inbox", narrow: true },
+  { path: "/usage", title: "nav.usage", about: "page.about.usage" },
+  { path: "/billing", title: "nav.billing", about: "page.about.billing", narrow: true },
+  { path: "/accounts", title: "page.accounts", about: "page.about.accounts" },
+  { path: "/settings", title: "page.settings", about: "page.about.settings", narrow: true },
 ];
 
 function pageFor(pathname: string) {
@@ -83,7 +83,12 @@ function Shell() {
   const page = pageFor(location.pathname);
   // A run's own header names it; the shell's page title would repeat "Runs" above it.
   const ownHeading = inStudio || /^\/workflows\/[^/]+/.test(location.pathname);
+  const group = NAV.find((item) => page.path.startsWith(item.path))?.group;
   const project = projects.find((item) => item.project_id === projectId);
+  const about = page.about ? t(page.about)
+    : !page.project ? null
+    : project ? t("project.current", { name: project.name })
+    : projectId === ALL_PROJECTS ? t("project.all") : null;
   const switcher = (
     <ProjectSwitcher compact projectId={projectId} allLabel={t("project.all")} onSelect={setProjectId} onProjectsChanged={setProjects} />
   );
@@ -111,8 +116,9 @@ function Shell() {
     <ActivityProvider client={controlPlaneClient}>
     <AppShell
       me={me}
-      title={ownHeading ? undefined : t(page.title)}
-      section={{ to: page.path, label: t(page.title) }}
+      crumbs={ownHeading
+        ? [{ to: page.path, label: t(page.title) }, { label: t("nav.details") }]
+        : [...(group ? [{ label: t(group) }] : []), { label: t(page.title) }]}
       switcher={switcher}
       palette={palette}
       activity={<><RunTray projects={projects} /><InboxBell /></>}
@@ -126,13 +132,14 @@ function Shell() {
           ? "flex h-dvh min-h-[560px] min-w-0 lg:min-h-0 lg:overflow-y-auto"
           : "min-h-0 min-w-0 flex-1 overflow-y-auto px-4 pt-2 pb-4 md:px-6 md:pb-6"}
       >
-        {/* The project in view and the page's own actions; a page with neither has no such row. */}
+        <div className={inStudio ? "contents" : `mx-auto ${page.narrow && !ownHeading ? "max-w-3xl" : "max-w-[1200px]"}`}>
         {!ownHeading && (
-          <div className="mb-4 hidden flex-wrap items-center justify-between gap-2 has-[:is(a,button,p)]:flex">
-            {page.project && (project || projectId === ALL_PROJECTS) && (
-              <p className="text-sm text-muted-ink">{project ? t("project.current", { name: project.name }) : t("project.all")}</p>
-            )}
-            <div id="dashboard-page-actions" className="ml-auto flex flex-wrap items-center justify-end gap-2" />
+          <div className="mt-2 mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 md:mt-4">
+            <div className="min-w-0">
+              <h1 className="text-xl/7 font-semibold text-ink">{t(page.title)}</h1>
+              {about && <p className="max-w-prose text-sm text-muted-ink">{about}</p>}
+            </div>
+            <div id="dashboard-page-actions" className="flex flex-wrap items-center gap-2 empty:hidden" />
           </div>
         )}
         <Routes>
@@ -154,6 +161,7 @@ function Shell() {
           <Route path="/settings/tokens" element={<Navigate to="/settings" replace />} />
           <Route path="*" element={<Navigate to="/workflows" replace />} />
         </Routes>
+        </div>
       </main>
     </AppShell>
     </ActivityProvider>

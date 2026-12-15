@@ -20,29 +20,28 @@ export type NavItem = {
   label: MessageKey;
   icon: ComponentType<{ className?: string }>;
   admin?: boolean;
-  /** A divider goes above this item. */
-  section?: boolean;
+  /** The caption above its group; an item without one sits at the foot of the sidebar. */
+  group?: "nav.group.work" | "nav.group.manage";
 };
 
 const ROW = "flex min-h-8 w-full min-w-0 items-center gap-2 rounded-lg p-2 text-sm leading-4 text-ink hover:bg-raised pointer-coarse:min-h-11";
 
-function NavRows({ items, rail, onPick }: { items: NavItem[]; rail: boolean; onPick?: () => void }) {
+function NavRows({ items, rail, quiet, label, onPick }: { items: NavItem[]; rail: boolean; /** The small rows at the foot. */ quiet?: boolean; label?: string; onPick?: () => void }) {
   const { t } = useLocale();
   const activity = useActivity();
   // Live counts (DESIGN §4): running runs beside Runs, decisions waiting beside Inbox.
   const running = activity ? activity.active.filter((run) => run.status !== "awaiting_approval").length : 0;
   const waiting = activity?.waiting ?? 0;
-  const counts: Record<string, { value: number; label: string; dot: string }> = {
-    "/workflows": { value: running, label: t("nav.countRunning", { count: running }), dot: "bg-status-running" },
-    "/inbox": { value: waiting, label: t("nav.countWaiting", { count: waiting }), dot: "bg-status-waiting" },
+  const counts: Record<string, { value: number; label: string; dot: string; tint: string }> = {
+    "/workflows": { value: running, label: t("nav.countRunning", { count: running }), dot: "bg-status-running", tint: "border-status-running/25 bg-status-running/15 text-status-running" },
+    "/inbox": { value: waiting, label: t("nav.countWaiting", { count: waiting }), dot: "bg-status-waiting", tint: "border-status-waiting/25 bg-status-waiting/15 text-status-waiting" },
   };
   return (
-    <ul className="flex flex-col gap-1">
+    <ul aria-label={label} className="flex flex-col gap-1">
       {items.map((item) => {
         const count = counts[item.path]?.value ? counts[item.path] : null;
         return (
           <li key={item.path}>
-            {item.section && <hr className="my-2 border-hairline" />}
             <Tooltip disabled={!rail}>
               <TooltipTrigger
                 delay={300}
@@ -50,7 +49,7 @@ function NavRows({ items, rail, onPick }: { items: NavItem[]; rail: boolean; onP
                   <NavLink
                     to={item.path}
                     onClick={onPick}
-                    className={cn(ROW, "relative aria-[current=page]:bg-raised aria-[current=page]:font-medium", rail && "justify-center")}
+                    className={cn(ROW, quiet && !rail && "min-h-7 py-1.5 text-xs", "relative aria-[current=page]:bg-raised aria-[current=page]:font-medium", rail && "justify-center")}
                   />
                 }
               >
@@ -62,7 +61,7 @@ function NavRows({ items, rail, onPick }: { items: NavItem[]; rail: boolean; onP
                       aria-hidden="true"
                       className={rail
                         ? cn("absolute top-1 right-1 size-1.5 rounded-full", count.dot)
-                        : "grid h-[18px] min-w-[23px] shrink-0 place-items-center rounded-md bg-ink/10 px-1 text-xs leading-none tabular-nums"}
+                        : cn("grid h-[18px] min-w-[23px] shrink-0 place-items-center rounded-sm border px-1 text-xs leading-none font-medium tabular-nums", count.tint)}
                     >
                       {rail ? null : count.value}
                     </span>
@@ -70,7 +69,7 @@ function NavRows({ items, rail, onPick }: { items: NavItem[]; rail: boolean; onP
                   </>
                 )}
                 {item.admin && !rail && (
-                  <span className="shrink-0 rounded-md border border-hairline px-1.5 text-xs text-muted-ink">{t("nav.admin")}</span>
+                  <span className="inline-flex h-[18px] shrink-0 items-center rounded-sm border border-hairline bg-ink/5 px-1 text-xs leading-none text-muted-ink">{t("nav.admin")}</span>
                 )}
               </TooltipTrigger>
               <TooltipContent side="right">{count ? `${t(item.label)}, ${count.label}` : t(item.label)}</TooltipContent>
@@ -96,11 +95,11 @@ function AccountMenu({ me, rail, onPick, onSignOut }: { me: Me; rail: boolean; o
         aria-label={t("topbar.account")}
         className={cn(
           "flex w-full min-w-0 items-center gap-2 text-left text-sm text-ink hover:bg-raised",
-          rail ? "size-8 justify-center rounded-lg" : "h-[38px] rounded-lg border border-hairline p-1.5 shadow-sm pointer-coarse:h-11",
+          rail ? "size-8 justify-center rounded-lg" : "h-[38px] rounded-lg border border-hairline bg-well p-1.5 shadow-sm pointer-coarse:h-11",
         )}
       >
         <Avatar size="sm" className="rounded-md after:rounded-md">
-          <AvatarFallback className="rounded-md font-medium text-ink">{initials(me)}</AvatarFallback>
+          <AvatarFallback className="rounded-md bg-ink font-semibold text-well">{initials(me)}</AvatarFallback>
         </Avatar>
         {!rail && (
           <>
@@ -161,10 +160,18 @@ export function ShellSidebar({ items, me, switcher, rail = false, onPick, onSign
   return (
     <div data-rail={rail} className="group flex min-h-0 flex-1 flex-col">
       <div className={cn("p-2", onPick && "pr-12")}>{switcher}</div>
-      <nav aria-label={t("nav.main")} className="no-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-2">
-        <NavRows items={items} rail={rail} onPick={onPick} />
+      <nav aria-label={t("nav.main")} className="no-scrollbar flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto">
+        {(["nav.group.work", "nav.group.manage"] as const).map((group) => (
+          <div key={group} className="p-2">
+            {!rail && <p aria-hidden="true" className="flex h-8 items-center px-2 text-xs font-medium text-muted-ink">{t(group)}</p>}
+            <NavRows items={items.filter((item) => item.group === group)} rail={rail} label={t(group)} onPick={onPick} />
+          </div>
+        ))}
+        <div className="mt-auto p-2">
+          <NavRows items={items.filter((item) => !item.group)} rail={rail} quiet onPick={onPick} />
+        </div>
       </nav>
-      <div className="p-2">
+      <div className="px-2 pb-3">
         <AccountMenu me={me} rail={rail} onPick={onPick} onSignOut={onSignOut} />
       </div>
     </div>

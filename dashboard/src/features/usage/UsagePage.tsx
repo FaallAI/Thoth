@@ -1,14 +1,14 @@
 
 // Usage (DESIGN §8.10): this month's counts, bars per day, and today's source-account sessions.
-import { ChartColumn } from "lucide-react";
+import { ChartColumn, Clapperboard, HardDrive, ListVideo, Timer } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { usageClient, type UsageClient, type UsageView } from "@/api/usage";
-import { EmptyState, LoadError, MetricTile, Skeleton } from "@/components/Feedback";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState, LoadError, MetricStrip, MetricTile, Skeleton } from "@/components/Feedback";
+import { Tray, TrayCard } from "@/components/Panel";
+import { PlatformIcon } from "@/components/PlatformIcon";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton as SkeletonBar } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useLocale } from "@/lib/locale";
 import { PLATFORM_NAMES } from "@/lib/platforms";
 import { cn } from "@/lib/utils";
@@ -33,9 +33,9 @@ function Bars({ title, days, total }: { title: string; days: Day[]; total: strin
   // A week mark right beside the last day would touch its number.
   const ticks = days.filter((_, index) => index === 0 || index === days.length - 1 || ((index + 1) % 7 === 0 && index < days.length - 3));
   return (
-    <figure className="flex min-w-0 flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
+    <figure className="flex min-w-0 flex-1 flex-col gap-3 rounded-lg border border-hairline bg-surface p-4 shadow-xs">
       <figcaption className="flex items-baseline justify-between gap-3 text-sm">
-        <span className="text-base font-medium text-ink">{title}</span>
+        <span className="font-semibold text-ink">{title}</span>
         <span className="text-muted-ink tabular-nums">{t("usage.total", { count: total })}</span>
       </figcaption>
       <svg
@@ -115,64 +115,64 @@ export function UsagePage({ client = usageClient, now }: { client?: Pick<UsageCl
   const videos = monthDays(usage.month, usage.days, (item) => item.videos, today);
   return (
     <div className="flex flex-col gap-6">
-      <p className="text-sm text-muted-ink">{t("usage.subtitle", { month })}</p>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <MetricTile value={number(usage.workflows)} label={t("usage.workflows")} />
-        <MetricTile value={number(usage.videos)} label={t("usage.videos")} />
-        <MetricTile value={duration(usage.rendered_seconds)} label={t("usage.renderTime")} />
-        <MetricTile value={stored} label={t("usage.stored")} />
-      </div>
+      <section aria-labelledby="usage-month" className="flex flex-col gap-3">
+      <h2 id="usage-month" className="text-base font-semibold text-ink">{t("usage.subtitle", { month })}</h2>
+      <MetricStrip className="lg:grid-cols-4">
+        <MetricTile value={number(usage.workflows)} label={t("usage.workflows")} icon={<ListVideo />} />
+        <MetricTile value={number(usage.videos)} label={t("usage.videos")} icon={<Clapperboard />} />
+        <MetricTile value={duration(usage.rendered_seconds)} label={t("usage.renderTime")} icon={<Timer />} />
+        <MetricTile value={stored} label={t("usage.stored")} icon={<HardDrive />} />
+      </MetricStrip>
       {(usage.days ?? []).length > 0 ? (
         <div className="grid gap-3 md:grid-cols-2">
-          <Bars title={t("usage.workflows")} days={workflows} total={number(usage.workflows)} />
-          <Bars title={t("usage.videos")} days={videos} total={number(usage.videos)} />
+          <Tray><Bars title={t("usage.workflows")} days={workflows} total={number(usage.workflows)} /></Tray>
+          <Tray><Bars title={t("usage.videos")} days={videos} total={number(usage.videos)} /></Tray>
         </div>
       ) : (
         <EmptyState icon={<ChartColumn aria-hidden="true" />}>{t("usage.noDays")}</EmptyState>
       )}
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("usage.sessions")}</CardTitle>
-          <CardDescription>{t("usage.poolNote")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Table aria-label={t("usage.sessions")}>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("usage.col.platform")}</TableHead>
-                <TableHead className="text-right whitespace-normal">{t("usage.col.used")}</TableHead>
-                <TableHead className="text-right whitespace-normal">{t("usage.col.left")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {usage.quotas.map((quota) => {
-                const name = PLATFORM_NAMES[quota.platform] ?? quota.platform;
-                return (
-                  <TableRow key={quota.platform}>
-                    <TableCell className="w-1/2">
-                      <span className="text-ink">{name}</span>
-                      {quota.daily_leases ? (
-                        <Progress
-                          aria-label={name}
-                          value={Math.min(quota.used_today, quota.daily_leases)}
-                          max={quota.daily_leases}
-                          className={cn("mt-2 max-w-80", quota.remaining_today === 0 && "[&_[data-slot=progress-indicator]]:bg-status-waiting")}
-                        />
-                      ) : null}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">{number(quota.used_today)}</TableCell>
-                    <TableCell className={cn("text-right tabular-nums", quota.remaining_today === 0 && "text-status-waiting")}>
-                      {quota.daily_leases == null
-                        ? t("usage.noLimit")
-                        : t("usage.leftOf", { left: number(quota.remaining_today ?? 0), limit: number(quota.daily_leases) })}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+      </section>
+      <section aria-labelledby="usage-sessions" className="flex flex-col gap-3">
+        <div>
+          <h2 id="usage-sessions" className="text-base font-semibold text-ink">{t("usage.sessions")}</h2>
+          <p className="max-w-prose text-sm text-muted-ink">{t("usage.poolNote")}</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {usage.quotas.map((quota) => {
+            const name = PLATFORM_NAMES[quota.platform] ?? quota.platform;
+            const limit = quota.daily_leases;
+            const left = quota.remaining_today ?? 0;
+            return (
+              <Tray key={quota.platform}>
+                <TrayCard
+                  title={<span className="flex items-center gap-2"><PlatformIcon platform={quota.platform} className="size-4" />{name}</span>}
+                >
+                  <p className="mt-3 flex items-baseline justify-between gap-2">
+                    <span className="text-muted-ink">{t("usage.col.used")}</span>
+                    <span className="text-base font-semibold tabular-nums">{number(quota.used_today)}</span>
+                  </p>
+                  {limit ? (
+                    <Progress
+                      aria-label={name}
+                      value={Math.min(quota.used_today, limit)}
+                      max={limit}
+                      className={cn("mt-2 **:data-[slot=progress-track]:h-2", left === 0 && "**:data-[slot=progress-indicator]:bg-status-waiting")}
+                    />
+                  ) : null}
+                  <p className="mt-2 flex items-baseline justify-between gap-2 tabular-nums">
+                    {limit == null ? <span className="text-muted-ink">{t("usage.noLimit")}</span> : (
+                      <>
+                        <span className={cn("font-semibold", left === 0 ? "text-status-waiting" : "text-status-done")}>{t("usage.left", { left: number(left) })}</span>
+                        <span className="text-xs text-muted-ink">{t("usage.ofLimit", { limit: number(limit) })}</span>
+                      </>
+                    )}
+                  </p>
+                </TrayCard>
+              </Tray>
+            );
+          })}
+        </div>
+      </section>
       <p className="text-xs text-muted-ink">{t("usage.pricesNote")}</p>
     </div>
   );

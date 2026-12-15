@@ -128,6 +128,16 @@ test("Ctrl+B collapses the sidebar, but not while typing in a field", async () =
   expect(screen.getByRole("button", { name: "Expand the sidebar" })).toBeDefined();
 });
 
+test("the sidebar names its groups and keeps Settings apart at the bottom", () => {
+  viewport(1440);
+  shell();
+  const nav = screen.getByRole("navigation", { name: "Main navigation" });
+  const work = within(nav).getByRole("list", { name: "Work" });
+  expect(within(work).getAllByRole("link").map((link) => link.textContent)).toEqual(["Runs", "Inbox", "Studio", "Assets", "Templates"]);
+  expect(within(within(nav).getByRole("list", { name: "Manage" })).queryByRole("link", { name: "Settings" })).toBeNull();
+  expect(within(nav).getByRole("link", { name: "Settings" })).toBeDefined();
+});
+
 test("a collapsed row still names its page and its count", async () => {
   localStorage.setItem("thoth.sidebarCollapsed", "1");
   shell(undefined, undefined, 2);

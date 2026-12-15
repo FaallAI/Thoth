@@ -6,7 +6,7 @@ import { Link, useNavigate } from "react-router";
 import type { ArtifactRef, ControlPlaneClient, Project, WorkflowSummary } from "@/api/control-plane";
 import { ConfirmDialog, EmptyState, Skeleton } from "@/components/Feedback";
 import { PlatformIcon } from "@/components/PlatformIcon";
-import { RunPanel } from "@/components/RunPanel";
+import { Panel } from "@/components/Panel";
 import { StageStepper, StatusPill } from "@/components/RunProgress";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { downloadName } from "@/lib/download-name";
@@ -205,12 +205,12 @@ export function RunDetailPage({
   const showResults = Boolean(content) || !summary.history_expired;
   const waitingStage = summary.stages.find((stage) => stage.status === "waiting");
   const plan = (
-    <RunPanel
+    <Panel
       title={t("detail.progress")}
       footer={status === "succeeded" && <>{t("detail.total")}<span className="ml-auto font-mono text-ink">{duration(totalSeconds)}</span></>}
     >
       <StageStepper stages={summary.stages} now={now} slot={decision && waitingStage ? { stageId: waitingStage.id, content: decision } : undefined} />
-    </RunPanel>
+    </Panel>
   );
   const feed = (
     <RunFeed
@@ -305,14 +305,14 @@ export function RunDetailPage({
 
       {status === "succeeded" ? (
         <div className={cn("grid items-start gap-4", showResults && "lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]")}>
-          {showResults && <RunPanel title={t("detail.results")}>
+          {showResults && <Panel title={t("detail.results")}>
             <div className="p-4">
               {!content && <p className="text-sm">{t("results.none")}</p>}
               {content && contentSet === null && <Skeleton rows={4} />}
               {contentSet === "error" && <p className="text-sm text-status-failed">{t("results.unavailable")}</p>}
               {contentSet && contentSet !== "error" && <RunResults set={contentSet} workflowId={workflowId} client={client} />}
             </div>
-          </RunPanel>}
+          </Panel>}
           <div className="flex min-w-0 flex-col gap-4">
             {plan}
             {steps.length > 0 && <details>

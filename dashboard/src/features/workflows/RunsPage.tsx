@@ -8,7 +8,7 @@ import { PageActions } from "@/components/PageActions";
 import { PlatformIcon } from "@/components/PlatformIcon";
 import { SegmentedStageBar, StatusPill } from "@/components/RunProgress";
 import { Button } from "@/components/ui/button";
-import { EmptyState, LoadError, MetricTile, Skeleton } from "@/components/Feedback";
+import { EmptyState, LoadError, MetricStrip, MetricTile, Skeleton } from "@/components/Feedback";
 import { FilterBar } from "@/components/FilterBar";
 import { NativeSelect } from "@/components/ui/field";
 import { Segmented } from "@/components/ui/segmented";
@@ -324,14 +324,14 @@ export function RunsPage({
 
       {/* The row holds its height while the figures load, so the list never jumps under the pointer. */}
       {(metrics === undefined || tiles.length > 0) && projectId && (
-        <div
+        <MetricStrip
           {...(metrics ? { role: "group", "aria-label": t("runs.performance") } : { "aria-hidden": true })}
-          className="grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fit,minmax(0,1fr))]"
+          className="md:grid-cols-[repeat(auto-fit,minmax(0,1fr))]"
         >
           {metrics
             ? tiles.map((tile) => <MetricTile key={tile.label} value={tile.value} label={tile.label} />)
-            : Array.from({ length: 4 }, (_, index) => <SkeletonBar key={index} className="h-[68px] rounded-xl md:h-[88px] lg:h-[92px]" />)}
-        </div>
+            : Array.from({ length: 4 }, (_, index) => <div key={index} className="-mr-px -mb-px flex h-[88px] flex-col justify-between border-r border-b border-hairline p-4 md:h-[102px] md:px-5"><SkeletonBar className="h-4 w-24 max-w-full" /><SkeletonBar className="h-5 w-12" /></div>)}
+        </MetricStrip>
       )}
 
       <section aria-label={t("runs.queueTitle")} className="flex min-w-0 flex-col gap-3">

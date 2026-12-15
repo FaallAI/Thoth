@@ -3,14 +3,14 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { LoaderCircle } from "lucide-react"
 import { cn } from "@/lib/utils"
 
-const buttonVariants = cva(
+const variants = cva(
   "group/button inline-flex shrink-0 pointer-coarse:min-h-11 pointer-coarse:min-w-11 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all select-none active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-primary/80",
         outline:
-          "border-border bg-background text-foreground hover:bg-muted aria-expanded:bg-muted aria-expanded:text-foreground dark:bg-ink/5 dark:hover:bg-ink/10",
+          "border-ink/15 bg-background text-foreground hover:bg-muted aria-expanded:bg-muted aria-expanded:text-foreground dark:bg-ink/5 dark:hover:bg-ink/10",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
         ghost:
@@ -40,6 +40,9 @@ const buttonVariants = cva(
   }
 )
 
+/** The classes of a button for a link that looks like one; a later class wins over an earlier one. */
+const buttonVariants = (options?: Parameters<typeof variants>[0]) => cn(variants(options))
+
 function Button({
   className,
   variant = "default",
@@ -49,7 +52,7 @@ function Button({
   disabled,
   children,
   ...props
-}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants> & { icon?: React.ReactNode; loading?: boolean }) {
+}: ButtonPrimitive.Props & VariantProps<typeof variants> & { icon?: React.ReactNode; loading?: boolean }) {
   return (
     <ButtonPrimitive
       data-slot="button"

@@ -32,8 +32,9 @@ const inLocale = (children: ReactNode, locale: "en" | "id" = "en") =>
 test("shows this month's usage and today's remaining quota, never money", async () => {
   inLocale(<UsagePage client={{ get: mock(async () => usage) }} now={NOW} />);
   expect(await screen.findByText("1m 16s")).toBeDefined();
-  const row = screen.getByText("Instagram").closest("tr")!;
-  expect(within(row).getByText("2 of 3")).toBeDefined();
+  const card = within(screen.getByRole("region", { name: "Instagram" }));
+  expect(card.getByText("2 left")).toBeDefined();
+  expect(card.getByText("of 3 a day")).toBeDefined();
   expect(document.body.textContent?.includes("$")).toBe(false);
 });
 
@@ -50,8 +51,8 @@ test("the bars hold every day of the month so far, zeros included", async () => 
 test("the operator's workspace has no daily limit", async () => {
   const unlimited = { ...usage, quotas: [{ platform: "instagram", daily_leases: null, used_today: 5, remaining_today: null }] };
   inLocale(<UsagePage client={{ get: mock(async () => unlimited) }} now={NOW} />);
-  const row = (await screen.findByText("Instagram")).closest("tr")!;
-  expect(within(row).getByText("No limit")).toBeDefined();
+  const card = await screen.findByRole("region", { name: "Instagram" });
+  expect(within(card).getByText("No limit")).toBeDefined();
 });
 
 test("a failed load says so, in the chosen language", async () => {

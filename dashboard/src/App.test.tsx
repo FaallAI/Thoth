@@ -206,6 +206,19 @@ test("the Studio draft list keeps the ordinary page layout; only the editor goes
   expect(main.className).toContain("md:px-6");
 });
 
+test("the header is a breadcrumb; the page itself carries the title and what it is for", async () => {
+  stubFetch();
+  window.history.replaceState(null, "", "/usage");
+  const { default: App } = await import("./App");
+  render(<App />);
+  const trail = within(await screen.findByRole("banner")).getByRole("navigation", { name: "Breadcrumb" });
+  expect(trail.textContent).toBe("ManageUsage");
+  expect(within(trail).getByText("Usage").getAttribute("aria-current")).toBe("page");
+  const main = within(screen.getByRole("main"));
+  expect(main.getByRole("heading", { level: 1, name: "Usage" })).toBeDefined();
+  expect(main.getByText("What this workspace made and used this month.")).toBeDefined();
+});
+
 test("a run page names its section in the header and leads back to the list", async () => {
   stubFetch();
   window.history.replaceState(null, "", "/workflows/wf_missing");

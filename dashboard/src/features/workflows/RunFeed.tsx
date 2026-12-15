@@ -3,7 +3,7 @@ import { CircleX } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 
 import type { WorkflowStep } from "@/api/control-plane";
-import { RunPanel } from "@/components/RunPanel";
+import { Panel } from "@/components/Panel";
 import { StepRow } from "@/components/RunProgress";
 import { useLocale } from "@/lib/locale";
 
@@ -25,7 +25,7 @@ export function RunFeed({ title, steps, now, active, failure, footer }: {
     if (following.current && log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [steps.length, failure]);
   return (
-    <RunPanel title={title} footer={footer}>
+    <Panel title={title} footer={footer}>
       <div
         ref={log}
         tabIndex={0}
@@ -50,6 +50,6 @@ export function RunFeed({ title, steps, now, active, failure, footer }: {
           )}
         </ul>
       </div>
-    </RunPanel>
+    </Panel>
   );
 }
