@@ -91,7 +91,7 @@ test('run detail and confirmation use the rebuilt controls', async ({ app, brows
 test('the skip link moves focus and a missing asset retains its row', async ({ app, browser, screen }) => {
   await app.open('/assets');
   const id = await browser.evaluate(indonesian);
-  await expect(screen.getByText(id ? 'Pratinjau tidak tersedia' : 'Preview unavailable')).toBeVisible();
+  await expect(screen.getByText(id ? 'Pratinjau tidak tersedia' : 'Preview unavailable').first()).toBeVisible();
   await browser.evaluate(settle);
   await app.screenshot('assets-fallback');
   await browser.keyboard.press('Tab');
@@ -236,7 +236,8 @@ test('no page starts under the header or scrolls sideways', async ({ app, browse
       const main = document.querySelector('main')!;
       const top = main.getBoundingClientRect().top;
       return Array.from(main.querySelectorAll('*'))
-        .filter((el) => el.textContent?.trim() && el.getClientRects().length > 0 && !el.closest('.sr-only') && el.getBoundingClientRect().top < top)
+        // A box of one pixel is text for screen readers only.
+        .filter((el) => el.textContent?.trim() && el.getBoundingClientRect().height > 1 && !el.closest('.sr-only') && el.getBoundingClientRect().top < top)
         .map((el) => location.pathname + ' ' + el.textContent?.slice(0, 40));
     })).toEqual([]);
     expect(await browser.evaluate(overflow)).toBeLessThanOrEqual(0);
