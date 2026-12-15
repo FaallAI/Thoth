@@ -12,7 +12,7 @@
 /* Utilities over the canonical tokens of docs/DESIGN.md §5.1 (restyle spec R1). */
 @theme inline {
     --font-heading: var(--font-sans);
-    --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
     --font-mono: 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', Consolas, monospace;
     /* Canonical surfaces, text and the accent. */
     --color-bg: var(--bg);
@@ -66,12 +66,12 @@
     --color-card: var(--card);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
-    /* Radius 6 for controls, 10 for panels (§5.3). */
+    /* Radius 6 badges, 8 small buttons and rows, 10 controls, 14 cards and dialogs (§5.3). */
     --radius-sm: calc(var(--radius) * 0.6);
-    --radius-md: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
     --radius-lg: var(--radius);
-    --radius-xl: var(--radius);
-    --radius-2xl: calc(var(--radius) * 1.6);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
     --radius-3xl: calc(var(--radius) * 2.2);
     --radius-4xl: calc(var(--radius) * 2.6);
 }
@@ -82,20 +82,20 @@
     color-scheme: dark;
     /* Canonical tokens (DESIGN §5.1). `hairline` is the design's `border` and `muted-ink` its
        `muted`: shadcn already owns `--border` and `--muted` for other roles. */
-    --bg: #151714;
-    --well: #101211;
-    --surface: #1e231d;
-    --raised: #292e26;
-    --hairline: #3c4638;
-    --ink: #f6f8ef;
-    --muted-ink: #c2cbb8;
-    --faint: #a1af99;
-    --copper: #d1f38c;
+    --bg: #121212;
+    --well: #0a0a0a;
+    --surface: #171717;
+    --raised: #262626;
+    --hairline: oklch(1 0 0 / 10%);
+    --ink: #fafafa;
+    --muted-ink: #a1a1a1;
+    --faint: #8e8e8e;
+    --copper: #d49a79;
     --status-running: #22d3ee;
     --status-waiting: #d7af5f;
     --status-done: #78c69b;
     --status-failed: #e8918f;
-    --status-idle: #6b6e70;
+    --status-idle: #737373;
     --studio-ai: #af87ff;
     --playhead: #82b1e8;
 
@@ -104,11 +104,11 @@
     --foreground: var(--ink);
     --card: var(--surface);
     --card-foreground: var(--ink);
-    --popover: var(--raised);
+    --popover: var(--surface);
     --popover-foreground: var(--ink);
     --primary: var(--copper);
-    --primary-foreground: #1b1918;
-    --secondary: var(--surface);
+    --primary-foreground: #171717;
+    --secondary: var(--raised);
     --secondary-foreground: var(--ink);
     --muted: var(--raised);
     --muted-foreground: var(--muted-ink);
@@ -117,7 +117,8 @@
     --destructive: var(--status-failed);
     --destructive-foreground: var(--bg);
     --border: var(--hairline);
-    --input: var(--hairline);
+    /* A field edge needs 3:1 against its surface (WCAG 1.4.11); a hairline does not. */
+    --input: oklch(1 0 0 / 35%);
     --ring: var(--copper);
     --chart-1: var(--copper);
     --chart-2: var(--studio-ai);
@@ -125,7 +126,7 @@
     --chart-4: var(--status-waiting);
     --chart-5: var(--status-done);
     --radius: 10px;
-    --sidebar: var(--bg);
+    --sidebar: var(--surface);
     --sidebar-foreground: var(--ink);
     --sidebar-primary: var(--copper);
     --sidebar-primary-foreground: #1b1918;

@@ -53,7 +53,7 @@ function Marked({ text, unsupported }: { text: string; unsupported: string[] }) 
         return bare && missing.has(bare) ? (
           <span key={index}>
             {part.slice(0, part.indexOf(bare))}
-            <mark title={t("studio.narration.unsupported")} className="bg-transparent text-danger underline decoration-wavy">
+            <mark title={t("studio.narration.unsupported")} className="bg-transparent text-status-failed underline decoration-wavy">
               {bare}
             </mark>
             {part.slice(part.indexOf(bare) + bare.length)}
@@ -188,7 +188,7 @@ export function ScriptPanel({ client, projectId, documentId, state, onChange, on
       <div data-testid="script-beats" className={BEATS}>
       {stale.size > 0 ? <p className="text-xs text-copper">{t("studio.narration.staleCount", { count: stale.size })}</p> : null}
       {state.status === "completed" && state.failure_code ? (
-        <p role="status" className="text-xs text-danger">{t("studio.narration.revoiceFailed", { code: state.failure_code })}</p>
+        <p role="status" className="text-xs text-status-failed">{t("studio.narration.revoiceFailed", { code: state.failure_code })}</p>
       ) : null}
       {(script?.beats ?? []).map((beat) => (
         <article key={beat.beat} className="flex flex-col gap-1">

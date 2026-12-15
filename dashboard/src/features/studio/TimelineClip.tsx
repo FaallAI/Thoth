@@ -252,7 +252,7 @@ export function TimelineClip({
         id={`timeline-clip-${clip.clip_id}`}
         aria-label={name}
         aria-pressed={selected}
-        className={`relative flex h-full w-full items-start gap-1 overflow-hidden rounded-md border px-2 py-1 text-left text-xs text-ink transition-colors focus-visible:outline-2 focus-visible:outline-copper ${FILL[trackKind]} ${
+        className={`relative flex h-full w-full items-start gap-1 overflow-hidden rounded-sm border px-2 py-1 text-left text-xs text-ink transition-colors focus-visible:outline-2 focus-visible:outline-copper ${FILL[trackKind]} ${
           selected ? "border-2 border-copper" : "border-hairline hover:border-faint"
         }`}
         // A pointer press already selected; a click from the keyboard (detail 0) selects here.

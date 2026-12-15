@@ -87,7 +87,7 @@ export function LibraryPanel({
               </li>
             ))}
           </ul>
-          {failed ? <p className="text-xs text-danger">{t("library.error.add", { name: failed })}</p> : null}
+          {failed ? <p className="text-xs text-status-failed">{t("library.error.add", { name: failed })}</p> : null}
         </>
       )}
     </section>

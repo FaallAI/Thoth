@@ -1,5 +1,5 @@
 /* Layout from design/exports. Application state and service contracts stay in their existing components. */
-.dashboard-shell { min-height: 100dvh; color-scheme: dark; font-family: 'Geist Variable', sans-serif; font-size: 14px; }
+.dashboard-shell { min-height: 100dvh; color-scheme: dark; font-size: 14px; }
 .dashboard-brand { display: flex; align-items: center; gap: 16px; font-size: 20px; font-weight: 600; }
 .dashboard-brand svg { width: 24px; color: var(--primary); }
 .dashboard-main { min-width: 0; padding: 32px 42px; }

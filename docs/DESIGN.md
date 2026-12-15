@@ -63,92 +63,89 @@ This is the single design reference for the dashboard. The `.pen` designs are ma
   - Billing;
   - Accounts (admin only);
   - Settings.
-- **Top bar:** project switcher, global search (⌘K), the **run tray** (a small live indicator, see §7.6), the inbox bell, and the avatar menu (account, language switch §12.1, sign out).
+- **Sidebar, above and below the list:** the project switcher at the top, the account menu at the bottom (account, language switch §12.1, sign out).
+- **Top bar:** the page title, then global search (⌘K), the **run tray** (a small live indicator, see §7.6) and the inbox bell.
 - **Project scope:** runs and Studio documents belong to the selected project. The inbox and the run tray span every project in the workspace, showing each item's project name.
 
 ## 5. Visual language
 
 ### 5.1 Tokens
 
-The existing `.pen` variables are kept, so code and design agree. New entries are marked with *.
+Neutral surfaces with one copper accent (operator, 2026-12-15; spec `2026-12-15-dashboard-visual-parity`). `dashboard/src/index.css` holds the values and `tokens.test.ts` pins them.
 
 | Token | Value | Use |
 |---|---|---|
-| `bg` | `#18191B` | App background |
-| `well` | `#101113` | Insets: logs, code, video wells |
-| `surface` | `#242628` | Panels, table header, dialogs |
-| `raised` | `#2A2C2E` | Hover, popovers, selected row |
-| `border` | `#47494A` | Hairlines (1 px), used sparingly |
-| `ink` | `#F5F3EE` | Primary text |
-| `muted` | `#C5C6C7` | Secondary text |
-| `faint`* | `#8E9092` | Tertiary text and timestamps (5.49:1 on `bg`) |
+| `bg` | `#121212` | App background |
+| `well` | `#0A0A0A` | Insets: logs, code, video wells |
+| `surface` | `#171717` | Sidebar, cards, dialogs, popovers |
+| `raised` | `#262626` | Hover, selected row, secondary buttons, badges |
+| `border` (`hairline`) | white 10% | Hairlines (1 px) around cards and between rows |
+| `input` | white 35% | Edges of fields, checkboxes and switches: 3:1 or more |
+| `ink` | `#FAFAFA` | Primary text |
+| `muted` (`muted-ink`) | `#A1A1A1` | Secondary text |
+| `faint` | `#8E8E8E` | Tertiary text and timestamps |
 | `copper` | `#D49A79` | The single accent: primary actions, focus ring, the current stage |
-| `status-running`* | `#22D3EE` (the existing `cyan`) | Running and live |
-| `status-waiting`* | `#D7AF5F` (the existing `gold`) | Needs a person: approval, attention |
-| `status-done` | `#78C69B` (the existing `status-healthy`) | Succeeded, healthy |
-| `status-failed` | `#E8918F` (the existing `status-expired`) | Failed, expired, blocked |
-| `status-idle`* | `#6B6E70` | Queued, pending, skipped, cancelled: dots and bars only (3.43:1), with text labels in `muted` |
-| `purple` | `#AF87FF` | Studio-only: timeline and scene accents, AI proposals |
-| `playhead`* | `#82B1E8` | Studio-only: the timeline playhead |
+| `status-running` | `#22D3EE` | Running and live |
+| `status-waiting` | `#D7AF5F` | Needs a person: approval, attention |
+| `status-done` | `#78C69B` | Succeeded, healthy |
+| `status-failed` | `#E8918F` | Failed, expired, blocked |
+| `status-idle` | `#737373` | Queued, pending, skipped, cancelled: dots and bars only, with text labels in `muted` |
+| `purple` (`studio-ai`) | `#AF87FF` | Studio-only: timeline and scene accents, AI proposals |
+| `playhead` | `#82B1E8` | Studio-only: the timeline playhead |
 
 **Colour rules:**
 - Status colours appear only on status pills, stage dots, step icons and progress fills, never on decoration.
 - `copper` marks the one action or element that matters most on a screen.
+- A status badge uses its own colour: text at 100%, fill at 15%, border at 25%. The word is always there.
+- Every colour in code is a token. A field is filled with `ink` at 5%.
 
-**This scheme is canonical** (operator, 2026-10-25). The Creator Studio F3 tokens (`design/DESIGN.md`, `dashboard/src/index.css`) migrate to it when the dashboard is restyled:
-
-| F3 token (code today) | Becomes |
-|---|---|
-| `--status-succeeded` `#d7af5f` (gold) | `status-done` `#78C69B`; gold now means `status-waiting` |
-| `--status-failed`, `--destructive` `#ef4444` | `status-failed` `#E8918F` |
-| `--status-running` `#22d3ee` | `status-running` (unchanged) |
-| `--status-queued` `#8b8794`, `--status-cancelled` `#6f6b78` | `status-idle` `#6B6E70` |
-| `--ring` `#efb28e` | `copper` `#D49A79` focus ring |
-| `--primary` `#d49a79`, `--background`, `--card` | `copper`, `bg`, `surface` (same values) |
-| `--accent` `#3b3532` | `raised` `#2A2C2E` |
-| radius 4 / 6 / 8 | 6 (controls), 10 (panels) |
-| `studio-ai` `#af87ff`, `studio-playhead` `#82b1e8` | kept for Studio only (`purple`, `playhead`*) |
+**This scheme is canonical** (operator, 2026-12-15). It replaces the warmer surfaces of 2026-10-25.
 
 ### 5.2 Type
 
-**Family:** Geist Variable (already shipped through `@fontsource-variable/geist`), plus Geist Mono for IDs, durations and logs.
+**Family:** Inter Variable, plus Geist Mono for IDs, durations and logs. Both are served from our own origin.
 
 | Role | Size / line height | Weight |
 |---|---|---|
-| Page title | 24 / 1.25 | 600 |
-| Section title | 16 / 1.4 | 600 |
-| Body | 14 / 1.5 | 400 |
-| Label, table | 13 / 1.4 | 500 |
-| Caption, timestamp | 12 / 1.4 | 400, `faint` or `muted` |
-| Metric | 28 / 1.1 | 600, tabular numbers |
-| Log, mono | 12.5 / 1.55 | 400, Geist Mono |
+| Page title | 20 / 28 | 600 |
+| Section and card title | 14 / 20 | 600 (dialogs 16 / 24) |
+| Body, controls | 14 / 20 | 400 |
+| Table, log sentence | 13 / 20 | 400 |
+| Caption, badge, timestamp | 12 / 16 | 400, `faint` or `muted` |
+| Metric | 24 / 32 | 600, tabular numbers |
+| Log, mono | 12 / 20 | 400, Geist Mono |
+
+No text is smaller than 12 px.
 
 ### 5.3 Space, radius, elevation, motion
 
 - **Spacing scale:** 4, 8, 12, 16, 24, 32, 48. The page gutter is 24 (16 on narrow screens).
 - **Radius:**
-  - 6 for inputs and buttons;
-  - 10 for panels and dialogs;
+  - 6 for badges, checkboxes and Timeline clips;
+  - 8 for small buttons and menu rows;
+  - 10 for buttons, inputs and inner panels;
+  - 14 for cards, dialogs and sheets;
   - pills fully round.
   - No radius on table rows.
-- **Elevation:** surfaces are separated by tone (`bg`, `surface`, `raised`), not shadows. Only dialogs and popovers get one soft shadow.
+- **Elevation:** surfaces are separated by tone and a hairline (`bg`, `surface`, `raised`), not shadows. Only dialogs and popovers get one soft shadow.
 - **Motion:**
   - 150 ms ease-out for hover and expand;
   - the running pulse on a stage dot is 1.6 s and respects `prefers-reduced-motion`;
   - progress fills animate width only.
-- **Icons:** lucide, 16 px in text rows and 20 px in the sidebar, stroke 1.75.
+- **Icons:** lucide, 16 px, stroke 1.75.
+- **Control height:** 32 px, 28 px in dense rows, and 44 px on a coarse pointer.
 
 ### 5.4 Layout
 
 **App shell:**
-- the top bar is 64 px high;
-- the sidebar is 232 px wide, collapsible to 64 px;
+- the top bar is 48 px high;
+- the sidebar is 256 px wide, collapsible to a 48 px rail with tooltips;
 - the content is 1200 px max for lists and forms; the run detail and Studio use the full width.
 
 **Breakpoints:**
 - **1440:** the design reference.
 - **1024:** the sidebar collapses.
-- **430:** narrow. The sidebar becomes a bottom sheet menu; the run detail stacks the stepper above the log.
+- **768:** narrow. The sidebar becomes a 288 px drawer; the run detail stacks the plan above the log.
 
 ### 5.5 Rules for the design file
 
@@ -362,12 +359,12 @@ This is for the implementation spec, not the design file.
 
   | Token | On `bg` | On `surface` |
   |---|---|---|
-  | `ink` | 15.86:1 | 13.69:1 |
-  | `muted` | 10.28:1 | 8.88:1 |
-  | `faint` | 5.49:1 | 4.74:1 (AA for body text on both) |
-  | `copper` | 7.29:1 | |
+  | `ink` | 17.95:1 | 17.18:1 |
+  | `muted` | 7.25:1 | 6.94:1 |
+  | `faint` | 5.72:1 | 5.47:1 (4.62:1 on `raised`) |
+  | `copper` | 7.76:1 | 7.43:1 |
 
-  All four status colours are 7.4:1 or more on `bg`. `status-idle` is 3.43:1: dots, bars and icons only, never text.
+  All four status colours are 7.5:1 or more on `surface`. `status-idle` is 3.78:1 there: dots, bars and icons only, never text. Field edges (`input`) are 3.15:1 or more on every surface.
 - **Focus and keyboard:**
   - a visible 2 px copper focus ring on every focusable element;
   - full keyboard paths: ⌘K, `g r` runs, `g i` inbox, `a` approve on a waiting run.

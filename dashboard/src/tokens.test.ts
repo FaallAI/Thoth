@@ -1,7 +1,7 @@
 // The canonical tokens of docs/DESIGN.md §5.1, measured against the contrast table of §10,
 // and the F3 names that now point at them (restyle spec R1).
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 const css = readFileSync(join(import.meta.dir, "index.css"), "utf8");
@@ -32,41 +32,43 @@ function contrast(foreground: string, background: string): number {
 
 describe("canonical tokens (DESIGN §5.1)", () => {
   test("hold the approved values", () => {
-    expect([hex("bg"), hex("well"), hex("surface"), hex("raised"), hex("hairline")]).toEqual([
-      "#151714",
-      "#101211",
-      "#1e231d",
-      "#292e26",
-      "#3c4638",
-    ]);
-    expect([hex("ink"), hex("muted-ink"), hex("faint"), hex("copper")]).toEqual([
-      "#f6f8ef",
-      "#c2cbb8",
-      "#a1af99",
-      "#d1f38c",
-    ]);
+    expect([hex("bg"), hex("well"), hex("surface"), hex("raised")]).toEqual(["#121212", "#0a0a0a", "#171717", "#262626"]);
+    expect([token("hairline"), token("input")]).toEqual(["oklch(1 0 0 / 10%)", "oklch(1 0 0 / 35%)"]);
+    expect([hex("ink"), hex("muted-ink"), hex("faint"), hex("copper")]).toEqual(["#fafafa", "#a1a1a1", "#8e8e8e", "#d49a79"]);
     expect([
       hex("status-running"),
       hex("status-waiting"),
       hex("status-done"),
       hex("status-failed"),
       hex("status-idle"),
-    ]).toEqual(["#22d3ee", "#d7af5f", "#78c69b", "#e8918f", "#6b6e70"]);
+    ]).toEqual(["#22d3ee", "#d7af5f", "#78c69b", "#e8918f", "#737373"]);
   });
 
   test("meet the measured contrast of §10", () => {
-    expect(contrast("ink", "bg")).toBeGreaterThanOrEqual(15.8);
-    expect(contrast("ink", "surface")).toBeGreaterThanOrEqual(13.6);
-    expect(contrast("muted-ink", "bg")).toBeGreaterThanOrEqual(10.2);
-    expect(contrast("faint", "bg")).toBeGreaterThanOrEqual(5.4);
-    expect(contrast("faint", "surface")).toBeGreaterThanOrEqual(4.5);
-    expect(contrast("copper", "bg")).toBeGreaterThanOrEqual(7.2);
+    expect(contrast("ink", "surface")).toBeGreaterThanOrEqual(17);
+    // The lightest surface is the hardest one for grey text.
+    for (const text of ["muted-ink", "faint"]) expect(contrast(text, "raised")).toBeGreaterThanOrEqual(4.5);
+    expect(contrast("copper", "surface")).toBeGreaterThanOrEqual(7.4);
+    expect(contrast("primary-foreground", "primary")).toBeGreaterThanOrEqual(7.4);
     for (const status of ["status-running", "status-waiting", "status-done", "status-failed"]) {
-      expect(contrast(status, "bg")).toBeGreaterThanOrEqual(7.4);
+      expect(contrast(status, "surface")).toBeGreaterThanOrEqual(7.5);
     }
     // Idle is for dots and bars only, never text.
-    expect(contrast("status-idle", "bg")).toBeGreaterThanOrEqual(3);
+    expect(contrast("status-idle", "raised")).toBeGreaterThanOrEqual(3);
   });
+
+  test.each(["bg", "surface", "raised"])("a field edge is visible on %s (WCAG 1.4.11)", (surface) => {
+    const alpha = Number(token("input").match(/^oklch\(1 0 0 \/ (\d+)%\)$/)![1]) / 100;
+    const channels = [1, 3, 5].map((start) => Number.parseInt(hex(surface).slice(start, start + 2), 16));
+    const edge = `#${channels.map((c) => Math.round(255 * alpha + c * (1 - alpha)).toString(16).padStart(2, "0")).join("")}`;
+    expect((luminance(edge) + 0.05) / (luminance(hex(surface)) + 0.05)).toBeGreaterThanOrEqual(3);
+  });
+});
+
+test("no screen uses the colour name `danger`, which has no token and paints nothing", () => {
+  const files = readdirSync(import.meta.dir, { recursive: true, encoding: "utf8" })
+    .filter((name) => name.endsWith(".tsx") && /\b(text|bg|border)-danger\b/.test(readFileSync(join(import.meta.dir, name), "utf8")));
+  expect(files).toEqual([]);
 });
 
 describe("the shadcn roles point at the canonical tokens", () => {

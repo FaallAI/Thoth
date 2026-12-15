@@ -1,21 +1,4 @@
-/* Creator Studio's dark canvas: tokens are overridden only inside the Studio root. */
-.studio-shell {
-  --background: var(--bg);
-  --foreground: var(--ink);
-  --card: var(--surface);
-  --card-foreground: var(--ink);
-  --primary: var(--copper);
-  --primary-foreground: #1b1918;
-  --secondary: #303234;
-  --secondary-foreground: var(--ink);
-  --muted: #2b2d2f;
-  --muted-foreground: var(--muted-ink);
-  --accent: #3b3532;
-  --accent-foreground: var(--ink);
-  --border: var(--hairline);
-  --input: var(--hairline);
-  --ring: #efb28e;
-}
+/* Creator Studio's canvas. Its colours are the dashboard's own tokens (index.css). */
 .studio-shell > header { min-height: 56px; }
 .studio-shell [aria-label="Studio jobs"] button[aria-current="page"] { position: relative; background: transparent; color: var(--primary); }
 .studio-shell [aria-label="Studio jobs"] button[aria-current="page"]::after { content: ""; position: absolute; bottom: 5px; left: 12px; right: 12px; height: 2px; background: var(--primary); }

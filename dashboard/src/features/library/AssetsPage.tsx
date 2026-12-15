@@ -152,7 +152,7 @@ function Row({
         {asset.duration_seconds != null ? `${asset.duration_seconds.toFixed(1)} s` : ""}
       </span>
       </div>
-      {unsaved ? <p className="w-full text-xs text-danger">{t("library.error.save")}</p> : null}
+      {unsaved ? <p className="w-full text-xs text-status-failed">{t("library.error.save")}</p> : null}
     </li>
   );
 }
@@ -253,7 +253,7 @@ export function AssetsPage({ client = controlPlaneClient }: { client?: LibraryCl
           {uploads.map((entry) => (
             <li key={entry.key} className="flex flex-wrap gap-2">
               <span className="text-ink">{entry.name}</span>
-              <span className={entry.state === "busy" || entry.state === "done" ? "text-muted-ink" : "text-danger"}>
+              <span className={entry.state === "busy" || entry.state === "done" ? "text-muted-ink" : "text-status-failed"}>
                 {t(entry.state === "busy" ? "library.uploading" : entry.state === "done" ? "library.uploaded" : entry.state)}
               </span>
             </li>

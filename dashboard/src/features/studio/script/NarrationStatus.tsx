@@ -214,7 +214,7 @@ export function NarrationStatus({ client, projectId, documentId, state, variant,
         </CultButton>
       ) : null}
       {problem ? (
-        <p role="status" className="px-2 text-xs text-danger">
+        <p role="status" className="px-2 text-xs text-status-failed">
           {t(EXPLAINED_REFUSALS.has(problem) ? (`studio.narration.refused.${problem}` as MessageKey) : "studio.narration.refused.other")}
         </p>
       ) : null}
