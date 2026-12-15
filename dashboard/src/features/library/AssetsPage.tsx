@@ -1,7 +1,6 @@
-import { PlainInput, PlainSelect } from "@/components/ui/plain";
 // The workspace asset library (spec 2026-11-13): SFX, clips, backsound and images every draft of
 // this workspace can use. Many files upload at once; one refused file never stops the others.
-import { CloudOff, Library, Search, Trash2 } from "lucide-react";
+import { Library, Search, SearchX, Trash2, Upload as UploadIcon, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import {
@@ -11,9 +10,12 @@ import {
   type LibraryKind,
   type WorkspaceAsset,
 } from "@/api/control-plane";
-import { ConfirmDialog, EmptyState, Skeleton } from "@/components/Feedback";
+import { ConfirmDialog, EmptyState, LoadError, Skeleton } from "@/components/Feedback";
 import { FilterBar } from "@/components/FilterBar";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { PlainInput } from "@/components/ui/plain";
 import { Segmented } from "@/components/ui/segmented";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import type { MessageKey } from "@/lib/i18n";
@@ -50,6 +52,9 @@ function tags(asset: WorkspaceAsset): string[] {
   return Array.isArray(raw) ? raw.map(String) : [];
 }
 
+/** A value that reads as text and turns into a field under the pointer or the keyboard. */
+const IN_PLACE = "border-transparent bg-transparent px-2 hover:border-input focus:border-input focus:bg-ink/5";
+
 /** The kinds an item may take, as the server allows them: only short audio may be an SFX. */
 function kindsFor(asset: WorkspaceAsset): LibraryKind[] {
   if (asset.media_type.startsWith("image/")) return ["image"];
@@ -65,10 +70,10 @@ function searchable(asset: WorkspaceAsset): string {
 function Preview({ asset, url }: { asset: WorkspaceAsset; url: string }) {
   const { t } = useLocale();
   const [failedUrl, setFailedUrl] = useState<string>();
-  if (failedUrl === url) return <span className="grid min-h-16 place-items-center text-sm text-faint">{t("library.previewUnavailable")}</span>;
+  if (failedUrl === url) return <span className="grid min-h-10 w-full place-items-center rounded-lg bg-well px-2 text-center text-xs text-muted-ink">{t("library.previewUnavailable")}</span>;
   const onError = () => setFailedUrl(url);
-  if (asset.kind === "image") return <img onError={onError} src={url} alt="" className="h-16 w-16 rounded object-cover" />;
-  if (asset.kind === "clip") return <video onError={onError} src={url} controls muted preload="metadata" className="h-24 max-w-full rounded" />;
+  if (asset.kind === "image") return <img onError={onError} src={url} alt="" className="h-14 max-w-full rounded-lg bg-well object-contain" />;
+  if (asset.kind === "clip") return <video onError={onError} src={url} controls muted preload="metadata" className="h-24 max-w-full rounded-lg bg-well" />;
   return <audio onError={onError} src={url} controls preload="none" className="h-8 w-full" />;
 }
 
@@ -99,21 +104,28 @@ function Row({
     );
   const kinds = kindsFor(asset);
   return (
-    <li data-name={asset.name} className="flex flex-wrap items-center gap-4 rounded-xl border border-hairline bg-surface p-4">
-      <PlainInput
-        type="checkbox"
-        aria-label={t("library.select", { name: asset.name })}
-        checked={selected}
-        onChange={(event) => onSelect(event.target.checked)}
-      />
+    <li
+      data-name={asset.name}
+      className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 p-3 transition-colors hover:bg-muted/50 has-[input:checked]:bg-muted md:grid-cols-[auto_13rem_minmax(0,1fr)_8.5rem_4rem]"
+    >
+      <label className="grid size-6 place-items-center self-start md:self-auto pointer-coarse:size-11">
+        <PlainInput
+          type="checkbox"
+          aria-label={t("library.select", { name: asset.name })}
+          checked={selected}
+          onChange={(event) => onSelect(event.target.checked)}
+          className="size-4 accent-[var(--copper)]"
+        />
+      </label>
       {/* A fixed preview column, so every row's name and kind line up whatever the media. */}
-      <div className="flex w-[260px] max-w-[calc(100%-2.5rem)] shrink-0 justify-center">
+      <div className="flex max-md:col-span-2 max-md:col-start-2 max-md:row-start-2">
         <Preview asset={asset} url={client.libraryMediaUrl(asset.asset_id)} />
       </div>
-      <div className="flex min-w-[200px] flex-1 basis-full flex-col gap-1 sm:basis-0">
-        <PlainInput
+      <div className="flex min-w-0 flex-col max-md:col-span-2 max-md:col-start-2 max-md:row-start-1">
+        <Input
           aria-label={t("library.name", { name: asset.name })}
-          className="rounded bg-raised px-2 py-1 text-sm text-ink"
+          title={name}
+          className={`${IN_PLACE} truncate font-medium text-ink`}
           value={name}
           onChange={(event) => setName(event.target.value)}
           onBlur={() => {
@@ -121,10 +133,10 @@ function Row({
             if (trimmed && trimmed !== asset.name) save({ name: trimmed });
           }}
         />
-        <PlainInput
+        <Input
           aria-label={t("library.labels", { name: asset.name })}
           placeholder={t("library.labelsHint")}
-          className="rounded bg-raised px-2 py-1 text-xs text-muted-ink"
+          className={`${IN_PLACE} h-7 truncate text-xs text-muted-ink md:text-xs`}
           value={labels}
           onChange={(event) => setLabels(event.target.value)}
           onBlur={() => {
@@ -133,10 +145,9 @@ function Row({
           }}
         />
       </div>
-      <div className="ml-auto flex items-center gap-2">
-      <PlainSelect
+      <NativeSelect
         aria-label={t("library.kindOf", { name: asset.name })}
-        className="rounded bg-raised px-2 py-1 text-sm text-ink"
+        className="max-md:col-start-2 max-md:row-start-3 max-md:w-36"
         value={asset.kind}
         disabled={kinds.length < 2}
         onChange={(event) => save({ kind: event.target.value as LibraryKind })}
@@ -146,20 +157,21 @@ function Row({
             {t(entry.label)}
           </option>
         ))}
-      </PlainSelect>
-      <span className="w-12 text-right font-mono text-xs text-muted-ink">
+      </NativeSelect>
+      <span className="text-right font-mono text-xs text-muted-ink tabular-nums max-md:col-start-3 max-md:row-start-3">
         {asset.duration_seconds != null ? `${asset.duration_seconds.toFixed(1)} s` : ""}
       </span>
-      </div>
-      {unsaved ? <p className="w-full text-xs text-status-failed">{t("library.error.save")}</p> : null}
+      {unsaved ? <p role="alert" className="col-span-full text-xs text-status-failed">{t("library.error.save")}</p> : null}
     </li>
   );
 }
 
 export function AssetsPage({ client = controlPlaneClient }: { client?: LibraryClient }) {
-  const { t } = useLocale();
+  const { t, plural } = useLocale();
   const [items, setItems] = useState<WorkspaceAsset[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [undeleted, setUndeleted] = useState(0);
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [kind, setKind] = useState<LibraryKind | "all">("all");
   const [query, setQuery] = useState("");
@@ -168,8 +180,9 @@ export function AssetsPage({ client = controlPlaneClient }: { client?: LibraryCl
   const { listLibrary } = client;
 
   useEffect(() => {
+    setFailed(false);
     listLibrary().then(setItems, () => setFailed(true));
-  }, [listLibrary]);
+  }, [listLibrary, attempt]);
 
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -204,32 +217,39 @@ export function AssetsPage({ client = controlPlaneClient }: { client?: LibraryCl
 
   async function removeSelected() {
     const ids = picked;
+    let refused = 0;
+    setUndeleted(0);
     for (const id of ids) {
       try {
         await client.deleteLibraryItem(id);
         setItems((current) => (current ?? []).filter((entry) => entry.asset_id !== id));
       } catch {
-        // Kept in the list: the next reload shows whether it is still there.
+        // Kept in the list, and said below.
+        refused += 1;
       }
     }
+    setUndeleted(refused);
     setSelected((current) => new Set([...current].filter((id) => !ids.includes(id))));
   }
 
-  if (failed) return <EmptyState icon={<CloudOff aria-hidden="true" />}>{t("library.unavailable")}</EmptyState>;
+  if (failed) return <LoadError message={t("library.unavailable")} onRetry={() => setAttempt((n) => n + 1)} />;
   if (!items) return <Skeleton rows={4} height={64} className="gap-2" />;
   return (
     <div className="flex max-w-[1200px] flex-col gap-6">
       <p className="text-sm text-muted-ink">{t("library.subtitle")}</p>
       <label
-        className="flex cursor-pointer flex-col items-center gap-2 rounded-[10px] border border-dashed border-hairline p-6 text-sm text-muted-ink"
+        className="flex cursor-pointer flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-input p-4 text-sm text-muted-ink hover:bg-surface has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-copper"
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => {
           event.preventDefault();
           void upload([...event.dataTransfer.files]);
         }}
       >
-        <span className="font-semibold text-ink">{t("library.upload")}</span>
-        <span>{t("library.uploadHint")}</span>
+        <span className="min-w-0 flex-1 basis-60">{t("library.uploadHint")}</span>
+        <span className={buttonVariants()}>
+          <UploadIcon aria-hidden="true" />
+          {t("library.upload")}
+        </span>
         <PlainInput
           type="file"
           multiple
@@ -246,8 +266,8 @@ export function AssetsPage({ client = controlPlaneClient }: { client?: LibraryCl
       {uploads.length > 0 ? (
         <ul aria-label={t("library.uploads")} className="flex flex-col gap-1 text-sm">
           {uploads.map((entry) => (
-            <li key={entry.key} className="flex flex-wrap gap-2">
-              <span className="text-ink">{entry.name}</span>
+            <li key={entry.key} className="flex flex-wrap gap-x-2">
+              <span className="min-w-0 [overflow-wrap:anywhere] text-ink">{entry.name}</span>
               <span className={entry.state === "busy" || entry.state === "done" ? "text-muted-ink" : "text-status-failed"}>
                 {t(entry.state === "busy" ? "library.uploading" : entry.state === "done" ? "library.uploaded" : entry.state)}
               </span>
@@ -277,14 +297,24 @@ export function AssetsPage({ client = controlPlaneClient }: { client?: LibraryCl
           onValueChange={(value) => setKind(value)}
           items={KINDS.map((entry) => ({ value: entry.kind, label: t(entry.label) }))}
         />
-        <Button variant="destructive" icon={<Trash2 aria-hidden="true" />} disabled={picked.length === 0} onClick={() => setConfirming(true)}>
-          {t("library.deleteSelected", { count: picked.length })}
-        </Button>
+        {picked.length > 0 && (
+          <Button variant="destructive" icon={<Trash2 aria-hidden="true" />} onClick={() => setConfirming(true)}>
+            {t("library.deleteSelected", { count: picked.length })}
+          </Button>
+        )}
       </FilterBar>
+      {undeleted > 0 && <p role="alert" className="text-sm text-status-failed">{plural("library.deleteFailed", undeleted)}</p>}
       {items.length === 0 ? (
         <EmptyState icon={<Library aria-hidden="true" />} text={t("library.empty")}>{t("library.title")}</EmptyState>
+      ) : shown.length === 0 ? (
+        <EmptyState
+          icon={<SearchX aria-hidden="true" />}
+          action={<Button variant="outline" icon={<X aria-hidden="true" />} onClick={() => { setQuery(""); setKind("all"); }}>{t("common.clearFilters")}</Button>}
+        >
+          {t("library.emptyFiltered")}
+        </EmptyState>
       ) : (
-        <ul aria-label={t("library.title")} className="flex flex-col gap-2">
+        <ul aria-label={t("library.title")} className="divide-y divide-hairline overflow-hidden rounded-xl border border-hairline bg-surface">
           {shown.map((asset) => (
             <Row
               key={asset.asset_id}
@@ -309,7 +339,7 @@ export function AssetsPage({ client = controlPlaneClient }: { client?: LibraryCl
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
-        title={t("library.deleteTitle", { count: picked.length })}
+        title={plural("library.deleteTitle", picked.length)}
         description={t("library.deleteBody")}
         confirmLabel={t("library.deleteConfirm")}
         onConfirm={() => void removeSelected()}
