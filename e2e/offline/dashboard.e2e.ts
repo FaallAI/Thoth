@@ -27,12 +27,12 @@ test('the queue, document list and editor fit the viewport', async ({ app, brows
   await browser.evaluate(settle);
   await app.screenshot('documents');
   await screen.getByRole('link', 'Harbor dispatch').tap();
-  await expect(screen.getByRole('region', 'Guided Studio')).toBeVisible();
+  await expect.poll(() => browser.evaluate(() => document.querySelectorAll('.studio-shell .studio-canvas').length)).toBe(1);
   expect(await browser.evaluate(overflow)).toBeLessThanOrEqual(0);
   if (await browser.evaluate(() => innerWidth >= 1024)) {
     // The player and the scene strip are both on screen without scrolling.
     expect(await browser.evaluate(() => {
-      const player = document.querySelector('section[aria-label="Studio preview"]')!.getBoundingClientRect();
+      const player = document.querySelector('.studio-preview')!.getBoundingClientRect();
       const strip = document.querySelector('.studio-scene-item')!.getBoundingClientRect();
       return player.height > 300 && player.bottom <= innerHeight && strip.height > 0 && strip.bottom <= innerHeight;
     })).toBe(true);
@@ -91,7 +91,7 @@ test('run detail and confirmation use the rebuilt controls', async ({ app, brows
 test('the skip link moves focus and a missing asset retains its row', async ({ app, browser, screen }) => {
   await app.open('/assets');
   const id = await browser.evaluate(indonesian);
-  await expect(screen.getByText(id ? 'Pratinjau tidak tersedia' : 'Preview unavailable').first()).toBeVisible();
+  await expect(screen.getByRole('img', id ? 'Pratinjau tidak tersedia' : 'Preview unavailable').first()).toBeVisible();
   await browser.evaluate(settle);
   await app.screenshot('assets-fallback');
   await browser.keyboard.press('Tab');
@@ -277,6 +277,78 @@ test('sign-in shows what the server offers and fits the page', async ({ app, bro
     await expect.poll(() => browser.evaluate(() => document.querySelectorAll('main [role="status"]').length)).toBe(0);
     expect(await browser.evaluate(() => [document.querySelectorAll('main input').length, document.querySelectorAll('main a[href^="/auth/login/"]').length])).toEqual([inputs, links]);
     expect(await browser.evaluate(overflow)).toBeLessThanOrEqual(0);
+  }
+  expect(await browser.evaluate(errors)).toEqual([]);
+});
+
+/** Every pair of regions in the editor that is on screen, checked for one lying over the other. */
+const overlapping = () => {
+  const boxes = Array.from(document.querySelectorAll<HTMLElement>('.studio-topbar, .studio-preview, .studio-review-panel, .studio-render-workspace, .studio-timeline, #studio-region-scenes, #studio-region-inspector, .studio-panel-head'))
+    .map((element) => ({ element, name: element.className.split(' ')[0] || element.id, rect: element.getBoundingClientRect() }))
+    .filter(({ rect }) => rect.width > 0 && rect.height > 0);
+  const found: string[] = [];
+  boxes.forEach((a, index) => boxes.slice(index + 1).forEach((b) => {
+    if (a.element.contains(b.element) || b.element.contains(a.element)) return;
+    const x = Math.min(a.rect.right, b.rect.right) - Math.max(a.rect.left, b.rect.left);
+    const y = Math.min(a.rect.bottom, b.rect.bottom) - Math.max(a.rect.top, b.rect.top);
+    if (x > 1 && y > 1) found.push(a.name + ' over ' + b.name);
+  }));
+  return found;
+};
+
+test('every job and view of the editor keeps its regions apart', async ({ app, browser, screen }) => {
+  await app.open('/studio/demo/desk');
+  const id = await browser.evaluate(indonesian);
+  await expect.poll(() => browser.evaluate(() => document.querySelectorAll('.studio-shell .studio-canvas').length)).toBe(1);
+  for (const [name, label] of [['story', ''], ['timeline', 'Timeline'], ['review', id ? 'Tinjau' : 'Review'], ['render', 'Render']] as const) {
+    if (label) await screen.getByRole('button', label, { exact: true }).first().tap();
+    await browser.evaluate(settle);
+    expect(await browser.evaluate(overlapping)).toEqual([]);
+    expect(await browser.evaluate(overflow)).toBeLessThanOrEqual(0);
+    await app.screenshot('editor-' + name);
+  }
+  expect(await browser.evaluate(errors)).toEqual([]);
+});
+
+test('the editor menu and its side tabs work from the keyboard', async ({ app, browser }) => {
+  await app.open('/studio/demo/desk');
+  const menu = '.studio-topbar summary[aria-label]';
+  const count = (selector: string) => browser.evaluate((value) => document.querySelectorAll(value).length, selector);
+  const focus = (selector: string) => browser.evaluate((value) => document.querySelector<HTMLElement>(value)!.focus(), selector);
+  await expect.poll(() => count(menu)).toBe(1);
+  await focus(menu);
+  await browser.keyboard.press('Enter');
+  await expect.poll(() => count('.studio-topbar details[open] > ' + 'summary[aria-label]')).toBe(1);
+  // The whole menu is on screen.
+  expect(await browser.evaluate(() => {
+    const box = document.querySelector('.studio-topbar details[open] > div')!.getBoundingClientRect();
+    return box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight;
+  })).toBe(true);
+  await app.screenshot('editor-menu');
+  await browser.keyboard.press('Tab');
+  await browser.keyboard.press('Escape');
+  await expect.poll(() => count('.studio-topbar details[open]')).toBe(0);
+  expect(await browser.evaluate((value) => document.activeElement?.matches(value), menu)).toBe(true);
+  if (await browser.evaluate(() => innerWidth >= 1024)) {
+    for (const region of ['#studio-region-scenes', '#studio-region-inspector']) {
+      const selected = () => browser.evaluate((value) => Array.from(document.querySelectorAll(value + ' .studio-panel-head [role="tab"]'), (tab) => tab.getAttribute('aria-selected')), region);
+      expect(await selected()).toEqual(['true', 'false']);
+      await focus(region + ' .studio-panel-head [role="tab"]');
+      await browser.keyboard.press('ArrowRight');
+      await browser.keyboard.press('Enter');
+      await expect.poll(selected).toEqual(['false', 'true']);
+    }
+  }
+  expect(await browser.evaluate(errors)).toEqual([]);
+});
+
+test('the style workshop fits the page in every state', async ({ app, browser }) => {
+  for (const state of ['', '&state=empty', '&state=running', '&state=capped', '&state=failed', '&state=nomodel']) {
+    await app.open('/templates/workshop?template=mine' + state);
+    await expect.poll(() => browser.evaluate(() => document.querySelectorAll('main h2').length)).toBeGreaterThan(0);
+    await browser.evaluate(settle);
+    expect(await browser.evaluate(overflow)).toBeLessThanOrEqual(0);
+    await app.screenshot('workshop' + (state.split('=')[1] ?? ''));
   }
   expect(await browser.evaluate(errors)).toEqual([]);
 });
