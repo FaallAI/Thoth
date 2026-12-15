@@ -135,7 +135,7 @@ test('long run titles and completed comments fit the work area', async ({ app, b
   const phone = await browser.evaluate(() => innerWidth < 600);
   if (!phone) {
     expect(await browser.evaluate(() => {
-      const container = document.querySelector('.run-list')!;
+      const container = document.querySelector('[data-slot="table-container"]')!;
       return container.scrollWidth - container.clientWidth;
     })).toBeLessThanOrEqual(1);
   }

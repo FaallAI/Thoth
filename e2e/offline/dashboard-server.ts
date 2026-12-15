@@ -7,7 +7,7 @@ const project = { project_id: 'demo', name: 'Field newsroom', created_at: update
 const items = ['A morning at the harbor', 'The overnight rail service', 'Inside the city archive'].map((title, i) => ({
   title, workflow_id: 'run-' + i, project_id: 'demo', status: ['succeeded', 'awaiting_approval', 'failed'][i],
   source: { display_url: 'https://example.com/story/' + i, platform: 'youtube' },
-  stages: [], created_at: updated, updated_at: updated, artifact_count: 1,
+  stages: [], created_at: updated, updated_at: '2026-12-10T09:06:48Z', artifact_count: 1,
 }));
 // One run per state of the run page. Times are relative to the server's start, so waits still count down.
 const ago = (seconds: number) => new Date(Date.now() - seconds * 1000).toISOString();
@@ -15,6 +15,7 @@ const plan = (...states: [string, string?, number?, number?][]) => states.map(([
   id: ['source', 'approval', 'attribution', 'footage', 'assembly'][i], label: id, status,
   started_at: from === undefined ? null : ago(from), finished_at: to === undefined ? null : ago(to),
 }));
+const listStages = [plan(['', 'completed'], ['', 'completed'], ['', 'completed'], ['', 'completed'], ['', 'completed']), plan(['', 'completed'], ['', 'waiting', 600], [''], [''], ['']), plan(['', 'completed'], ['', 'completed'], ['', 'completed'], ['', 'failed'], [''])];
 const step = (seq: number, code: string, over = {}) => ({ seq, stage: code.split('.')[0], attempt: 1, at: ago(400 - seq * 12), kind: 'info', code, ...over });
 const face = (hue: number) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="hsl(${hue} 30% 35%)"/></svg>`);
 const card = (text: string) => new Response(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="420"><rect width="600" height="420" fill="#fff"/><text x="30" y="60" font-family="sans-serif" font-size="28" fill="#111">Synthetic ${text}</text></svg>`, { headers: { 'content-type': 'image/svg+xml' } });
@@ -99,20 +100,130 @@ const document = {
     body: 'The first crossing', start_frame: 0, duration_in_frames: 150, ownership: 'ai_managed', style_slot: 'title' }],
 };
 
+/**
+ * Every other page. The page asks for a state in its own address (`/usage?state=empty`) and the
+ * server reads it from the Referer: `empty`, `error`, `long`, or everything filled in.
+ */
+const long = 'a'.repeat(200);
+const inboxRun = (id: string, title: string | null, platform: string, seconds: number) => ({
+  workflow_id: id, project_id: 'demo', title, platform, status: 'awaiting_approval', display_url: 'https://example.com/story/' + id, updated_at: ago(seconds) });
+const inbox = (name?: string) => ({
+  approvals: [inboxRun('state-review', name ?? 'The overnight rail service returns to the valley', 'youtube', 600), inboxRun('state-subject', 'Two mayors open one bridge', 'tiktok', 5400)],
+  failures: [{ ...inboxRun('state-failed', 'Inside the city archive', 'instagram', 9000), status: 'failed', failure_code: 'footage_failed' }, { ...inboxRun('run-2', null, 'x', 90000), status: 'failed' }],
+  accounts: [
+    { account_id: 'a2', label: name ?? 'newsdesk.two', platform: 'instagram', status: 'cooldown', cooldown_until: new Date(Date.now() + 7200_000).toISOString() },
+    { account_id: 'a4', label: 'archive.reader', platform: 'x', status: 'expired' },
+  ],
+});
+const documents = ['draft', 'in_review', 'approved', 'rendering', 'rendered'].map((state, i) => ({
+  document_id: i ? 'doc-' + i : 'harbor', project_id: 'demo', label: ['Harbor dispatch', 'The overnight rail service, told by the people who wait for it', 'City archive', 'Night market', 'River crossing'][i],
+  state, render_percent: state === 'rendering' ? 42 : null, revision: i + 2, imported: i > 0, updated_at: ago(i * 86000 + 600),
+  source_platform: ['youtube', 'tiktok', 'instagram', 'x', null][i], source_owner_handle: i < 3 ? 'newsroom' : null, source_workflow_id: i % 2 ? 'state-finished' : null, source_has_post_card: i % 2 === 1,
+}));
+const asset = (asset_id: string, name: string, kind: string, media_type: string, over = {}) => ({
+  asset_id, name, kind, media_type, labels: {}, checksum: '0', workspace_id: 'demo', byte_size: 1024, has_audio: false, created_at: updated, updated_at: updated, ...over });
+const assets = [
+  asset('photo', 'Ferry departure', 'image', 'image/png', { width: 1200, height: 800, labels: { tags: ['harbor', 'morning'] } }),
+  asset('whoosh', 'Soft whoosh', 'sfx', 'audio/wav', { duration_seconds: 1.4, has_audio: true }),
+  asset('bed', 'Slow piano bed for evening stories', 'backsound', 'audio/mpeg', { duration_seconds: 96.2, has_audio: true, labels: { tags: ['calm'] } }),
+  asset('clip', 'Waves against the pier', 'clip', 'video/mp4', { duration_seconds: 8, width: 1080, height: 1920 }),
+];
+const usage = {
+  workspace_id: 'demo', month: updated.slice(0, 7), workflows: 34, videos: 11, rendered_seconds: 1260, stored_bytes: 4_820_000_000, leases: {},
+  days: Array.from({ length: 10 }, (_, i) => ({ day: `2026-12-${String(i + 1).padStart(2, '0')}`, workflows: [3, 5, 0, 2, 7, 4, 1, 6, 4, 2][i], videos: [1, 2, 0, 1, 2, 1, 0, 2, 1, 1][i] })),
+  quotas: [
+    { platform: 'tiktok', used_today: 34, daily_leases: 40, remaining_today: 6 }, { platform: 'instagram', used_today: 30, daily_leases: 30, remaining_today: 0 },
+    { platform: 'x', used_today: 4, daily_leases: 60, remaining_today: 56 }, { platform: 'youtube', used_today: 12, daily_leases: null, remaining_today: null },
+  ],
+};
+const plans = [['starter', 'Starter', 99000, 30, 10], ['studio', 'Studio', 249000, 120, 40], ['newsroom', 'Newsroom', 749000, 500, 160]].map(([plan_id, name, price_idr, workflows_per_period, videos_per_period]) => ({ plan_id, name, price_idr, workflows_per_period, videos_per_period, period_days: 30, active: true }));
+const billing = {
+  workspace_id: 'demo', unlimited: false, checkout_available: true, plan: plans[1], plans, period_start: updated, period_end: '2027-01-09T09:00:00Z',
+  workflows_used: 34, workflows_allowed: 120, videos_used: 39, videos_allowed: 40,
+  invoices: [
+    { invoice_id: 'i2', plan_id: 'studio', amount_idr: 249000, status: 'pending', created_at: updated, paid_at: null, invoice_url: 'https://example.com/pay/i2' },
+    { invoice_id: 'i1', plan_id: 'studio', amount_idr: 249000, status: 'paid', created_at: '2026-11-10T09:00:00Z', paid_at: '2026-11-10T09:05:00Z', invoice_url: null },
+  ],
+};
+const tokens = [['Laptop', 'write', updated], ['Nightly export script', 'read', null], ['Deploy check', 'admin', '2026-12-01T08:00:00Z']].map(([name, scope, last_used_at], i) => ({
+  token_id: 't' + i, name, scope, last_used_at, prefix: 'thoth_' + ['a1b2', 'c3d4', 'e5f6'][i], owner_kind: 'user', created_at: updated, expires_at: '2027-03-10T09:00:00Z' }));
+const account = (id: string, platform: string, label: string, over = {}) => ({
+  id, platform, label, status: 'healthy', cookie_names: ['sessionid', 'csrftoken'], cookies_earliest_expiry: '2027-02-10T09:00:00Z', cooldown_started_at: null, cooldown_until: null, created_at: updated, updated_at: updated,
+  failure_count: 1, success_count: 48, fingerprint_set: true, last_outcome: 'success', last_used_at: ago(900), locale: 'en-US', timezone: 'Asia/Jakarta', proxy_display: '203.0.113.10:10001', proxy_id: 'p1', proxy_failing: false, uses_today: 6, ...over });
+const accounts = [
+  account('a1', 'instagram', 'newsdesk.one'),
+  account('a2', 'instagram', 'newsdesk.two', { status: 'cooldown', cooldown_started_at: ago(3600), cooldown_until: new Date(Date.now() + 7200_000).toISOString(), last_outcome: 'challenge', failure_count: 3, proxy_id: 'p2', proxy_display: '203.0.113.11:10002', uses_today: 12 }),
+  account('a3', 'tiktok', 'field.reader', { proxy_id: 'p3', proxy_display: '203.0.113.12:10003', proxy_failing: true, last_outcome: 'proxy_failed' }),
+  account('a4', 'x', 'archive.reader', { status: 'expired', last_outcome: 'login_wall', proxy_id: null, proxy_display: null, cookies_earliest_expiry: updated }),
+  account('a5', 'x', 'archive.second', { status: 'disabled', last_used_at: null, last_outcome: null, uses_today: 0, proxy_id: null, proxy_display: null }),
+];
+const overview = (list: ReturnType<typeof account>[]) => ({ available: true, platforms: ['tiktok', 'instagram', 'x', 'youtube', 'threads'].map((platform) => {
+  const own = list.filter((item) => item.platform === platform);
+  const count = (status: string) => own.filter((item) => item.status === status).length;
+  return { platform, accounts: own, mode: own.length ? 'fallback' : 'anonymous', engine: platform === 'tiktok' ? 'camoufox' : 'patchright', daily_budget: 40, min_spacing_seconds: 90, operator_reserve_percent: 10,
+    counts: { healthy: count('healthy'), cooldown: count('cooldown'), expired: count('expired'), disabled: count('disabled') } };
+}) });
+const proxies = [['p1', 'a1', 'ok'], ['p2', 'a2', 'ok'], ['p3', 'a3', 'timeout'], ['p4', null, null]].map(([id, account_id, last_check_result], i) => {
+  const owner = accounts.find((item) => item.id === account_id);
+  return { id, scheme: 'http', display: `203.0.113.${10 + i}:${10001 + i}`, account_id, account_label: owner?.label ?? null, account_platform: owner?.platform ?? null,
+    last_check_result, last_check_at: last_check_result ? ago(1800) : null, last_check_source: last_check_result ? 'test' : null };
+});
+const style = (template_id: string, name: string, origin: string, caption: string, over = {}) => ({
+  template_id, name, origin, revision: 1, editable: origin !== 'built_in', description: 'Short sentences over full-frame footage, with the source card held for the first beat.', rules: '', slots: {},
+  beats: Object.fromEntries(['hook', 'main', 'evidence', 'reactions', 'footage', 'outro'].map((beat) => [beat, { use: true, background: 'blur_fill', dim: .2 }])),
+  captions: { style: caption, words_per_caption: 3 }, cuts: { max_shot_seconds: 4, min_shot_seconds: 1, planned: true }, narration: { starter: 'Open with the finding.', delivery: { stability: .48, guide: '' } }, ...over });
+const styles = [
+  style('style_a', 'Explainer A', 'built_in', 'boxed'), style('style_b', 'Kinetic news', 'built_in', 'kinetic'),
+  style('mine', 'Harbor desk', 'custom', 'word_highlight', { slots: {
+    caption: { source: 'export default 1', sha256: '0123456789abcdef', status: 'draft', gate_errors: [], probe: null },
+    heading: { source: 'export default 2', sha256: 'fedcba9876543210', status: 'failed', gate_errors: ['The heading slot reads the clock.'], probe: null },
+  } }),
+  style('shared', 'Evening bulletin', 'gallery', 'boxed', { creator_credit: 'Field newsroom' }),
+];
+const skill = (skill_id: string, name: string, over = {}) => ({ skill_id, slug: skill_id, name, description: 'Keeps the first sentence under twelve words.', instructions: 'Keep it short.', enabled: true, origin: 'custom', revision: 1, targets: ['narration_script', 'planner'], created_at: updated, updated_at: updated, ...over });
+const skills = [skill('short-hook', 'Short hook'), skill('numbers', 'Say numbers the way people say them', { enabled: false, targets: ['narration_script'], creator_credit: 'Field newsroom' })];
+const gallery = [
+  { gallery_id: 'g1', kind: 'style_template', name: 'Evening bulletin', description: 'Calm cuts and a boxed caption.', creator_credit: 'Field newsroom', payload: {}, published_at: updated, slug: 'evening', version: 1 },
+  { gallery_id: 'g2', kind: 'skill', name: 'Short hook', description: 'Keeps the first sentence under twelve words.', creator_credit: 'Field newsroom', payload: {}, published_at: updated, slug: 'hook', version: 2 },
+];
+const requests = [{ request_id: 'r1', kind: 'style_template', status: 'pending', source_workspace_id: 'demo', source_item_id: 'mine', source_revision: 1, proposed_credit: 'Field newsroom', note: 'Other desks asked for it.', requested_by: 'admin', created_at: updated }];
+const candidates = [{ kind: 'style_template', item_id: 'mine', name: 'Harbor desk', description: '', revision: 1, source_workspace_id: 'demo' }];
+/** The read-only answers, by path: [filled, empty, with a 200-character name]. */
+const pages: Record<string, [unknown, unknown, unknown?]> = {
+  '/api/v1/inbox': [inbox(), { approvals: [], failures: [], accounts: [] }, inbox(long)],
+  '/api/v1/projects/demo/edit-documents': [{ items: documents, next_cursor: null }, { items: [], next_cursor: null }, { items: [{ ...documents[0], label: long }, ...documents.slice(1)], next_cursor: 'more' }],
+  '/api/v1/library': [assets, [], [{ ...assets[0], name: long, labels: { tags: [long] } }, ...assets.slice(1)]],
+  '/api/v1/usage': [usage, { ...usage, workflows: 0, videos: 0, rendered_seconds: 0, stored_bytes: 0, days: [], quotas: usage.quotas.map((quota) => ({ ...quota, used_today: 0, remaining_today: quota.daily_leases })) }],
+  '/api/v1/billing': [billing, { ...billing, plan: null, checkout_available: false, invoices: [], period_end: null, videos_allowed: null }],
+  '/api/v1/me/tokens': [tokens, [], [{ ...tokens[0], name: long.slice(0, 100) }, ...tokens.slice(1)]],
+  '/api/v1/source-accounts': [overview(accounts), overview([]), overview([{ ...accounts[0], label: long.slice(0, 80) }, ...accounts.slice(1)])],
+  '/api/v1/source-proxies': [proxies, []],
+  '/api/v1/styles': [styles, [], [{ ...styles[2], name: long.slice(0, 120) }, ...styles]],
+  '/api/v1/skills': [skills, [], [{ ...skills[0], name: long.slice(0, 120) }, ...skills]],
+  '/api/v1/gallery': [gallery, []],
+  '/api/v1/gallery/publish-requests': [requests, []],
+  '/api/v1/admin/gallery/candidates': [candidates, []],
+};
+
 Bun.serve({
   hostname: '127.0.0.1', port: Number(process.env.THOTH_OFFLINE_PORT ?? 5187),
   async fetch(request) {
     if (request.method !== 'GET') return new Response(null, { status: 405 });
     const url = new URL(request.url);
     const path = url.pathname;
-    if (path === '/auth/me') return Response.json({ user_id: 'editor', display_name: 'Field editor',
+    const from = new URL(request.headers.get('referer') ?? url.href);
+    const state = from.searchParams.get('state');
+    if (path === '/auth/me') return Response.json({ user_id: 'editor', display_name: 'Field editor', email: 'editor@example.com', platform_admin: true, scopes: ['read', 'write', 'admin'], workspace_id: 'demo',
       workspace: { name: 'Field newsroom' }, locale: request.headers.get('accept-language')?.startsWith('id') ? 'id' : 'en' });
     if (path === '/api/v1/projects') return Response.json({ items: [project] });
-    if (path === '/api/v1/library') return Response.json([{
-      asset_id: 'photo', name: 'Ferry departure', kind: 'image', media_type: 'image/png', labels: {},
-      width: 1200, height: 800, byte_size: 1024, has_audio: false, created_at: updated, updated_at: updated,
-    }]);
-    if (path === '/api/v1/inbox') return Response.json({ approvals: [], failures: [], accounts: [] });
+    if (path === '/auth/providers') return Response.json({ providers: state === 'empty' ? [] : state === 'one' ? ['password'] : ['password', 'google'] });
+    if (pages[path]) {
+      // The inbox also feeds the bell on every page; only its own page fails with it.
+      if (state === 'error' && (path !== '/api/v1/inbox' || from.pathname === '/inbox')) return new Response(null, { status: 503 });
+      const [full, empty, named] = pages[path];
+      return Response.json(state === 'empty' ? empty : state === 'long' ? named ?? full : full);
+    }
+    if (path === '/api/v1/workflows/metrics' && state === 'empty') return Response.json({ runs_this_week: 0, median_run_seconds: null, success_rate: null, content_sets: 0 });
     if (path === '/api/v1/workflows/metrics') return Response.json({ runs_this_week: 12, median_run_seconds: 240, success_rate: .92, content_sets: 9 });
     const [, id = '', rest] = path.match(/^\/api\/v1\/workflows\/state-([a-z]+)(?:\/(.*))?$/) ?? [];
     if (states[id]) {
@@ -152,14 +263,12 @@ Bun.serve({
       { seq: 1, stage: 'source', at: updated, attempt: 1, kind: 'info', code: 'source.started' },
     ] });
     if (path === '/api/v1/style-presets') return Response.json([{ preset_id: 'news', label: 'News vertical', description: '' }]);
-    if (path === '/api/v1/styles') return Response.json([]);
     if (path.endsWith('/workflows') && path.startsWith('/api/')) {
       const statuses = url.searchParams.getAll('status');
-      return Response.json({ items: items.filter(item => !statuses.length || statuses.includes(item.status)), next_cursor: null });
+      if (state === 'error') return new Response(null, { status: 503 });
+      const listed = state === 'empty' ? [] : state === 'long' ? [{ ...items[0], title: long }, ...items] : items.map((item, i) => ({ ...item, stages: listStages[i] }));
+      return Response.json({ items: listed.filter(item => !statuses.length || statuses.includes(item.status)), next_cursor: state === 'long' ? 'more' : null });
     }
-    if (path === '/api/v1/projects/demo/edit-documents') return Response.json({ items: [
-      { ...document, state: 'draft', updated_at: updated, imported: false, source_has_post_card: false },
-    ], next_cursor: null });
     if (path === '/api/v1/projects/demo/edit-documents/harbor') return Response.json(document);
     if (path.startsWith('/api/') || path.startsWith('/auth/')) return new Response(null, { status: 404 });
     const file = resolve(dist, '.' + decodeURIComponent(path));
