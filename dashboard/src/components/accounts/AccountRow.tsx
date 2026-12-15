@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Ellipsis } from "lucide-react";
 import { ConfirmDialog } from "@/components/Feedback";
-import { STACKED } from "@/components/accounts/table";
+import { ROWS } from "@/components/accounts/table";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -101,20 +101,20 @@ export function AccountRow({ account, proxies, budget, now, client, onChanged, n
   const release = () => act(() => client.releaseCooldown(account.id), t("sa.released", label));
   const listed = proxies.some((proxy) => proxy.id === account.proxy_id);
 
-  return <TableRow className={STACKED.row}>
-    <TableCell className={cn(STACKED.cell, STACKED.wide)}>
-      <p className="min-w-32 font-medium text-ink [overflow-wrap:anywhere]">{account.label}</p>
+  return <TableRow className={ROWS.row}>
+    <TableCell className={ROWS.cell}>
+      <p className=" font-medium text-ink [overflow-wrap:anywhere]">{account.label}</p>
     </TableCell>
-    <TableCell data-label={t("sa.col.health")} className={STACKED.cell}>
+    <TableCell className={cn(ROWS.cell, "flex-1 basis-40")}>
       <span className="flex flex-wrap gap-1">
         <Badge tone={STATUS_TONE[account.status]} dot="still">{t(`sa.status.${account.status}`)}</Badge>
         {account.proxy_failing && <Badge tone="failed">{t("sa.proxyFailing")}</Badge>}
       </span>
       {reason && <p className="mt-1 text-xs text-muted-ink">{reason}{since ? ` · ${since}` : ""}</p>}
     </TableCell>
-    <TableCell data-label={t("sa.col.cooldown")} className={cn(STACKED.cell, "text-status-waiting tabular-nums")}>{cooling ? formatClock(left) : <span className="text-muted-ink">—</span>}</TableCell>
-    <TableCell data-label={t("sa.col.proxy")} className={cn(STACKED.cell, "@max-xl:col-span-full")}>
-      <NativeSelect className="w-40 @max-5xl:w-full" aria-label={t("sa.proxyFor", label)} value={proxyId}
+    <TableCell data-label={t("sa.col.cooldown")} className={cn(ROWS.fact, "text-status-waiting tabular-nums")}>{cooling ? formatClock(left) : <span className="text-muted-ink">—</span>}</TableCell>
+    <TableCell data-label={t("sa.col.proxy")} className={cn(ROWS.fact, "basis-44")}>
+      <NativeSelect className="w-full max-w-64" aria-label={t("sa.proxyFor", label)} value={proxyId}
         onChange={(event) => (event.target.value === IMPORT ? onImportProxies() : void pickProxy(event.target.value))}>
         <option value="">{t("sa.direct")}</option>
         {!listed && account.proxy_id && <option value={account.proxy_id}>{account.proxy_display ?? t("sa.unlisted")}</option>}
@@ -130,23 +130,23 @@ export function AccountRow({ account, proxies, budget, now, client, onChanged, n
         <option value={IMPORT}>+ {t("px.import")}</option>
       </NativeSelect>
     </TableCell>
-    <TableCell data-label={t("sa.col.leases")} className={STACKED.cell}>
+    <TableCell data-label={t("sa.col.leases")} className={ROWS.fact}>
       <span className="whitespace-nowrap text-ink tabular-nums">{budget ? `${account.uses_today} / ${budget}` : String(account.uses_today)}</span>
       {budget > 0 && <Progress aria-label={t("sa.col.leases")} value={Math.min(account.uses_today, budget)} max={budget} className="mt-1.5 max-w-24" />}
     </TableCell>
-    <TableCell data-label={t("sa.col.outcome")} className={cn(STACKED.cell, bad ? "text-status-failed" : "text-ink")}>
+    <TableCell data-label={t("sa.col.outcome")} className={cn(ROWS.fact, "basis-36", bad ? "text-status-failed" : "text-ink")}>
       {outcome}{account.last_used_at ? ` · ${day(account.last_used_at)}` : ""}
     </TableCell>
-    <TableCell data-label={t("sa.col.cookies")} className={cn(STACKED.cell, expiry !== null && expiry <= 0 ? "text-status-failed" : "text-muted-ink")}>
+    <TableCell data-label={t("sa.col.cookies")} className={cn(ROWS.fact, expiry !== null && expiry <= 0 ? "text-status-failed" : "text-muted-ink")}>
       {expiry === null ? t("sa.sessionOnly") : expiry <= 0 ? t("sa.cookiesExpired") : plural("sa.expiresIn", expiry)}
     </TableCell>
-    <TableCell className={cn(STACKED.cell, STACKED.wide)}><div className="flex flex-wrap items-center gap-1.5 @5xl:flex-nowrap">
+    <TableCell className={ROWS.cell}><div className="flex flex-wrap items-center gap-1.5">
       <Button variant="outline" size="sm" disabled={testing} aria-label={t("sa.testLabel", label)}
         onClick={() => void test()}>{testing ? t("sa.testing") : t("sa.test")}</Button>
       {cooling && <Button variant="outline" size="sm" aria-label={t("sa.releaseLabel", label)}
         onClick={() => (RISKY.has(account.last_outcome ?? "") ? setConfirm("release") : void release())}>{t("sa.release")}</Button>}
       <DropdownMenu>
-        <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={t("sa.moreActions", label)} />}>
+        <DropdownMenuTrigger render={<Button variant="outline" size="icon-sm" aria-label={t("sa.moreActions", label)} />}>
           <Ellipsis aria-hidden="true" /></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-auto min-w-44">
           <DropdownMenuItem aria-label={t("sa.reimportLabel", label)} onClick={onReimport}>{t("sa.reimport")}</DropdownMenuItem>

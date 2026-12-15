@@ -5,8 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PlatformIcon } from "@/components/PlatformIcon";
 import { AccountRow, type Notify } from "@/components/accounts/AccountRow";
+import { IconTile } from "@/components/Panel";
 import { Note } from "@/components/Note";
-import { STACKED } from "@/components/accounts/table";
+import { ROWS } from "@/components/accounts/table";
 import { Table, TableBody, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   errorKey,
@@ -157,23 +158,26 @@ export function PlatformCard({ group, proxies, available, now, client, onChanged
   }
 
   const columns = ["label", "health", "cooldown", "proxy", "leases", "outcome", "cookies", "actions"] as const;
-  return <section className="@container flex flex-col gap-4 rounded-xl border border-hairline bg-surface p-4" aria-label={name}>
+  return <section className="flex flex-col gap-5 rounded-lg border border-hairline bg-surface p-4 shadow-xs sm:p-5" aria-label={name}>
     <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <h2 className="flex items-center gap-2 text-base font-medium text-ink"><PlatformIcon platform={group.platform} className="size-5" />{name}</h2>
-      <span className="text-sm text-muted-ink">{plural("sa.accountCount", group.accounts.length)}</span>
-      <Button variant="outline" className="sm:ml-auto" disabled={!available} onClick={onAdd}>
+      <IconTile className="size-10 [&_svg]:size-5"><PlatformIcon platform={group.platform} /></IconTile>
+      <div className="min-w-28 flex-1">
+        <h2 className="text-base font-semibold text-ink">{name}</h2>
+        <p className="text-sm text-muted-ink">{plural("sa.accountCount", group.accounts.length)}</p>
+      </div>
+      <Button variant="outline" disabled={!available} onClick={onAdd}>
         <Plus aria-hidden="true" />{t("sa.addFor", { platform: name })}</Button>
     </header>
     <AccessSettings group={group} available={available} onSave={savePolicy} />
     {available && group.mode !== "anonymous" && !usable && <Note tone="warning" role="status">{t("sa.noHealthy", { platform: name })}</Note>}
     {group.accounts.length === 0 && <p className="text-sm text-muted-ink"><strong className="font-medium text-ink">{t("sa.empty", { platform: name })}</strong> {t("sa.emptyHint")}</p>}
-    {group.accounts.length > 0 && <Table className={STACKED.table} aria-label={name}>
-      <TableHeader className={STACKED.head}>
+    {group.accounts.length > 0 && <div className="border-t border-dashed border-hairline pt-4"><Table className={ROWS.table} aria-label={name}>
+      <TableHeader className={ROWS.head}>
         <TableRow>{columns.map((column) => <TableHead key={column}>{t(`sa.col.${column}`)}</TableHead>)}</TableRow>
       </TableHeader>
-      <TableBody className={STACKED.body}>{group.accounts.map((account) => <AccountRow key={account.id} account={account} proxies={proxies}
+      <TableBody className={ROWS.body}>{group.accounts.map((account) => <AccountRow key={account.id} account={account} proxies={proxies}
         budget={group.daily_budget} now={now} client={client} onChanged={onChanged} notify={notify}
         onReimport={() => onReimport(account)} onEdit={() => onEdit(account)} onImportProxies={onImportProxies} />)}</TableBody>
-    </Table>}
+    </Table></div>}
   </section>;
 }

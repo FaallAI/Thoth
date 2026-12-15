@@ -1,6 +1,7 @@
 import { PlainInput } from "@/components/ui/plain";
 import { useEffect, useState } from "react";
 import { Network, Upload } from "lucide-react";
+import { IconTile } from "@/components/Panel";
 import { Note } from "@/components/Note";
 import { STACKED } from "@/components/accounts/table";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -167,11 +168,14 @@ export function ProxySection({ client, proxies, onChanged, importing, onImportin
   };
 
   const columns = ["px.col.proxy", "px.col.assigned", "px.col.check", "px.col.actions"] as const;
-  return <section id="proxies" className="@container flex flex-col gap-4 rounded-xl border border-hairline bg-surface p-4" aria-label={t("px.pool")}>
+  return <section id="proxies" className="@container flex flex-col gap-5 rounded-lg border border-hairline bg-surface p-4 shadow-xs sm:p-5" aria-label={t("px.pool")}>
     <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <h2 className="text-base font-medium text-ink">{t("px.pool")}</h2>
-      <span className="text-sm text-muted-ink">{plural("px.count", proxies.length)}</span>
-      {proxies.length > 0 && <div className="flex flex-wrap gap-2 sm:ml-auto">
+      <IconTile className="size-10 [&_svg]:size-5"><Network /></IconTile>
+      <div className="min-w-28 flex-1">
+        <h2 className="text-base font-semibold text-ink">{t("px.pool")}</h2>
+        <p className="text-sm text-muted-ink">{plural("px.count", proxies.length)}</p>
+      </div>
+      {proxies.length > 0 && <div className="flex flex-wrap gap-2">
         <Button variant="outline" disabled={testing !== null}
           onClick={() => void run("all", () => client.testAllProxies())}>{t("px.testAll")}</Button>
         <Button variant="outline" onClick={() => onImportingChange(true)}>{t("px.import")}</Button>

@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { X } from "lucide-react";
 import { LoadError, Skeleton } from "@/components/Feedback";
 import { AddAccountDialog, EditAccountDialog, ReimportDialog } from "@/components/SourceAccountDialogs";
+import { Tray } from "@/components/Panel";
 import { Note } from "@/components/Note";
 import { PlatformCard } from "@/components/accounts/PlatformCard";
 import { ProxySection } from "@/components/accounts/ProxySection";
@@ -78,13 +79,13 @@ export function SourceAccounts({ client }: { client: SourceAccountsClient }) {
       notice.tone === "ok" ? "border-status-done/40" : "border-status-failed/40")}>
       <p className="min-w-0 flex-1 [overflow-wrap:anywhere]">{notice.text}</p>
       <Button variant="ghost" size="icon-sm" aria-label={t("sa.dismiss")} onClick={() => setNotice(null)}><X aria-hidden="true" /></Button></div>}
-    {overview?.platforms.map((group) => <PlatformCard key={group.platform} group={group} proxies={proxies}
+    {overview && overview.platforms.length > 0 && <Tray>{overview.platforms.map((group) => <PlatformCard key={group.platform} group={group} proxies={proxies}
       available={available} now={now} client={client} onChanged={changed} notify={notify}
       onAdd={() => setAdding(group.platform)} onReimport={setReimporting} onEdit={setEditing}
-      onImportProxies={importProxies} />)}
+      onImportProxies={importProxies} />)}</Tray>}
     {available && <p className="text-xs text-muted-ink">{t("sa.testNote")}</p>}
-    {available && !proxiesError && <ProxySection client={client} proxies={proxies} onChanged={changed}
-      importing={importing} onImportingChange={setImporting} />}
+    {available && !proxiesError && <Tray><ProxySection client={client} proxies={proxies} onChanged={changed}
+      importing={importing} onImportingChange={setImporting} /></Tray>}
     <AddAccountDialog open={adding !== null} onOpenChange={(open) => !open && setAdding(null)} client={client}
       platform={adding ?? "tiktok"} proxies={proxies} onSaved={changed}
       onImportProxies={importProxies} />
