@@ -60,3 +60,18 @@ test("Ctrl+Z inside the open list does not undo the draft", () => {
   fireEvent.keyDown(screen.getByRole("dialog", { name: "Keyboard shortcuts" }), { key: "z", ctrlKey: true });
   expect(undone).toEqual([]);
 });
+
+test("searching shortcuts filters every group and says when nothing matches", () => {
+  render(<ShortcutsDialog open onClose={() => {}} />);
+  const search = screen.getByRole("searchbox", { name: "Search shortcuts" });
+  fireEvent.change(search, { target: { value: "zoom" } });
+  expect(within(screen.getByRole("table", { name: "View" })).getAllByRole("row")).toHaveLength(3);
+  expect(screen.queryByRole("table", { name: "Editing" })).toBeNull();
+  // The keys count too, however the person spaces them.
+  fireEvent.change(search, { target: { value: "shift + delete" } });
+  expect(screen.getAllByRole("row")).toHaveLength(1);
+  expect(screen.getByRole("row", { name: /Ripple delete/ })).toBeTruthy();
+  fireEvent.change(search, { target: { value: "qqq" } });
+  expect(screen.queryByRole("table")).toBeNull();
+  expect(screen.getByText("No shortcut matches “qqq”.")).toBeTruthy();
+});

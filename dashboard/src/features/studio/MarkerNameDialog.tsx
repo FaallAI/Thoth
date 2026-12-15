@@ -1,8 +1,11 @@
-import { PlainButton, PlainInput } from "@/components/ui/plain";
 // A marker's name (Tier 3a): at most 60 characters, saved only on Save.
-import { useEffect, useId, useRef, useState } from "react";
+import { useState } from "react";
 
-import { keepTabInside } from "@/lib/focus-trap";
+import { FormDialog } from "@/components/FormDialog";
+import { Button } from "@/components/ui/button";
+import { DialogFooter } from "@/components/ui/dialog";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { useLocale } from "@/lib/locale";
 
 type Props = {
@@ -14,62 +17,27 @@ type Props = {
 /** The server's longest marker name. */
 const MAX_LABEL = 60;
 
-const button = "rounded-md border border-hairline px-3 py-1.5 text-[13px] text-ink hover:bg-surface focus-visible:outline-2 focus-visible:outline-copper";
-
 export function MarkerNameDialog({ label, onSave, onClose }: Props) {
   const { t } = useLocale();
-  const fieldId = useId();
-  const field = useRef<HTMLInputElement>(null);
   const [text, setText] = useState(label);
-  // Where focus was before the dialog opened; it goes back there when the dialog closes.
-  const opener = useRef<Element | null>(document.activeElement);
-  useEffect(() => {
-    field.current?.focus();
-    const back = opener.current as HTMLElement | null;
-    return () => back?.focus?.({ preventScroll: true });
-  }, []);
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4 backdrop-blur-xs" onPointerDown={(event) => event.target === event.currentTarget && onClose()}>
+    <FormDialog open onOpenChange={(open) => !open && onClose()} title={t("studio.marker.renameTitle")} className="sm:max-w-sm">
       <form
-        role="dialog"
-        aria-modal="true"
-        aria-label={t("studio.marker.renameTitle")}
-        onKeyDown={(event) => {
-          keepTabInside(event);
-          if (event.key !== "Escape") return;
-          event.preventDefault();
-          event.stopPropagation();
-          onClose();
-        }}
+        className="contents"
         onSubmit={(event) => {
           event.preventDefault();
           onSave(text.trim());
         }}
-        className="flex w-full max-w-sm flex-col gap-3 rounded-xl bg-popover ring-1 ring-foreground/10 p-5"
       >
-        <h2 className="text-sm font-semibold text-ink">{t("studio.marker.renameTitle")}</h2>
-        <label htmlFor={fieldId} className="text-xs text-muted-ink">
-          {t("studio.marker.name")}
-        </label>
-        <PlainInput
-          ref={field}
-          id={fieldId}
-          type="text"
-          maxLength={MAX_LABEL}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          className="rounded-md border border-hairline bg-well px-2 py-1.5 text-sm text-ink focus-visible:outline-2 focus-visible:outline-copper"
-        />
-        <div className="flex justify-end gap-2">
-          <PlainButton type="button" className={button} onClick={onClose}>
-            {t("studio.marker.cancel")}
-          </PlainButton>
-          <PlainButton type="submit" className={`${button} text-copper`}>
-            {t("studio.marker.save")}
-          </PlainButton>
-        </div>
+        <Field label={t("studio.marker.name")}>
+          <Input type="text" maxLength={MAX_LABEL} value={text} onChange={(event) => setText(event.target.value)} />
+        </Field>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>{t("studio.marker.cancel")}</Button>
+          <Button type="submit">{t("studio.marker.save")}</Button>
+        </DialogFooter>
       </form>
-    </div>
+    </FormDialog>
   );
 }
