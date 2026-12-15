@@ -1,7 +1,7 @@
 /// <reference types="bun-types" />
 
 import { afterEach, expect, mock, test } from "bun:test";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 
@@ -47,6 +47,31 @@ test("a new token is shown once with what it can do", async () => {
   expect(c.createToken).toHaveBeenCalledWith({ name: "ci", scope: "read", days: 90 });
   expect(((await screen.findByRole("textbox", { name: "New token" })) as HTMLInputElement).value).toBe("thoth_pat_secretvalue");
   expect(screen.getByText("Copy it now. It is not shown again.")).toBeDefined();
+});
+
+test("a closed dialog never shows the secret again", async () => {
+  inLocale(<TokensPage client={client([])} />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Create token" }));
+  const dialog = await screen.findByRole("dialog");
+  await user.type(within(dialog).getByLabelText("Token name"), "ci");
+  await user.click(within(dialog).getByRole("button", { name: "Create token" }));
+  expect(await screen.findByDisplayValue("thoth_pat_secretvalue")).toBeDefined();
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await user.click(screen.getByRole("button", { name: "Create token" }));
+  expect((await screen.findByLabelText("Token name") as HTMLInputElement).value).toBe("");
+  expect(document.body.innerHTML).not.toContain("thoth_pat_secretvalue");
+});
+
+test("the list shows it is loading, and a failed load can be retried", async () => {
+  const c = client();
+  c.listTokens.mockImplementationOnce(async () => { throw new Error("503"); });
+  inLocale(<TokensPage client={c} />);
+  expect(screen.getByRole("status", { name: "Loading…" })).toBeDefined();
+  await userEvent.setup().click(await screen.findByRole("button", { name: "Try again" }));
+  expect(await screen.findByText("laptop")).toBeDefined();
+  expect(screen.queryByRole("alert")).toBeNull();
 });
 
 test("revoking asks first", async () => {

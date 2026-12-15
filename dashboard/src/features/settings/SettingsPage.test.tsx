@@ -40,7 +40,7 @@ test("choosing a language applies it and saves it", async () => {
       <SettingsPage me={ME} tokens={tokens} />
     </LocaleProvider>,
   );
-  await userEvent.setup().click(screen.getByRole("button", { name: "Bahasa Indonesia" }));
+  await userEvent.setup().click(screen.getByRole("radio", { name: "Bahasa Indonesia" }));
   expect(save).toHaveBeenCalledWith("id");
   expect(await screen.findByText("Preferensi")).toBeDefined();
   expect(screen.getByText("alya@hazewatch.id")).toBeDefined();
