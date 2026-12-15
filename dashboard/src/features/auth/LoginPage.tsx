@@ -1,3 +1,4 @@
+import { ArrowRight } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
 
@@ -52,7 +53,7 @@ function PasswordForm({ client, next, onSignedIn }: { client: Pick<AuthClient, "
       <Field label={t("signin.password")}>
         <Input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
       </Field>
-      <Button type="submit" size="lg" loading={busy}>{t("signin.submit")}</Button>
+      <Button type="submit" size="lg" loading={busy}>{t("signin.submit")}<ArrowRight aria-hidden="true" /></Button>
     </form>
   );
 }
@@ -75,7 +76,7 @@ export function LoginPage({
   const links = offered.filter((provider) => provider !== PASSWORD);
   const password = client.password && offered.includes(PASSWORD) ? { password: client.password } : null;
   return (
-    <AuthCard title={t("signin.title")}>
+    <AuthCard title={t("signin.title")} text={t("signin.about")}>
       {error && <Note tone="error" role="alert">{t(errorKey(error))}</Note>}
       {providers === null ? (
         <Skeleton rows={2} height={36} />
