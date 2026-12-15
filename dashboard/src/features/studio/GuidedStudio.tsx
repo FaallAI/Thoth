@@ -1184,7 +1184,7 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
                         type="button"
                         role="tab"
                         aria-selected={assetTab === tab}
-                        className={`rounded px-2 py-0.5 text-xs ${assetTab === tab ? "bg-raised text-ink" : "text-muted-ink"}`}
+                        className={`min-h-7 rounded px-2 py-0.5 text-xs ${assetTab === tab ? "bg-raised text-ink" : "text-muted-ink"}`}
                         onClick={() => setAssetTab(tab)}
                       >
                         {t(tab === "draft" ? "library.tabDraft" : "library.title")}

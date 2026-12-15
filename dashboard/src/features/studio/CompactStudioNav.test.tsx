@@ -1,7 +1,8 @@
 /// <reference types="bun-types" />
 
 import { afterEach, expect, mock, test } from "bun:test";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, screen } from "@testing-library/react";
+import { render } from "@/test-render";
 import userEvent from "@testing-library/user-event";
 import { CompactStudioNav } from "./CompactStudioNav";
 
@@ -26,6 +27,11 @@ test("labels every pane and marks only the selected one current", () => {
     expect(button.getAttribute("type")).toBe("button");
     expect(button.className).toContain("focus-visible:");
   }
+});
+
+test("localizes the pane landmark independently of its controls", () => {
+  render(<CompactStudioNav panes={panes} selected="preview" onSelect={() => {}} />, { locale: "id" });
+  expect(screen.getByRole("navigation", { name: "Panel Studio" })).toBeDefined();
 });
 
 test("selects a pane from the keyboard", async () => {

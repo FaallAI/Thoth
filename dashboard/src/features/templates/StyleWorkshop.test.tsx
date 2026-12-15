@@ -49,6 +49,12 @@ test("an open run is polled until it is no longer running, then polling stops", 
   expect(client.getHarnessRun.mock.calls.length).toBe(calls);
 });
 
+test("explains an empty preview without mounting the player", async () => {
+  await open(api([]), false);
+  expect(screen.getByText("A preview appears when a style run produces one.")).toBeDefined();
+  expect(screen.queryByTestId("preview")).toBeNull();
+});
+
 test("polling stops on unmount", async () => {
   const running = harnessRun();
   const client = api([running], { listHarnessRuns: mock(async () => [running]) });

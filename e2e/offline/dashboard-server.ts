@@ -20,7 +20,7 @@ const document = {
 };
 
 Bun.serve({
-  hostname: '127.0.0.1', port: 5187,
+  hostname: '127.0.0.1', port: Number(process.env.THOTH_OFFLINE_PORT ?? 5187),
   async fetch(request) {
     if (request.method !== 'GET') return new Response(null, { status: 405 });
     const url = new URL(request.url);
@@ -34,6 +34,18 @@ Bun.serve({
     }]);
     if (path === '/api/v1/inbox') return Response.json({ approvals: [], failures: [], accounts: [] });
     if (path === '/api/v1/workflows/metrics') return Response.json({ runs_this_week: 12, median_run_seconds: 240, success_rate: .92, content_sets: 9 });
+    if (path === '/api/v1/workflows/run-0') return Response.json({
+      ...items[0], artifacts: [{ artifact_id: 'content', kind: 'content_set', label: 'Content set' }],
+    });
+    if (path === '/api/v1/workflows/run-0/artifacts/content') return Response.json({
+      attribution_verdict: 'none', main: { title: 'Harbor dispatch', owner_handle: 'newsroom', platform: 'youtube', kind: 'card' },
+      comments: [{ author: 'morning_rail_reader_with_a_long_handle', text: 'A long comment with an unbroken identifier that must fit: ' + 'a'.repeat(50), likes: 2345 }],
+      footage: [], figures: [],
+    });
+    if (path === '/api/v1/workflows/run-2') return Response.json({
+      ...items[2], title: null, artifacts: [],
+      source: { display_url: 'https://example.com/archives/very-long-run-identifier-for-the-failed-clip', platform: 'youtube' },
+    });
     if (path === '/api/v1/workflows/run-1') return Response.json({
       ...items[1],
       artifacts: [],
@@ -42,6 +54,7 @@ Bun.serve({
         { id: 'approval', label: 'Review', status: 'waiting', waiting_since: updated },
       ],
     });
+    if (/^\/api\/v1\/workflows\/run-[02]\/steps$/.test(path)) return Response.json({ steps: [] });
     if (path === '/api/v1/workflows/run-1/steps') return Response.json({ steps: [
       { seq: 1, stage: 'source', at: updated, attempt: 1, kind: 'info', code: 'source.started' },
     ] });

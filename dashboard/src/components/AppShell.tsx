@@ -257,7 +257,7 @@ export function AppShell({
         <span aria-hidden="true" className="hidden h-6 w-px bg-hairline sm:block md:hidden" />
         <div className="hidden sm:block">{switcher}</div>
         <div className="hidden flex-1 justify-start md:flex">{palette}</div>
-        <div className="ml-auto flex items-center gap-3 md:ml-0">
+        <div className="workspace-actions ml-auto flex items-center gap-3 md:ml-0">
           {activity}
           <AvatarMenu me={me} onSignOut={onSignOut} />
         </div>

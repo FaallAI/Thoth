@@ -151,11 +151,11 @@ export function RunResults({
         <Section title={t("results.comments", { count: set.comments.length })}>
           <ul className="flex flex-col gap-3">
             {set.comments.map((comment, index) => (
-              <li key={`${comment.author}-${index}`} className="grid grid-cols-[1.25rem_10rem_1fr_auto] items-start gap-3 text-sm">
+              <li key={`${comment.author}-${index}`} className="grid grid-cols-[1rem_minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1 border-b border-hairline pb-3 text-sm last:border-b-0 sm:grid-cols-[1rem_minmax(0,8rem)_minmax(0,1fr)_auto] sm:gap-x-3">
                 {comment.card ? <ImageIcon role="img" aria-label={t("results.hasCard")} className="size-4 text-muted-ink" /> : <span />}
-                <span className="truncate text-ink">@{comment.author}</span>
-                <span className="text-ink">{comment.text}</span>
-                <span className="inline-flex items-center gap-1 text-muted-ink">
+                <span className="text-ink [overflow-wrap:anywhere]">@{comment.author}</span>
+                <span className="col-start-2 col-end-4 row-start-2 text-ink [overflow-wrap:anywhere] sm:col-auto sm:row-auto">{comment.text}</span>
+                <span className="col-start-3 row-start-1 inline-flex items-center gap-1 text-muted-ink sm:col-auto sm:row-auto">
                   <Heart aria-hidden="true" className="size-3.5" />
                   {number(comment.likes)}
                 </span>

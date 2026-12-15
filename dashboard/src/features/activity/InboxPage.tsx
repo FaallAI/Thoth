@@ -22,13 +22,13 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 
 function Row({ lead, title, detail, action }: { lead: ReactNode; title: ReactNode; detail: string; action: ReactNode }) {
   return (
-    <li className="flex flex-wrap items-center gap-4 px-5 py-4">
+    <li className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 px-4 py-4 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
       <span className="grid size-10 shrink-0 place-items-center rounded-md bg-well text-muted-ink">{lead}</span>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[15px] text-ink">{title}</p>
+        <p className="text-[15px] text-ink [overflow-wrap:anywhere]">{title}</p>
         <p className="text-sm text-muted-ink">{detail}</p>
       </div>
-      {action}
+      <div className="col-start-2 justify-self-start sm:col-start-3">{action}</div>
     </li>
   );
 }
@@ -48,7 +48,7 @@ export function InboxPage({ projects }: { projects: Project[] }) {
   const open = (run: InboxRun, label: string, primary = false) => (
     <Link
       to={`/workflows/${encodeURIComponent(run.workflow_id)}`}
-      className={primary ? "rounded-md bg-copper px-3 py-2 text-sm font-medium text-primary-foreground" : "rounded-md bg-raised px-3 py-2 text-sm text-ink"}
+      className={primary ? "inline-block rounded-md bg-copper px-3 py-2 text-sm font-medium text-primary-foreground" : "inline-block rounded-md bg-raised px-3 py-2 text-sm text-ink"}
     >
       {label}
     </Link>
@@ -115,7 +115,7 @@ export function InboxPage({ projects }: { projects: Project[] }) {
                     : t("inbox.attention")
               }
               action={
-                <Link to="/accounts" className="rounded-md bg-raised px-3 py-2 text-sm text-ink">
+                <Link to="/accounts" className="inline-block rounded-md bg-raised px-3 py-2 text-sm text-ink">
                   {t("inbox.openAccounts")}
                 </Link>
               }

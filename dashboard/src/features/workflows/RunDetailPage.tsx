@@ -222,7 +222,7 @@ export function RunDetailPage({
           </span>
         )}
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-2xl leading-tight font-semibold text-ink" title={title}>
+          <h2 className="text-2xl leading-tight font-semibold text-ink [overflow-wrap:anywhere] md:truncate" title={title}>
             {title}
           </h2>
           <p className="mt-1 text-sm text-muted-ink">
@@ -235,7 +235,7 @@ export function RunDetailPage({
               .join(" · ")}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="run-detail-actions flex flex-wrap items-center gap-3">
           <StatusPill status={summary.history_expired ? "expired" : status} />
           {statusLine && <span className="text-sm text-muted-ink">{statusLine}</span>}
           {active && (

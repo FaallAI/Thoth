@@ -132,6 +132,11 @@
   .run-list td:nth-child(2) { grid-row: 1; min-width: 0; padding: 0; }
   .run-list td a, .run-list td p { max-width: 100%; }
   .run-search, .run-filters > .run-platform { width: 100%; margin-left: 0; }
+  .tokens-list, .tokens-list tbody { display: block; }
+  .tokens-list thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tokens-list tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem .75rem; padding: .75rem; }
+  .tokens-list tbody td { min-width: 0; padding: 0; overflow-wrap: anywhere; }
+  .tokens-list tbody td:first-child { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .workspace-nav a, .document-card {

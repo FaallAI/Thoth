@@ -9,6 +9,71 @@ All notable changes to this project will be documented in this changelog.
 - Checked the branch with its uncommitted audit fixes in place: 2,183 dashboard tests passed, oxlint reported 0 errors and 93 warnings, and `tsc -b` and the app build passed. The preview frame build and the Python suite were not run. The e2e MCP server did not connect.
 - Next steps: the operator answers the four decisions in the design and approves the plan, then Stage 2 (theme, primitives, shell and run detail). Push, merge, deploy and live checks keep their separate gates.
 
+## 2026-12-12 - Design a new dashboard concept with ReUI
+
+- Created a separate Pencil document with 28 artboards across workspace, Studio editing and delivery, administration, and responsive and feedback states. Adapted ReUI's Frames, Data Grid, Filters and File Upload patterns, with a charcoal media workspace and violet and champagne accents.
+- Grouped administrative destinations under Settings, aligned Usage, Billing and sign-in with the application contracts, and illustrated Studio's saved-revision review, render readiness and compact monitor.
+- Exported 28 verified Pencil PNGs under `design/previews/clipper-reui/`, checked node bounds and key text contrast, and reviewed the desktop and compact layouts. The motion board contains a progress highlight, a layer transition study and reduced motion.
+- The next step is visual review in Pencil. Application interaction verification, authenticated live smoke, deployment and publication follow separate gates.
+
+## 2026-12-12 - Redesign the Pencil concept around Apple HIG
+
+- Reviewed Apple's 13 requested HIG topics and retrieved the selected Cult UI component details through the shadcn MCP server. The new design uses semantic color, purpose-specific layouts and glass reserved for controls above media.
+- Added 23 Pencil canvases across workspace, administration and materials pages, including a split-view Runs queue, cinematic Studio preview, editing timeline, source review, Inbox, Assets, Templates, responsive administration and Indonesian reflow. Earlier concepts remain available for comparison.
+- Exported the rendered canvases to `design/previews/clipper-hig/`. Checked semantic contrast, compact layouts, typography bounds and the transparent and solid playback controls. The progress example contains a time-driven Pencil shader.
+- Next steps are visual review in Pencil, followed by implementation verification for navigation, keyboard and motion preferences if approved. Live validation, push, merge and deployment remain separate gates.
+
+### Refine glass materials
+
+- Added visible backdrop refraction, blur and rim highlights to the desktop chrome, phone tab bar, playback controls and filter sheet. Previewed clear and opaque material variants and refreshed the HIG PNGs.
+
+### Consolidate account navigation
+
+- Kept the workspace rail focused on production routes. Added an account popover for Profile, Settings, Help and Log out. Moved Usage, Billing and Source Accounts links into Settings, keeping the existing role and billing gates in the design.
+- Verified desktop and phone account menus, the Indonesian menu at 320 px, and long-scroll Settings in Pencil. Added the account destination and sign-out review frames.
+
+### Replace blue accents with violet and champagne
+
+- Applied violet and lavender to actions, selection, charts, progress and glass. Added champagne to the Thoth mark and account details. Updated the contrast specimens and refreshed the 27 concept previews.
+
+### Detail Studio and workspace interactions
+
+- Added 25 editable artboards across Studio Editing, Studio Delivery and Workspace Details. Separated the Studio jobs from the Story and Timeline edit modes, and depicted the compact panes, selection, source inventory, recovery, saved-revision review, rendering, narration and presets.
+- Recorded the detailed interaction contract for the remaining dashboard routes, permissions, confirmation states and shared controls. Verified Pencil renderings and text bounds, including Studio in Indonesian at 320 px, and exported the artboards.
+- Next steps are operator visual review and a scoped implementation plan. Provider actions, checkout, authenticated live verification, merge and deployment retain their separate authorization gates.
+
+### Adapt Settings detail from ReUI patterns
+
+- Reworked Preferences, Workspace administration and Developer tokens into labelled row groups with an in-page section control. Used the current violet and champagne treatment and preserved the existing permission, navigation and notification behavior in the design.
+- Updated desktop and phone Settings and added dark and Indonesian 320 px layouts, browser permission examples and the token lifecycle. Verified seven Pencil preview proofs.
+
+## 2026-12-11 - Revise the Pencil dashboard with Cult UI
+
+- Queried the Cult UI registry through the documented shadcn MCP connection in the dashboard worktree, including the typography, visual effects, media, mockup, illustration and operational UI entries.
+- Reworked desktop and mobile Runs and Studio as a media-first workspace. Added an illustrated empty Asset Library, a workspace interaction sheet, browser and phone mockups, and four administration designs for Usage, Billing, Accounts and Settings.
+- Saved the editable Pencil file and exported eleven visual proofs in `design/previews/clipper-motion-workspace/`. Checked the Pencil layout bounds, viewed the rendered screens, and corrected the Usage series and label bounds. Timed shader assets were added for the ambient field, library grid and running stage. PNG exports show static frames.
+- Next steps are operator visual review, then the remaining detail and administration phone concepts. Carry forward browser checks for drag-and-drop, playback, keyboard navigation and reduced motion during implementation. Live validation, push, merge and deployment keep their separate authorization gates.
+
+## 2026-12-11 - Prepare the dashboard concept in Pencil
+
+- Created an editable review canvas for Runs and Studio at desktop and phone sizes. The attention queue, source preview, and recent draft shelf define the first review direction.
+- Verified the four saved frames and photographed mock data in Pen.dev. The concept plan records component sources and the existing workflow contract. Application code and deploy state remain outside this phase.
+- Next steps are visual review, then detail and administration concepts after the operator accepts the direction.
+
+## 2026-12-11 - Resolve dashboard UI and UX audit findings
+
+- Fixed overlay stacking and focus restoration, made Runs columns fit the desktop and tablet queue, and reflowed failed-run titles, results comments and Inbox rows on narrow screens. Added an explicit Runs search action. A 320 px fixture also exposed a crowded top bar with active runs, which now fits.
+- Clarified account and Gallery permissions, kept account and token details available on phones, made Workshop and phone Render empty states actionable, and added a return path from email verification. Enlarged editor asset controls, localized the Studio panes landmark, displayed the platform shortcut, and exposed daily Usage values.
+- Verified 2,183 dashboard tests, TypeScript and both Vite builds, dashboard lint with warnings, 5,866 Python tests with 263 skipped, and Ruff. Tester-army/e2e passed 21 offline checks and 108 branch-preview checks against the active Stage 1 backend. Success layouts for accounts and tokens still use synthetic responses.
+- Next steps are operator visual review in the branch preview and separate authorization for push, merge and deployment. Protected media playback and live administrator mutations remain open.
+
+## 2026-12-11 - Audit the Cult UI dashboard against Stage 1
+
+- Audited the branch preview against the running Stage 1 backend using tester-army/e2e. Ran 76 read-side checks and 2 guarded write checks at desktop, tablet and phone widths, including targeted 320 CSS px checks.
+- Recorded 18 findings and 115 screenshots in the worktree-local report at e2e/.e2e/ui-ux-audit/REPORT.md. The highest priorities are shared overlay stacking, focus restoration, queue column visibility, phone run identity, and completed-result reflow.
+- In the existing throwaway project, one blank Studio draft was created, renamed and reloaded successfully. Draft count changed from 482 to 483. The one-day write-scope credential is local. Provider calls, runs, renders and billing remained outside the audit.
+- Accounts, Proxies and token management success views used substitute responses because the live read scope was refused. Protected playback and actual administrator sessions remain unverified.
+
 ## 2026-12-11 - Rebuild dashboard surfaces and controls on Cult UI
 
 - Rebuilt the dashboard shell with a dedicated desktop rail, a shared graphite palette, and a Halo queue and run detail. Applied the same system to Studio documents, editor tools, approval and render states, the asset library, and remaining workspace routes.

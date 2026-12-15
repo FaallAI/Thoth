@@ -27,7 +27,7 @@ export function RunTray({ projects }: { projects: Project[] }) {
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger
         aria-label={summary}
-        className="flex h-10 items-center gap-2 rounded-md bg-surface px-3 text-sm text-ink hover:bg-raised"
+        className="flex h-10 items-center gap-2 rounded-md bg-surface px-3 text-sm text-ink hover:bg-raised max-[360px]:gap-1 max-[360px]:px-2"
       >
         <span aria-hidden="true" className={cn("size-2 rounded-full", running > 0 ? "animate-pulse bg-status-running" : "bg-status-waiting")} />
         <span className="max-sm:hidden">{summary}</span>

@@ -15,14 +15,16 @@ const KNOWN = new Set(["token_limit", "user_required", "insufficient_scope"]);
 const FIELD = "h-11 w-full rounded-md border border-hairline bg-well px-3 text-sm text-ink";
 
 function message(failure: unknown): MessageKey {
-  return failure instanceof AuthRequestError && failure.code && KNOWN.has(failure.code)
-    ? (`tokens.error.${failure.code}` as MessageKey)
-    : "tokens.error.load";
+  if (failure instanceof AuthRequestError) {
+    if (failure.code && KNOWN.has(failure.code)) return `tokens.error.${failure.code}` as MessageKey;
+    if (failure.status === 401 || failure.status === 403) return "tokens.error.insufficient_scope";
+  }
+  return "tokens.error.load";
 }
 
 export function TokensPage({ client = authClient }: { client?: TokensClient }) {
   const { t, day } = useLocale();
-  const [tokens, setTokens] = useState<TokenView[]>([]);
+  const [tokens, setTokens] = useState<TokenView[] | null>(null);
   const [error, setError] = useState<MessageKey | null>(null);
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
@@ -31,7 +33,11 @@ export function TokensPage({ client = authClient }: { client?: TokensClient }) {
   const [created, setCreated] = useState<CreatedToken | null>(null);
   const [revoking, setRevoking] = useState<TokenView | null>(null);
 
-  const load = () => client.listTokens().then(setTokens, (failure) => setError(message(failure)));
+  const accessBlocked = error === "tokens.error.user_required" || error === "tokens.error.insufficient_scope";
+  const load = () => client.listTokens().then(
+    (entries) => { setError(null); setTokens(entries); },
+    (failure) => setError(message(failure)),
+  );
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -70,22 +76,22 @@ export function TokensPage({ client = authClient }: { client?: TokensClient }) {
           <h2 className="text-base font-semibold text-ink">{t("page.tokens")}</h2>
           <p className="text-sm text-muted-ink">{t("settings.tokensHint")}</p>
         </div>
-        <Button variant="secondary" size="lg" onClick={() => setCreating(true)}>
+        {tokens !== null && !accessBlocked && <Button variant="secondary" size="lg" onClick={() => setCreating(true)}>
           {t("tokens.create")}
-        </Button>
+        </Button>}
       </div>
       {error && !creating && (
         <p role="alert" className="text-sm text-status-failed">
           {t(error)}
         </p>
       )}
-      <CultTable className="w-full border-collapse text-left text-sm">
+      {tokens && tokens.length > 0 && !accessBlocked && <CultTable className="tokens-list w-full border-collapse text-left text-sm">
         <thead>
           <tr className="border-b border-hairline text-[13px] text-muted-ink">
             <th className="py-3 pl-3 font-medium">{t("tokens.col.name")}</th>
-            <th className="py-3 font-medium max-md:hidden">{t("tokens.col.access")}</th>
-            <th className="py-3 font-medium max-md:hidden">{t("tokens.col.lastUsed")}</th>
-            <th className="py-3 font-medium max-md:hidden">{t("tokens.col.expires")}</th>
+            <th className="py-3 font-medium">{t("tokens.col.access")}</th>
+            <th className="py-3 font-medium">{t("tokens.col.lastUsed")}</th>
+            <th className="py-3 font-medium">{t("tokens.col.expires")}</th>
             <th className="py-3 pr-3" />
           </tr>
         </thead>
@@ -96,9 +102,9 @@ export function TokensPage({ client = authClient }: { client?: TokensClient }) {
                 <p className="text-ink">{token.name}</p>
                 <p className="font-mono text-xs text-faint">{`${token.prefix}…`}</p>
               </td>
-              <td className="py-3 text-ink max-md:hidden">{t(`tokens.${token.scope}` as MessageKey)}</td>
-              <td className="py-3 text-ink max-md:hidden">{token.last_used_at ? day(token.last_used_at) : t("tokens.never")}</td>
-              <td className="py-3 text-ink max-md:hidden">{day(token.expires_at)}</td>
+              <td className="py-3 text-ink"><span aria-hidden="true" className="block text-xs text-muted-ink md:hidden">{t("tokens.col.access")}</span>{t(`tokens.${token.scope}` as MessageKey)}</td>
+              <td className="py-3 text-ink"><span aria-hidden="true" className="block text-xs text-muted-ink md:hidden">{t("tokens.col.lastUsed")}</span>{token.last_used_at ? day(token.last_used_at) : t("tokens.never")}</td>
+              <td className="py-3 text-ink"><span aria-hidden="true" className="block text-xs text-muted-ink md:hidden">{t("tokens.col.expires")}</span>{day(token.expires_at)}</td>
               <td className="py-3 pr-3 text-right">
                 <Button variant="ghost" aria-label={t("tokens.revokeLabel", { name: token.name })} className="text-status-failed" onClick={() => setRevoking(token)}>
                   {t("tokens.revoke")}
@@ -107,14 +113,14 @@ export function TokensPage({ client = authClient }: { client?: TokensClient }) {
             </tr>
           ))}
         </tbody>
-      </CultTable>
-      {!tokens.length && !error && <p className="text-sm text-muted-ink">{t("tokens.empty")}</p>}
+      </CultTable>}
+      {tokens?.length === 0 && !error && <p className="text-sm text-muted-ink">{t("tokens.empty")}</p>}
 
       <ConfirmDialog
         open={revoking !== null}
         onOpenChange={(open) => !open && setRevoking(null)}
         title={t("tokens.revokeTitle", { name: revoking?.name ?? "" })}
-        description={t("tokens.revokeBody")}
+        description={t("tokens.revokeBody", { prefix: revoking?.prefix ?? "" })}
         confirmLabel={t("tokens.revoke")}
         cancelLabel={t("tokens.keep")}
         danger

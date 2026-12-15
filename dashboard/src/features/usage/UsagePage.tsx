@@ -21,7 +21,7 @@ function monthDays(month: string, days: UsageView["days"], pick: (day: UsageDay)
 
 /** Hand-drawn SVG bars (no chart library, restyle R4): the last day shown is the brightest. */
 function Bars({ title, days, total }: { title: string; days: Day[]; total: string }) {
-  const { t } = useLocale();
+  const { t, number } = useLocale();
   const top = Math.max(1, ...days.map((item) => item.value));
   const width = 100 / Math.max(days.length, 1);
   const ticks = days.filter((_, index) => index === 0 || index === days.length - 1 || (index + 1) % 7 === 0);
@@ -60,6 +60,20 @@ function Bars({ title, days, total }: { title: string; days: Day[]; total: strin
           </span>
         ))}
       </div>
+      <details className="border-t border-hairline pt-2 text-sm">
+        <summary className="cursor-pointer py-1 text-muted-ink hover:text-ink">{t("usage.dailyDetails")}</summary>
+        <CultTable className="mt-2 w-full text-left" aria-label={title}>
+          <thead>
+            <tr>
+              <th scope="col" className="pb-1 font-medium">{t("usage.day")}</th>
+              <th scope="col" className="pb-1 font-medium">{t("usage.count")}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-hairline font-mono text-muted-ink">
+            {days.map(({ day, value }) => <tr key={day}><td className="py-1">{number(day)}</td><td>{number(value)}</td></tr>)}
+          </tbody>
+        </CultTable>
+      </details>
     </figure>
   );
 }

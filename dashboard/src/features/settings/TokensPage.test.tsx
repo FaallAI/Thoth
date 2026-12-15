@@ -75,4 +75,5 @@ test("the limit and a missing account are explained", async () => {
   service.listTokens.mockImplementation(async () => { throw new AuthRequestError(403, "user_required"); });
   inLocale(<TokensPage client={service} />);
   expect(await screen.findByText("Developer tokens belong to a signed-in account.")).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Create token" })).toBeNull();
 });

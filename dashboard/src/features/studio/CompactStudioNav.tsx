@@ -1,4 +1,5 @@
 import { CultButton } from "@/components/ui/cult-controls";
+import { useLocale } from "@/lib/locale";
 import type { StudioEditPane } from "./studio_viewport";
 
 type CompactStudioNavProps = {
@@ -8,8 +9,9 @@ type CompactStudioNavProps = {
 };
 
 export function CompactStudioNav({ panes, selected, onSelect }: CompactStudioNavProps) {
+  const { t } = useLocale();
   return (
-    <nav aria-label="Studio panes" className="flex flex-wrap gap-1 border-b border-border bg-card px-2 py-1">
+    <nav aria-label={t("studio.pane.navigation")} className="flex flex-wrap gap-1 border-b border-border bg-card px-2 py-1">
       {panes.map((pane) => (
         <CultButton
           key={pane.id}

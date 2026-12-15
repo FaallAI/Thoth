@@ -90,3 +90,60 @@ test('the skip link moves focus and a missing asset retains its row', async ({ a
     expect(await browser.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
   }
 });
+
+test('queue overlays cover filters and restore keyboard focus', async ({ app, browser, screen }) => {
+  await app.open('/workflows');
+  await expect(screen.getByRole('link', 'A morning at the harbor')).toBeVisible();
+  const phone = await browser.evaluate(() => innerWidth < 600);
+  const label = phone ? 'Run baru' : 'New run';
+  await screen.getByRole('button', label).tap();
+  await expect(screen.getByRole('dialog')).toBeVisible();
+
+  expect(await browser.evaluate(() => {
+    const dialog = document.querySelector('[role="dialog"]')!;
+    const box = dialog.getBoundingClientRect();
+    const hits = Array.from(document.querySelectorAll('main [role="radio"]')).flatMap((radio) => {
+      const rect = radio.getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height / 2;
+      return x > box.left && x < box.right && y > box.top && y < box.bottom
+        ? [dialog.contains(document.elementFromPoint(x, y))]
+        : [];
+    });
+    return hits.length > 0 && hits.every(Boolean);
+  })).toBe(true);
+
+  for (const key of ['Tab', 'Shift+Tab']) {
+    await browser.keyboard.press(key);
+    expect(await browser.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]')))).toBe(true);
+  }
+  await browser.keyboard.press('Escape');
+  await expect.poll(() => browser.evaluate(() => document.activeElement?.textContent?.trim())).toBe(label);
+  await app.screenshot('queue-after-closing');
+});
+
+test('long run titles and completed comments fit the work area', async ({ app, browser, screen }) => {
+  await app.open('/workflows');
+  await expect(screen.getByRole('link', 'A morning at the harbor')).toBeVisible();
+  const phone = await browser.evaluate(() => innerWidth < 600);
+  if (!phone) {
+    expect(await browser.evaluate(() => {
+      const container = document.querySelector('.run-list')!;
+      return container.scrollWidth - container.clientWidth;
+    })).toBeLessThanOrEqual(1);
+  }
+  await app.open('/workflows/run-2');
+  await expect(screen.getByRole('heading', /^https:\/\/example\.com\/archives/)).toBeVisible();
+  if (phone) {
+    expect(await browser.evaluate(() => {
+      const heading = document.querySelector('.run-detail-summary h2')!;
+      return heading.scrollWidth - heading.clientWidth;
+    })).toBeLessThanOrEqual(1);
+    await browser.setViewport({ width: 320, height: 720 });
+  }
+
+  await app.open('/workflows/run-0');
+  await expect(screen.getByText('@morning_rail_reader_with_a_long_handle')).toBeVisible();
+  expect(await browser.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  await app.screenshot('result-reflow');
+});

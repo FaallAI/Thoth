@@ -231,7 +231,7 @@ export function AssetLibrary({
                   {onAdd ? (
                     <CultButton
                       type="button"
-                      className={action}
+                      className={`${action} min-h-7`}
                       aria-label={t("studio.assets.addNamed", { label: name })}
                       onClick={() => onAdd(asset)}
                     >
@@ -240,7 +240,7 @@ export function AssetLibrary({
                   ) : null}
                   <CultButton
                     type="button"
-                    className={action}
+                    className={`${action} min-h-7`}
                     aria-label={t("studio.assets.previewNamed", { label: name })}
                     onClick={() => preview(asset.asset_id)}
                   >

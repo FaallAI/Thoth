@@ -92,7 +92,11 @@ export function StyleWorkshop({ client = templatesClient, canWrite, templateId, 
         <WorkshopChat client={client} canWrite={canWrite} templateId={templateId} run={run} onRun={(next) => (setRun(next), refreshHistory())} />
         <div className="flex flex-col gap-4">
           <h3 className="text-sm font-semibold text-ink">{t("workshop.preview")}</h3>
-          <Preview modules={run?.preview} />
+          {run?.preview && Object.keys(run.preview).length > 0 ? (
+            <Preview modules={run.preview} />
+          ) : (
+            <p className="rounded-xl border border-hairline bg-surface p-5 text-sm text-muted-ink">{t("workshop.preview.empty")}</p>
+          )}
           {/* Each probe or approval saves a revision, which would end a working run on a conflict. */}
           {template?.editable && <SlotReview template={template} client={client} canWrite={canWrite && status !== "running"} onChanged={setTemplate} />}
           {template?.editable && canWrite && status === "running" && Object.keys(template.slots ?? {}).length > 0 && (

@@ -1,4 +1,6 @@
 /* Dashboard composition and compact variants for the Cult UI surfaces. */
+/* Keep workspace z-indices below overlays portaled to the document body. */
+#root { isolation: isolate; }
 .cult-action {
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
 }
@@ -117,7 +119,14 @@
 }
 @media (max-width: 767px) {
   .queue-panel { border: 0; background: transparent; padding: 0; }
+  .run-detail-summary { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+  .run-detail-actions { grid-column: 1 / -1; }
   .workspace-heading { padding-bottom: 1rem; }
+}
+@media (width < 360px) {
+  .workspace-bar { gap: .45rem; padding-inline: .625rem; }
+  .workspace-bar .workspace-actions { gap: .375rem; }
+  .workspace-bar .workspace-wordmark { gap: .375rem; font-size: 1rem; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .cult-skeleton { animation: cult-loading 1.8s linear infinite; }

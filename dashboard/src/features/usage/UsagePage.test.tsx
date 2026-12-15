@@ -41,6 +41,9 @@ test("the bars hold every day of the month so far, zeros included", async () => 
   const chart = await screen.findByRole("img", { name: /^Workflows completed:/ });
   expect(chart.getAttribute("aria-label")).toBe("Workflows completed: 1: 0, 2: 0, 3: 3, 4: 0, 5: 1, 6: 0");
   expect(chart.querySelectorAll("rect")).toHaveLength(6);
+  const detail = chart.closest("figure")!.querySelector("details");
+  expect(detail?.querySelector("summary")?.textContent).toBe("Daily values");
+  expect(detail?.querySelectorAll("tbody tr")).toHaveLength(6);
 });
 
 test("the operator's workspace has no daily limit", async () => {

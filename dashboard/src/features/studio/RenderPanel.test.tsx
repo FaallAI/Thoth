@@ -1384,6 +1384,13 @@ describe("phone monitoring", () => {
     );
   }
 
+  test("the empty phone state explains where new renders will appear", async () => {
+    monitor(makeClient([]));
+    await settle();
+    expect(screen.getByText("Renders started on a wider screen will appear here.")).toBeDefined();
+    expect(screen.queryByText("Start a render from the saved version when you are ready.")).toBeNull();
+  });
+
   test("a running render shows status and progress with no mutation control, even after polling", async () => {
     jest.useFakeTimers();
     const running = job({ status: "rendering", progress_percent: 42 } as Partial<RenderJob>);

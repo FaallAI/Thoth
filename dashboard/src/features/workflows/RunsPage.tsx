@@ -103,7 +103,7 @@ function RunRow({
             <Link
               to={`/workflows/${encodeURIComponent(run.workflow_id)}`}
               title={title}
-              className="block max-w-[52ch] truncate text-[15px] text-ink group-hover:underline after:absolute after:inset-0 max-md:max-w-[40vw]"
+              className="block truncate text-[15px] text-ink group-hover:underline after:absolute after:inset-0"
             >
               {title}
             </Link>
@@ -123,7 +123,7 @@ function RunRow({
         <PlatformIcon platform={run.source.platform} label />
       </td>
       {allProjects && (
-        <td className="relative z-10 py-3 pr-4 text-sm text-ink max-lg:hidden">
+        <td className="relative z-10 py-3 pr-4 text-sm text-ink [overflow-wrap:anywhere] max-lg:hidden">
           {project ? (
             project.name
           ) : (
@@ -131,7 +131,7 @@ function RunRow({
               aria-label={t("runs.row.moveLabel", { name: title })}
               defaultValue=""
               onChange={(event) => event.target.value && onMove(run.workflow_id, event.target.value)}
-              className="h-8 rounded-md border border-hairline bg-well px-2 text-sm text-muted-ink"
+              className="h-8 max-w-full rounded-md border border-hairline bg-well px-2 text-sm text-muted-ink"
             >
               <option value="">{t("runs.row.move")}</option>
               {projects.map((item) => (
@@ -143,7 +143,7 @@ function RunRow({
           )}
         </td>
       )}
-      <td className="py-3 pr-4 max-md:hidden">{stages.length > 0 && <SegmentedStageBar stages={stages} />}</td>
+      <td className="py-3 pr-4 max-md:hidden">{stages.length > 0 && <SegmentedStageBar stages={stages} className="flex w-full [&>span]:w-auto [&>span]:flex-1" />}</td>
       <td className="py-3 pr-4 text-sm whitespace-nowrap text-ink max-md:hidden">{day(run.created_at)}</td>
       <td className="py-3 pr-3 font-mono text-[13px] text-ink max-md:hidden">
         {run.status === "awaiting_approval" ? "–" : formatClock(seconds)}
@@ -175,6 +175,7 @@ export function RunsPage({
   const [next, setNext] = useState<string | null>(null);
   const [metrics, setMetrics] = useState<RunMetrics | null>(null);
   const [error, setError] = useState<"load" | "move" | null>(null);
+  const newRunButton = useRef<HTMLButtonElement>(null);
   const [dialog, setDialog] = useState<{ open: boolean; url: string }>({ open: false, url: "" });
   const [reload, setReload] = useState(0);
   const allProjects = projectId === ALL_PROJECTS;
@@ -299,7 +300,7 @@ export function RunsPage({
     <div className="production-desk">
       <PageActions>
         {!inlineCreate && (
-          <Button size="lg" icon={<Plus aria-hidden="true" />} onClick={() => setDialog({ open: true, url: "" })} disabled={!canCreate}>
+          <Button ref={newRunButton} size="lg" icon={<Plus aria-hidden="true" />} onClick={() => setDialog({ open: true, url: "" })} disabled={!canCreate}>
             {t("runs.new")}
           </Button>
         )}
@@ -308,6 +309,7 @@ export function RunsPage({
         client={client}
         open={dialog.open}
         initialUrl={dialog.url}
+        finalFocus={newRunButton}
         onOpenChange={(open) => setDialog((current) => ({ ...current, open }))}
         projectId={projectId}
         projects={projects}
@@ -334,17 +336,21 @@ export function RunsPage({
             ...PLATFORMS.map((value) => ({ value, label: PLATFORM_NAMES[value] })),
           ]}
         />
-        <form onSubmit={search} className="run-search" role="search">
+        <form onSubmit={search} className="run-search flex items-center gap-2" role="search">
           <TextField
             type="search"
             aria-label={t("runs.filter.search")}
             placeholder={t("runs.filter.search")}
-            prefix={<Search aria-hidden="true" />}
             value={draft}
             maxLength={100}
             onChange={(event) => setDraft(event.target.value)}
-            onBlur={() => draft.trim() !== q && setFilter("q", draft.trim())}
+            onBlur={(event) => {
+              if (!event.currentTarget.form?.contains(event.relatedTarget) && draft.trim() !== q) setFilter("q", draft.trim());
+            }}
           />
+          <Button type="submit" variant="secondary" size="icon-lg" aria-label={t("runs.filter.submit")} title={t("runs.filter.submit")}>
+            <Search aria-hidden="true" />
+          </Button>
         </form>
         {/* A filtered empty result carries its own reset; one on screen at a time. */}
         {filtered && runs?.length !== 0 && (
@@ -395,25 +401,25 @@ export function RunsPage({
                 }}
               >
                 <TextField name="url" type="url" aria-label={t("newRun.link")} placeholder={t("newRun.placeholder")} />
-                <Button type="submit" icon={<Plus aria-hidden="true" />}>{t("runs.new")}</Button>
+                <Button ref={newRunButton} type="submit" icon={<Plus aria-hidden="true" />}>{t("runs.new")}</Button>
               </form>
             )}
           />
         ))}
       {runs && runs.length > 0 && (
         <div className="run-list overflow-x-auto">
-          <CultTable className="w-full border-collapse text-left">
+          <CultTable className="w-full table-fixed border-collapse text-left">
             <thead>
               <tr className="border-b border-hairline text-[13px] text-muted-ink">
-                <th className="py-3 pr-4 pl-3 font-medium">{t("runs.col.status")}</th>
+                <th className="w-24 py-3 pr-4 pl-3 font-medium">{t("runs.col.status")}</th>
                 <th className="py-3 pr-4 font-medium">{t("runs.col.post")}</th>
-                <th className="py-3 pr-4 font-medium max-md:hidden">
+                <th className="w-9 py-3 pr-4 font-medium max-md:hidden">
                   <span className="sr-only">{t("runs.col.platform")}</span>
                 </th>
-                {allProjects && <th className="py-3 pr-4 font-medium max-lg:hidden">{t("runs.col.project")}</th>}
-                <th className="py-3 pr-4 font-medium max-md:hidden">{t("runs.col.stage")}</th>
-                <th className="py-3 pr-4 font-medium max-md:hidden">{t("runs.col.started")}</th>
-                <th className="py-3 pr-3 font-medium max-md:hidden">{t("runs.col.duration")}</th>
+                {allProjects && <th className="w-32 py-3 pr-4 font-medium max-lg:hidden">{t("runs.col.project")}</th>}
+                <th className="w-28 py-3 pr-4 font-medium max-md:hidden xl:w-36">{t("runs.col.stage")}</th>
+                <th className="w-32 py-3 pr-4 font-medium max-md:hidden">{t("runs.col.started")}</th>
+                <th className="w-24 py-3 pr-3 font-medium max-md:hidden">{t("runs.col.duration")}</th>
               </tr>
             </thead>
             <tbody className="[&_tr]:relative">

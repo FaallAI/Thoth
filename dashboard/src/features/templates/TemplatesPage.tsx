@@ -3,6 +3,7 @@ import { CultButton, CultInput, CultTextarea, CultNativeSelect } from "@/compone
 // own templates and skills; built-in styles are duplicated, never edited; nothing reaches the
 // gallery without its creator's approval.
 import { useEffect, useState, type ReactNode } from "react";
+import { Link } from "react-router";
 
 import {
   TemplatesRequestError,
@@ -611,21 +612,30 @@ function GalleryTab({ client, me }: { client: TemplatesClient; me: Props["me"] }
   const [requests, setRequests] = useState<GalleryPublishRequest[]>([]);
   const [installed, setInstalled] = useState<Set<string>>(new Set());
   const [error, setError] = useState<MessageKey | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
-    client.listGallery(kind ?? undefined).then(setItems, () => setError("gallery.error.load"));
-  }, [client, kind]);
+    let current = true;
+    void client.listGallery(kind ?? undefined).then(
+      (entries) => { if (current) setItems(entries); },
+      () => { if (current) setLoadFailed(true); },
+    );
+    return () => { current = false; };
+  }, [client, kind, reload]);
   useEffect(() => {
     client.listPublishRequests().then(setRequests, () => setRequests([]));
   }, [client]);
 
+  const resetList = () => { setItems(null); setLoadFailed(false); };
+  const refreshList = () => { resetList(); setReload((value) => value + 1); };
   const pending = requests.filter((request) => request.status === "pending" && request.source_workspace_id === me.workspace_id);
 
   function decide(request: GalleryPublishRequest, decision: "approve" | "decline") {
     void client.decidePublishRequest(request.request_id, decision).then(
       (decided) => {
         setRequests((list) => list.map((entry) => (entry.request_id === decided.request_id ? decided : entry)));
-        if (decided.status === "approved") void client.listGallery(kind ?? undefined).then(setItems, () => undefined);
+        if (decided.status === "approved") refreshList();
       },
       () => setError("gallery.error.decide"),
     );
@@ -653,13 +663,21 @@ function GalleryTab({ client, me }: { client: TemplatesClient; me: Props["me"] }
         aria-label={t("gallery.list")}
         translucent={false}
         value={kind ?? "all"}
-        onValueChange={(value) => setKind(value === "all" ? null : (value as GalleryKind))}
+        onValueChange={(value) => {
+          const next = value === "all" ? null : (value as GalleryKind);
+          if (next !== kind) { resetList(); setKind(next); }
+        }}
         items={KINDS.map((entry) => ({ value: entry.kind ?? "all", label: t(entry.label) }))}
       />
       {error && <Notice>{t(error)}</Notice>}
-      {items === null && !error ? <Skeleton rows={2} /> : items?.length === 0 ? <EmptyState>{t("gallery.empty")}</EmptyState> : (
+      {loadFailed ? (
+        <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-status-failed">
+          {t("gallery.error.load")}
+          <Button variant="secondary" onClick={refreshList}>{t("common.retry")}</Button>
+        </div>
+      ) : items === null ? <Skeleton rows={2} /> : items.length === 0 ? <EmptyState>{t("gallery.empty")}</EmptyState> : (
         <ul aria-label={t("gallery.list")} className="grid gap-3 md:grid-cols-2">
-          {(items ?? []).map((item) => (
+          {items.map((item) => (
             <li key={item.gallery_id} aria-label={item.name} className={row}>
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-base font-semibold text-ink">{item.name}</h3>
@@ -693,12 +711,24 @@ function AdminReview({ client }: { client: TemplatesClient }) {
   const [credits, setCredits] = useState<Record<string, string>>({});
   const [asked, setAsked] = useState<Record<string, GalleryPublishRequest["status"]>>({});
   const [error, setError] = useState<MessageKey | null>(null);
+  const [loadError, setLoadError] = useState<"gallery.error.adminAccess" | "gallery.error.adminLoad" | null>(null);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
-    client.listCandidates().then(setCandidates, () => setError("gallery.error.load"));
-  }, [client]);
+    let current = true;
+    void client.listCandidates().then(
+      (entries) => { if (current) setCandidates(entries); },
+      (failure) => {
+        if (!current) return;
+        const restricted = failure instanceof TemplatesRequestError && (failure.status === 401 || failure.status === 403);
+        setLoadError(restricted ? "gallery.error.adminAccess" : "gallery.error.adminLoad");
+      },
+    );
+    return () => { current = false; };
+  }, [client, reload]);
 
   function request(candidate: GalleryCandidate) {
+    setError(null);
     const credit = (credits[candidate.item_id] ?? "").trim();
     void client.requestPublish({
       kind: candidate.kind,
@@ -707,7 +737,7 @@ function AdminReview({ client }: { client: TemplatesClient }) {
       proposed_credit: credit,
     }).then(
       (made) => setAsked((done) => ({ ...done, [candidate.item_id]: made.status })),
-      (failure) => setError(codeOf(failure) === "style_has_code" ? "gallery.error.styleHasCode" : "gallery.error.load"),
+      (failure) => setError(codeOf(failure) === "style_has_code" ? "gallery.error.styleHasCode" : "gallery.error.adminRequest"),
     );
   }
 
@@ -716,7 +746,16 @@ function AdminReview({ client }: { client: TemplatesClient }) {
       <h3 className="text-base font-semibold text-ink">{t("gallery.admin")}</h3>
       <p className="text-sm text-muted-ink">{t("gallery.admin.body")}</p>
       {error && <Notice>{t(error)}</Notice>}
-      {candidates === null && !error ? <Skeleton rows={2} /> : (candidates ?? []).map((candidate) => (
+      {loadError ? (
+        <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-status-failed">
+          {t(loadError)}
+          {loadError === "gallery.error.adminAccess" ? (
+            <Link className="underline" to="/login?next=%2Ftemplates">{t("signin.back")}</Link>
+          ) : (
+            <Button variant="secondary" onClick={() => { setLoadError(null); setReload((value) => value + 1); }}>{t("common.retry")}</Button>
+          )}
+        </div>
+      ) : candidates === null ? <Skeleton rows={2} /> : candidates.map((candidate) => (
         <div key={`${candidate.kind}:${candidate.source_workspace_id}:${candidate.item_id}`} className="flex flex-wrap items-center gap-2 rounded-md bg-well p-3">
           <Badge>{t(`gallery.kind.${candidate.kind}` as MessageKey)}</Badge>
           <span className="text-sm text-ink">{candidate.name}</span>

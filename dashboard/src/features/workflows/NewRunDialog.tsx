@@ -28,6 +28,7 @@ export function NewRunDialog({
   projectId,
   projects,
   initialUrl = "",
+  finalFocus,
   onStarted,
 }: {
   client: NewRunClient;
@@ -36,6 +37,7 @@ export function NewRunDialog({
   projectId: string | null;
   projects: Project[];
   initialUrl?: string;
+  finalFocus?: React.RefObject<HTMLButtonElement | null>;
   onStarted: (workflowId: string) => void;
 }) {
   const { t } = useLocale();
@@ -107,7 +109,7 @@ export function NewRunDialog({
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 bg-black/60" />
-        <Dialog.Popup className="fixed top-1/2 left-1/2 max-h-[90dvh] w-[min(560px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[10px] bg-raised p-6 shadow-xl">
+        <Dialog.Popup finalFocus={finalFocus} className="fixed top-1/2 left-1/2 max-h-[90dvh] w-[min(560px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[10px] bg-raised p-6 shadow-xl">
           <div className="mb-5 flex items-center justify-between">
             <Dialog.Title className="text-base font-semibold text-ink">{t("newRun.title")}</Dialog.Title>
             <Dialog.Close aria-label={t("common.close")} className="grid size-8 place-items-center rounded-md text-muted-ink hover:bg-surface">

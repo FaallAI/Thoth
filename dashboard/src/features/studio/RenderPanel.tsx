@@ -810,7 +810,7 @@ function RenderSurface({
           <div className="flex flex-col items-center gap-2 rounded-[10px] bg-surface px-6 py-12 text-center">
             <Film aria-hidden="true" className="size-6 text-faint" />
             <p className="font-medium">{t("studio.render.noActive")}</p>
-            <p className="text-sm text-muted-ink">{t("studio.render.noActiveHint")}</p>
+            <p className="text-sm text-muted-ink">{t(monitorOnly ? "studio.render.noActiveMonitorHint" : "studio.render.noActiveHint")}</p>
           </div>
         )}
 

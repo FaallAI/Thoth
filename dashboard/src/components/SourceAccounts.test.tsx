@@ -479,9 +479,11 @@ test("the proxy picker and the countdown stay on narrow screens", async () => {
   render(<SourceAccounts client={fakeClient()} />);
   const select = await screen.findByRole("combobox", { name: "Proxy for Cedar · backup" });
   expect(select.closest("td")!.className).not.toMatch(/max-\w+:hidden/);
-  expect(select.closest("table")!.parentElement!.className).toContain("overflow-x-auto");
+  expect(select.closest("td")?.dataset.label).toBe("Proxy");
+  expect(select.closest("table")?.classList.contains("sa-rotation-table")).toBe(true);
   const clock = within(select.closest("tr")!).getByText(/^\d+:\d\d(:\d\d)?$/);
   expect(clock.className).not.toMatch(/max-\w+:hidden/);
+  expect(clock.getAttribute("data-label")).toBe("Cooldown");
 });
 
 test("the more menu closes on Escape or a click outside, and disabling confirms", async () => {

@@ -117,12 +117,12 @@ export function AccountRow({ account, proxies, budget, now, client, onChanged, n
 
   return <tr className="border-b border-hairline">
     <td className="py-3 pl-3">
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 items-center gap-3">
         <PlatformIcon platform={account.platform} className="size-5 text-ink" />
-        <p className="whitespace-nowrap text-ink">{account.label}</p>
+        <p className="text-ink [overflow-wrap:anywhere]">{account.label}</p>
       </div>
     </td>
-    <td className="py-3">
+    <td data-label={t("sa.col.health")} className="py-3">
       <span className="inline-flex items-center gap-1.5 rounded-full bg-raised px-2.5 py-0.5 text-[13px] whitespace-nowrap text-ink">
         <span aria-hidden="true" className={cn("size-2 rounded-full", STATUS_DOT[account.status])} />
         {t(`sa.status.${account.status}`)}
@@ -130,8 +130,8 @@ export function AccountRow({ account, proxies, budget, now, client, onChanged, n
       {account.proxy_failing && <span className="sa-chip-warn">{t("sa.proxyFailing")}</span>}
       {reason && <p className="mt-1 text-xs text-muted-ink">{reason}{since ? ` · ${since}` : ""}</p>}
     </td>
-    <td className="py-3 font-mono text-[13px] text-status-waiting">{cooling ? formatClock(left) : <span className="text-faint">—</span>}</td>
-    <td className="py-3">
+    <td data-label={t("sa.col.cooldown")} className="py-3 font-mono text-[13px] text-status-waiting">{cooling ? formatClock(left) : <span className="text-faint">—</span>}</td>
+    <td data-label={t("sa.col.proxy")} className="py-3">
       <CultNativeSelect className="sa-proxy-select" aria-label={t("sa.proxyFor", label)} value={proxyId}
         onChange={(event) => (event.target.value === IMPORT ? onImportProxies() : void pickProxy(event.target.value))}>
         <option value="">{t("sa.direct")}</option>
@@ -148,18 +148,18 @@ export function AccountRow({ account, proxies, budget, now, client, onChanged, n
         <option value={IMPORT}>+ {t("px.import")}</option>
       </CultNativeSelect>
     </td>
-    <td className="py-3 max-md:hidden">
+    <td data-label={t("sa.col.leases")} className="py-3">
       <span className="flex items-center gap-2 font-mono text-[13px] whitespace-nowrap text-ink">
         {budget ? `${account.uses_today} / ${budget}` : String(account.uses_today)}
-        {budget > 0 && <span aria-hidden="true" className="h-1 w-14 overflow-hidden rounded-full bg-well">
+        {budget > 0 && <span aria-hidden="true" className="h-1 w-14 min-w-0 overflow-hidden rounded-full bg-well">
           <span className="block h-full rounded-full bg-copper" style={{ width: `${Math.min(100, (100 * account.uses_today) / budget)}%` }} />
         </span>}
       </span>
     </td>
-    <td className={cn("py-3 text-[13px] max-md:hidden", bad ? "text-status-failed" : "text-ink")}>
+    <td data-label={t("sa.col.outcome")} className={cn("py-3 text-[13px]", bad ? "text-status-failed" : "text-ink")}>
       {outcome}{account.last_used_at ? ` · ${day(account.last_used_at)}` : ""}
     </td>
-    <td className="py-3 text-[13px] text-muted-ink max-xl:hidden">
+    <td data-label={t("sa.col.cookies")} className="py-3 text-[13px] text-muted-ink">
       {expiry === null ? t("sa.sessionOnly") : expiry <= 0 ? t("sa.cookiesExpired") : plural("sa.expiresIn", expiry)}
     </td>
     <td className="py-3 pr-3"><div className="sa-row-actions">

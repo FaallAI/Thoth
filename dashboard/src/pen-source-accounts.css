@@ -47,7 +47,7 @@
 .sa-mode-hints { margin: 10px 0 0; font-size: 10px; color: var(--muted-ink); white-space: pre; }
 
 .sa-spacing { display: flex; align-items: center; height: 35px; padding: 0 12px; background: var(--well); border: 1px solid var(--hairline); border-radius: 6px; }
-.sa-spacing [data-slot="input"] { min-height: 0; height: 100%; padding: 0; border: 0; background: transparent; box-shadow: none; font-size: 12px; color: var(--ink); }
+.sa-spacing [data-slot="input"] { flex: 1; min-width: 0; min-height: 0; height: 100%; padding: 0; border: 0; background: transparent; box-shadow: none; font-size: 12px; color: var(--ink); }
 .sa-spacing input[aria-invalid="true"] { color: #e8918f; }
 .sa-spacing span { font-size: 11px; color: var(--muted-ink); }
 
@@ -139,3 +139,19 @@
 .sa-table .sa-rotation-table th { height: auto; padding: 12px; font-family: inherit; font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; background: none; color: var(--muted-ink); }
 .sa-table .sa-rotation-table td { height: auto; padding: 12px; font-size: 13px; color: var(--ink); }
 .sa-table .sa-rotation-table tbody tr:nth-child(even) { background: none; }
+
+@media (width >= 1120px) and (width < 1280px) {
+  .sa-rotation-table th:nth-child(7), .sa-rotation-table td:nth-child(7) { display: none; }
+}
+
+@media (width < 1120px) {
+  .sa-rotation-table, .sa-rotation-table tbody { display: block; }
+  .sa-rotation-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .sa-rotation-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem .8rem; padding-block: .8rem; }
+  .sa-rotation-table tbody td { min-width: 0; padding: 0; overflow-wrap: anywhere; }
+  .sa-rotation-table tbody td:first-child, .sa-rotation-table tbody td:last-child { grid-column: 1 / -1; }
+  .sa-rotation-table td::before { content: attr(data-label); display: block; margin-bottom: .25rem; font: 500 .75rem var(--font-sans); color: var(--muted-ink); }
+  .sa-rotation-table td:not([data-label])::before { display: none; }
+  .sa-rotation-table .sa-proxy-select { width: 100%; }
+  .sa-rotation-table .sa-row-actions { justify-content: flex-end; flex-wrap: wrap; }
+}

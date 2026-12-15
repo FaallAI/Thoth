@@ -102,14 +102,15 @@ export function VerifyPage({
         </label>
         {error && <p id="sign-in-error" role="alert">{t(CODE_ERRORS[error] ?? CODE_ERRORS.unavailable)}</p>}
         {notice && !error && <p role="status">{notice}</p>}
-        {dead ? (
-          <Link to={`/login?next=${encodeURIComponent(next)}`}>{t("signin.back")}</Link>
-        ) : (
+        {!dead && (
           <Button type="submit" disabled={busy || code.length !== 6}>{t("signin.continue")}</Button>
         )}
         <Button type="button" variant="outline" disabled={wait > 0 || dead} onClick={() => void resend()}>
-          {wait > 0 ? t("signin.resendIn", { seconds: wait }) : t("signin.resend")}
+          {wait > 0 && !dead ? t("signin.resendIn", { seconds: wait }) : t("signin.resend")}
         </Button>
+        <Link className="text-center text-sm text-muted-ink underline hover:text-ink" to={`/login?next=${encodeURIComponent(next)}`}>
+          {t("signin.back")}
+        </Link>
       </form>
     </main>
   );

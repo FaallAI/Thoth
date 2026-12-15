@@ -28,6 +28,7 @@ export function CommandPalette({
   onProject: (id: string) => void;
 }) {
   const { locale, setLocale, t } = useLocale();
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -100,7 +101,7 @@ export function CommandPalette({
       >
         <Search aria-hidden="true" className="size-4" />
         <span className="flex-1 truncate text-left">{t("topbar.search")}</span>
-        <kbd className="rounded border border-hairline px-1.5 font-mono text-[11px]">⌘K</kbd>
+        <kbd className="rounded border border-hairline px-1.5 font-mono text-[11px]">{mac ? "⌘K" : "Ctrl+K"}</kbd>
       </CultButton>
       <Dialog.Root open={open} onOpenChange={close}>
         <Dialog.Portal>

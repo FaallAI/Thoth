@@ -121,6 +121,7 @@ test("the verify page signs in with the code and reports a wrong one", async () 
     </MemoryRouter>,
   );
   const user = userEvent.setup();
+  expect(screen.getByRole("link", { name: "Back to sign in" }).getAttribute("href")).toBe("/login?next=%2Fstudio");
   const input = screen.getByLabelText("Code from your email");
   expect(input.getAttribute("autocomplete")).toBe("one-time-code");
   await user.type(input, "000000");
