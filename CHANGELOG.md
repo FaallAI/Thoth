@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-12-15 - Build the dashboard visual parity foundation (Stage 2)
+
+- Replaced the theme with neutral dark surfaces, the copper accent and Inter. Removed Cult UI, `motion` and Geist Sans. Shared buttons, fields, dialogs, menus, badges and empty states now come from one set of primitives.
+- Rebuilt the shell after `app-shell-1`: a 256 px sidebar that folds to a 49 px rail and becomes a drawer below 768 px, the project switcher and account menu inside it, and a 48 px header with the page title, search, activity tray and Inbox.
+- Rebuilt the run page. The plan shows each stage with its outcome and duration, and a waiting stage opens to hold the evidence and the decision. The activity feed follows the newest step until the person scrolls up. A finished run leads with its materials.
+- Corrected four things the old run page got wrong: a failed step was told as done, an expired run claimed an empty result, a run that stopped answering went stale without a word, and a run that could not load offered no way back.
+- The offline e2e suite now runs on eight targets (1440, 1024, 768 and 390 px in English and Indonesian) with ten run states, the shell menus by keyboard, a clean console and no page content under the header. It found intro lines cut off by the header on Assets, Usage and Settings, which are fixed.
+- Verified: 2,209 dashboard tests, `tsc -b`, oxlint with 0 errors, the app and preview frame builds, and 152 of 152 offline browser tests. Card, header, row and footer sizes were measured against `app-shell-1` and `agent-activity-1`, `-2` and `-5`. The e2e MCP server did not connect, so no live check was made. The Python suite was not run because no Python changed.
+- Next steps: the operator looks at Stage 2 and approves Stage 3, the remaining pages one at a time. Push, merge, deploy and live checks keep their separate gates. Carried forward: Studio styles that match English labels only, untranslated Studio strings, the missing Retry on failed page loads, and `design/previews/` left uncommitted.
+
 ## 2026-12-15 - Plan the dashboard visual parity restyle
 
 - Wrote the design and the implementation plan for restyling the dashboard with the block replicas of the Visual Parity repository. The operator chose to work on `design/dashboard-ui-v2`, so its behaviour fixes carry over. No product code changed.
