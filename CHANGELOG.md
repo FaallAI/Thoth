@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-12-16 - Redesign the Studio editor and finish the visual parity check (Stages 3b and 4)
+
+- The operator asked for the Studio editor and the style workshop to be redesigned too, and for the pages to sit closer to the Visual Parity blocks. Both are done; the design is in §13 of the visual parity spec.
+- Shell and pages: the sidebar groups Work and Manage, the header is a breadcrumb, and each page carries its own title. Billing, Settings, Accounts, Inbox and the run page use framed panels. Assets is a file table with sortable columns. It shows no file size, because the API sends none.
+- Studio editor: a two-bar header, Materials and Script as tabs on the left, Inspector and Assist as tabs on the right, and panels that fold at every desktop width. Review and Render use the same frames. Two stylesheets became one, keyed on classes instead of English labels.
+- Style workshop: the brief and the activity on the left, the preview, code slots and earlier runs on the right. A style that cannot be loaded says so and offers a retry.
+- Fixed on the way: header menus did not close with Escape; the preview covered the review panel on tablets and phones; the editor scrolled sideways at 320 px; faded review comments had too little contrast (3.2:1); a draft without a narration showed two copper buttons; "1 beats" in the narration state.
+- Correction to the Stage 3 entry: it said the Studio editor has no offline fixtures. A small one, `/studio/demo/harbor`, already existed. There is now a full draft, `/studio/demo/desk`, with seven states, and fixtures for the workshop.
+- Checked on 24 page states, at 1440 px in both languages and 390 px in English: text contrast meets WCAG AA, every control has a name, focus is always visible and moves in order (the walk stops after 45 stops, so the long Accounts page and the desktop editor were not walked to the end), nothing moves under reduced motion on the phone target, and no page scrolls sideways at 200% zoom or 320 px.
+- Screenshots of the pages, main dialogs and states were looked at at 1440, 1024, 768 and 390 px. Each of the 12 adapted blocks was compared with its original once more.
+- Verified: 2,234 dashboard tests, `tsc -b`, oxlint with 0 errors, the app and preview frame build, 200 of 200 offline browser tests, `make lint`, and the full Python suite (5,866 passed, 263 skipped; the Postgres and MinIO targets were not run).
+- Not run: the e2e MCP server did not connect, so its mouse and keyboard walk of every menu, dialog and form is not done. The offline suite covers the shell menus, the account menu, the editor menu and the editor tabs by keyboard. The live and write suites were not run; their selectors were updated for the new layout.
+- Known gaps: Render says "No active render" when a render is already running as the page opens, as before this work. On phones the workshop breadcrumb shows only "Templates". Some server texts are English only. A failed token creation uses the copy of a failed load. A sign-in server that answers with an error still reads as "not configured".
+- Next steps: the operator looks at the result. Push, pull request, merge, deploy and the live audit each need their own approval.
+
 ## 2026-12-15 - Restyle every dashboard page (Stage 3)
 
 - Runs: the metrics are one row above a full-width table, rows become cards on phones, and the New run dialog says what a start does and names the platform inside the link field. Runs, Studio documents and Assets share one filter bar.

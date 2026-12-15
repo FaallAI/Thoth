@@ -48,23 +48,19 @@ This is the single design reference for the dashboard. The `.pen` designs are ma
 | `/workflows` | Runs: list, filters, start a run | redesign |
 | `/workflows/:id` | Run detail: live progress, approval, results, Open in Studio | redesign (the core of this document) |
 | `/inbox` *(new)* | Decisions waiting: approvals, failed runs, expiring accounts | new |
-| `/studio`, `/studio/:project/:doc` | Studio documents and editor | keep; restyle the shell only |
+| `/studio`, `/studio/:project/:doc` | Studio documents and editor | redesigned as framed panels (§13.1, 2026-12-16) |
 | `/accounts`, `/accounts/proxies` | Source accounts and proxies (admin) | restyle |
 | `/usage`, `/billing`, `/settings/tokens` | Workspace management | design (none in the `.pen` file today) |
 | `/login`, `/login/verify` | Sign-in (Google or GitHub, emailed code) | design |
 
 **Navigation:**
 - **Sidebar**, top to bottom:
-  - Runs (with a live count of running runs);
-  - Inbox (with a count of pending decisions);
-  - Studio;
-  - a divider;
-  - Usage;
-  - Billing;
-  - Accounts (admin only);
-  - Settings.
+  - **Work:** Runs, Inbox (with a count of pending decisions), Studio, Assets, Templates;
+  - **Manage:** Usage, Billing, Accounts (admin only);
+  - Settings, on its own at the bottom.
 - **Sidebar, above and below the list:** the project switcher at the top, the account menu at the bottom (account, language switch §12.1, sign out).
-- **Top bar:** the page title, then global search (⌘K), the **run tray** (a small live indicator, see §7.6) and the inbox bell.
+- **Top bar:** a breadcrumb (the group, then the page), then global search (⌘K), the **run tray** (a small live indicator, see §7.6) and the inbox bell.
+- **Page head:** the page itself carries its title and one line on what it is for. Reading pages (Inbox, Billing, Settings) use a 768 px column.
 - **Project scope:** runs and Studio documents belong to the selected project. The inbox and the run tray span every project in the workspace, showing each item's project name.
 
 ## 5. Visual language
@@ -127,6 +123,7 @@ No text is smaller than 12 px.
   - 14 for cards, dialogs and sheets;
   - pills fully round.
   - No radius on table rows.
+- **Frames:** a group of rows is a `Panel` (`components/Panel.tsx`): a header strip, a bordered body and an optional footer for the totals or the action. Several related cards sit in one `Tray`. A frame is never put inside another frame of the same kind.
 - **Elevation:** surfaces are separated by tone and a hairline (`bg`, `surface`, `raised`), not shadows. Only dialogs and popovers get one soft shadow.
 - **Motion:**
   - 150 ms ease-out for hover and expand;
@@ -434,11 +431,18 @@ Studio turns a Content Set, or later an auto-draft, into a video.
 |---|---|---|
 | **Story** | Beat-based and Content-Set-aware: Materials on the left, the 9:16 preview with a safe-zone toggle, the beat strip below (Hook · Main · Evidence · Reactions · Footage · Outro), and a context inspector on the right (timing, position preset, motion, emphasis) | The draft came from Open in Studio |
 | **Script** | The narration as one paragraph per beat. Editing a line marks its beat "Voice out of date"; re-voicing runs per beat; captions follow the word timings; figures are inline name tokens | The draft came from auto-draft |
-| **Timeline** | The precise multitrack editor over the v2 tracks (`main_video`, `b_roll`, `overlay`, `caption`, `narration`, `music`, `sfx`): thumbnails, waveforms, zoom, snap, canvas handles on the preview, and the issues bar | Opened on demand; desktop only |
+| **Timeline** | The precise multitrack editor over the v2 tracks (`main_video`, `b_roll`, `overlay`, `caption`, `narration`, `music`, `sfx`): thumbnails, waveforms, zoom, snap, canvas handles on the preview, and the issues bar | Opened on demand; view-only below 1024 px (§13.5) |
 
 - **Destinations** stay Edit · Review · Render.
 - **Prompt Lab** leaves the Studio navigation for a project-level "Presets & prompts" page, together with the auto-draft presets.
 - **Assist** (AI proposals) is a toggle in Edit with the `purple` accent: a proposal at the selection, "Apply" or "Dismiss".
+
+**Editor layout (2026-12-16):**
+- **Header, two bars:** the document (back, title, save state, undo, style, narration, menu, main action), then the jobs and the Story or Timeline switch. Below 1024 px each bar is 52 px high.
+- **Side panels are tabs:** Materials and Script on the left; Inspector and Assist on the right; Draft assets and Library in Timeline. Both sides fold at every desktop width.
+- **One copper action per job:** Request review in Edit, the decision in Review, the render in Render.
+- **Escape** closes an open header menu and gives the focus back to its button.
+- `features/studio/studio.css` is the only Studio stylesheet. It is keyed on classes, never on a visible label, so it works in both languages.
 
 ### 13.2 Evidence and what can be edited
 
