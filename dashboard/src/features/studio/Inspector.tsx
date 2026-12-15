@@ -1,4 +1,4 @@
-import { HaloField, HaloFieldLabel } from "@/components/ui/halo-field";
+import { Label } from "@/components/ui/label";
 import { PlainButton, PlainInput, PlainTextarea, PlainSelect } from "@/components/ui/plain";
 import { useId, useState, type ReactNode } from "react";
 
@@ -62,8 +62,8 @@ export function Inspector({
       </h2> : <div className="studio-inspector-heading"><div><span>Scene {String(sceneIndex + 1).padStart(2, "0")} / {String(sceneCount).padStart(2, "0")}</span><h2 className="line-clamp-2 break-words" title={clip?.heading || undefined}>{clip?.heading || `Scene ${sceneIndex + 1}`}</h2>{clip ? <PlainButton type="button" className="mt-1 text-xs text-copper hover:underline focus-visible:outline-2 focus-visible:outline-copper" onClick={() => document.getElementById(headingId)?.focus()}>{t("studio.inspector.editHeading")}</PlainButton> : null}</div><small>{scene ? formatSceneSeconds(scene.duration_in_frames, fps) : "—"}s</small></div>}
       {scene ? (
         <div className="mt-4 space-y-5">
-          <HaloField>
-            <HaloFieldLabel htmlFor={headingId} className="text-sm font-medium">{t("studio.scene.heading")}</HaloFieldLabel>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={headingId} className="text-sm font-medium">{t("studio.scene.heading")}</Label>
             <PlainInput
               id={headingId}
               className={fieldClass}
@@ -80,9 +80,9 @@ export function Inspector({
                 {t("studio.scene.headingRequired")}
               </p>
             )}
-          </HaloField>
+          </div>
           <div>
-            <HaloFieldLabel htmlFor={bodyId} className="text-sm font-medium">{t("studio.scene.body")}</HaloFieldLabel>
+            <Label htmlFor={bodyId} className="text-sm font-medium">{t("studio.scene.body")}</Label>
             <PlainTextarea
               id={bodyId}
               className={`${fieldClass} min-h-28 resize-y`}
@@ -98,7 +98,7 @@ export function Inspector({
             <details className="studio-scene-settings" open={sceneIndex === undefined ? true : undefined}>
             <summary>{t("studio.scene.settings")}</summary>
             <div>
-              <HaloFieldLabel htmlFor={ownershipId} className="text-sm font-medium">{t("studio.scene.ownership")}</HaloFieldLabel>
+              <Label htmlFor={ownershipId} className="text-sm font-medium">{t("studio.scene.ownership")}</Label>
               <PlainSelect
                 id={ownershipId}
                 className={fieldClass}

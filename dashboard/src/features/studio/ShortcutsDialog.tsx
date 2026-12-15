@@ -18,7 +18,7 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
   if (!open) return null;
 
   return (
-    <div className="cult-backdrop fixed inset-0 z-50 grid place-items-center bg-bg/70 p-4" onPointerDown={(event) => event.target === event.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4 backdrop-blur-xs" onPointerDown={(event) => event.target === event.currentTarget && onClose()}>
       <div
         ref={panel}
         role="dialog"
@@ -31,7 +31,7 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
           event.stopPropagation();
           onClose();
         }}
-        className="cult-dialog flex max-h-[85vh] w-full max-w-xl flex-col gap-4 overflow-auto rounded-lg border border-hairline bg-raised p-5 outline-none"
+        className="flex max-h-[85vh] w-full max-w-xl flex-col gap-4 overflow-auto rounded-xl bg-popover ring-1 ring-foreground/10 p-5 outline-none"
       >
         <header className="flex items-center justify-between">
           <h2 className="text-sm font-semibold text-ink">{t("studio.shortcuts.title")}</h2>

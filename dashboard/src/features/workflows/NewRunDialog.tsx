@@ -1,7 +1,7 @@
 import { PlainInput, PlainSelect } from "@/components/ui/plain";
 // New run (DESIGN §8.2): the link with its platform detected live, then the options.
-import { Dialog } from "@/components/ui/halo-overlays";
-import { X } from "lucide-react";
+import { FormDialog } from "@/components/FormDialog";
+import { DialogFooter } from "@/components/ui/dialog";
 import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 
 import { PlanLimitError, type ControlPlaneClient, type Project, type StylePreset, type WorkflowRequest } from "@/api/control-plane";
@@ -106,105 +106,94 @@ export function NewRunDialog({
   }
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 bg-black/60" />
-        <Dialog.Popup finalFocus={finalFocus} className="fixed top-1/2 left-1/2 max-h-[90dvh] w-[min(560px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[10px] bg-raised p-6 shadow-xl">
-          <div className="mb-5 flex items-center justify-between">
-            <Dialog.Title className="text-base font-semibold text-ink">{t("newRun.title")}</Dialog.Title>
-            <Dialog.Close aria-label={t("common.close")} className="grid size-8 place-items-center rounded-md text-muted-ink hover:bg-surface">
-              <X className="size-4" />
-            </Dialog.Close>
-          </div>
-          <form className="flex flex-col gap-5" onSubmit={submit}>
-            <div className="flex flex-col gap-2 text-sm text-ink">
-              <label htmlFor="new-run-link">{t("newRun.link")}</label>
-              <span className="relative flex items-center">
-                {platform && (
-                  <span className="absolute left-2 inline-flex items-center gap-1.5 rounded bg-surface px-2 py-1 text-xs text-ink">
-                    <PlatformIcon platform={platform} className="size-3.5" />
-                    {PLATFORM_NAMES[platform]}
-                  </span>
-                )}
-                <PlainInput
-                  id="new-run-link"
-                  autoFocus
-                  type="url"
-                  required
-                  value={url}
-                  onChange={(event) => setUrl(event.target.value)}
-                  placeholder={t("newRun.placeholder")}
-                  aria-invalid={refused || undefined}
-                  aria-describedby={refused ? "new-run-refused" : undefined}
-                  className={`${FIELD} ${platform ? "pl-28" : ""}`}
-                />
+    <FormDialog open={open} onOpenChange={onOpenChange} finalFocus={finalFocus} title={t("newRun.title")}>
+      <form className="flex flex-col gap-5" onSubmit={submit}>
+        <div className="flex flex-col gap-2 text-sm text-ink">
+          <label htmlFor="new-run-link">{t("newRun.link")}</label>
+          <span className="relative flex items-center">
+            {platform && (
+              <span className="absolute left-2 inline-flex items-center gap-1.5 rounded bg-surface px-2 py-1 text-xs text-ink">
+                <PlatformIcon platform={platform} className="size-3.5" />
+                {PLATFORM_NAMES[platform]}
               </span>
-              {refused && (
-                <span id="new-run-refused" className="text-sm text-status-failed">
-                  {t("newRun.unsupported")}
-                </span>
-              )}
-            </div>
-            {!chosen && (
-              <label className="flex flex-col gap-2 text-sm text-ink">
-                {t("newRun.project")}
-                <PlainSelect required value={target} onChange={(event) => setTarget(event.target.value)} className={FIELD}>
-                  <option value="">{t("newRun.chooseProject")}</option>
-                  {projects.map((project) => (
-                    <option key={project.project_id} value={project.project_id}>
-                      {project.name}
-                    </option>
-                  ))}
-                </PlainSelect>
-              </label>
             )}
-            <div className="grid gap-5 sm:grid-cols-2">
-              <label className="flex flex-col gap-2 text-sm text-ink">
-                {t("newRun.style")}
-                <PlainSelect required value={style} onChange={(event) => setStyle(event.target.value)} className={FIELD}>
-                  {styles.map((preset) => (
-                    <option key={preset.preset_id} value={preset.preset_id}>
-                      {preset.label}
-                    </option>
-                  ))}
-                </PlainSelect>
-              </label>
-              <label className="flex flex-col gap-2 text-sm text-ink">
-                {t("newRun.language")}
-                <PlainSelect value={language} onChange={(event) => setLanguage(event.target.value)} className={FIELD}>
-                  {[...LOCALES].reverse().map((option) => (
-                    <option key={option} value={option}>
-                      {t(`language.${option}`)}
-                    </option>
-                  ))}
-                </PlainSelect>
-              </label>
-            </div>
-            <label className="flex items-start gap-3 text-sm text-ink">
-              <PlainInput type="checkbox" checked={review} onChange={(event) => setReview(event.target.checked)} className="mt-0.5 size-4 accent-copper" />
-              <span>
-                {t("newRun.review")}
-                <span className="block text-muted-ink">{t("newRun.reviewHint")}</span>
-              </span>
-            </label>
-            {error && (
-              <p role="alert" className="text-sm text-status-failed">
-                {t(error === "limit" ? "newRun.limit" : error === "styles" ? "newRun.stylesFailed" : "newRun.failed")}
-                {error === "limit" && (
-                  <a className="ml-2 underline" href="/billing">
-                    {t("newRun.billing")}
-                  </a>
-                )}
-              </p>
+            <PlainInput
+              id="new-run-link"
+              autoFocus
+              type="url"
+              required
+              value={url}
+              onChange={(event) => setUrl(event.target.value)}
+              placeholder={t("newRun.placeholder")}
+              aria-invalid={refused || undefined}
+              aria-describedby={refused ? "new-run-refused" : undefined}
+              className={`${FIELD} ${platform ? "pl-28" : ""}`}
+            />
+          </span>
+          {refused && (
+            <span id="new-run-refused" className="text-sm text-status-failed">
+              {t("newRun.unsupported")}
+            </span>
+          )}
+        </div>
+        {!chosen && (
+          <label className="flex flex-col gap-2 text-sm text-ink">
+            {t("newRun.project")}
+            <PlainSelect required value={target} onChange={(event) => setTarget(event.target.value)} className={FIELD}>
+              <option value="">{t("newRun.chooseProject")}</option>
+              {projects.map((project) => (
+                <option key={project.project_id} value={project.project_id}>
+                  {project.name}
+                </option>
+              ))}
+            </PlainSelect>
+          </label>
+        )}
+        <div className="grid gap-5 sm:grid-cols-2">
+          <label className="flex flex-col gap-2 text-sm text-ink">
+            {t("newRun.style")}
+            <PlainSelect required value={style} onChange={(event) => setStyle(event.target.value)} className={FIELD}>
+              {styles.map((preset) => (
+                <option key={preset.preset_id} value={preset.preset_id}>
+                  {preset.label}
+                </option>
+              ))}
+            </PlainSelect>
+          </label>
+          <label className="flex flex-col gap-2 text-sm text-ink">
+            {t("newRun.language")}
+            <PlainSelect value={language} onChange={(event) => setLanguage(event.target.value)} className={FIELD}>
+              {[...LOCALES].reverse().map((option) => (
+                <option key={option} value={option}>
+                  {t(`language.${option}`)}
+                </option>
+              ))}
+            </PlainSelect>
+          </label>
+        </div>
+        <label className="flex items-start gap-3 text-sm text-ink">
+          <PlainInput type="checkbox" checked={review} onChange={(event) => setReview(event.target.checked)} className="mt-0.5 size-4 accent-copper" />
+          <span>
+            {t("newRun.review")}
+            <span className="block text-muted-ink">{t("newRun.reviewHint")}</span>
+          </span>
+        </label>
+        {error && (
+          <p role="alert" className="text-sm text-status-failed">
+            {t(error === "limit" ? "newRun.limit" : error === "styles" ? "newRun.stylesFailed" : "newRun.failed")}
+            {error === "limit" && (
+              <a className="ml-2 underline" href="/billing">
+                {t("newRun.billing")}
+              </a>
             )}
-            <div className="flex justify-end">
-              <Button type="submit" size="lg" disabled={submitting || !platform || !target || !style}>
-                {t(submitting ? "newRun.starting" : "newRun.start")}
-              </Button>
-            </div>
-          </form>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+          </p>
+        )}
+        <DialogFooter>
+          <Button type="submit" size="lg" disabled={submitting || !platform || !target || !style}>
+            {t(submitting ? "newRun.starting" : "newRun.start")}
+          </Button>
+        </DialogFooter>
+      </form>
+    </FormDialog>
   );
 }

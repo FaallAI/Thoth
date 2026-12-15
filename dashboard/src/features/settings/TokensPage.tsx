@@ -1,7 +1,7 @@
 import { PlainInput, PlainSelect } from "@/components/ui/plain";
 // Developer tokens (DESIGN §8.10): a list, a create dialog that shows the secret once, and revoke.
-import { Dialog } from "@/components/ui/halo-overlays";
-import { X } from "lucide-react";
+import { FormDialog } from "@/components/FormDialog";
+import { DialogClose, DialogFooter } from "@/components/ui/dialog";
 import { useEffect, useState, type SyntheticEvent } from "react";
 
 import { authClient, AuthRequestError, type AuthClient, type CreatedToken, type TokenView } from "@/api/auth";
@@ -127,71 +127,60 @@ export function TokensPage({ client = authClient }: { client?: TokensClient }) {
         onConfirm={() => revoking && void revoke(revoking)}
       />
 
-      <Dialog.Root open={creating} onOpenChange={close}>
-        <Dialog.Portal>
-          <Dialog.Backdrop className="fixed inset-0 bg-black/60" />
-          <Dialog.Popup className="fixed top-1/2 left-1/2 w-[min(520px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 rounded-[10px] bg-raised p-6 shadow-xl">
-            <div className="mb-5 flex items-center justify-between">
-              <Dialog.Title className="text-base font-semibold text-ink">{t(created ? "tokens.new" : "tokens.create")}</Dialog.Title>
-              <Dialog.Close aria-label={t("common.close")} className="grid size-8 place-items-center rounded-md text-muted-ink hover:bg-surface">
-                <X className="size-4" />
-              </Dialog.Close>
+      <FormDialog open={creating} onOpenChange={close} title={t(created ? "tokens.new" : "tokens.create")}>
+        {created ? (
+          <div className="flex flex-col gap-3" aria-live="polite">
+            <label htmlFor="new-token" className="text-sm text-ink">
+              {t("tokens.new")}
+            </label>
+            <div className="flex gap-2">
+              <PlainInput id="new-token" readOnly value={created.secret} onFocus={(event) => event.target.select()} className={`${FIELD} font-mono`} />
+              <Button variant="secondary" size="lg" onClick={() => void navigator.clipboard?.writeText(created.secret)}>
+                {t("tokens.copy")}
+              </Button>
             </div>
-            {created ? (
-              <div className="flex flex-col gap-3" aria-live="polite">
-                <label htmlFor="new-token" className="text-sm text-ink">
-                  {t("tokens.new")}
-                </label>
-                <div className="flex gap-2">
-                  <PlainInput id="new-token" readOnly value={created.secret} onFocus={(event) => event.target.select()} className={`${FIELD} font-mono`} />
-                  <Button variant="secondary" size="lg" onClick={() => void navigator.clipboard?.writeText(created.secret)}>
-                    {t("tokens.copy")}
-                  </Button>
-                </div>
-                <p className="text-sm text-status-waiting">{t("tokens.once")}</p>
-              </div>
-            ) : (
-              <form className="flex flex-col gap-4" onSubmit={(event) => void create(event)}>
-                <label className="flex flex-col gap-2 text-sm text-ink">
-                  {t("tokens.name")}
-                  <PlainInput autoFocus value={name} maxLength={100} onChange={(event) => setName(event.target.value)} className={FIELD} />
-                </label>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <label className="flex flex-col gap-2 text-sm text-ink">
-                    {t("tokens.access")}
-                    <PlainSelect value={scope} onChange={(event) => setScope(event.target.value as typeof scope)} className={FIELD}>
-                      <option value="read">{t("tokens.read")}</option>
-                      <option value="write">{t("tokens.write")}</option>
-                      <option value="admin">{t("tokens.admin")}</option>
-                    </PlainSelect>
-                  </label>
-                  <label className="flex flex-col gap-2 text-sm text-ink">
-                    {t("tokens.expires")}
-                    <PlainSelect value={days} onChange={(event) => setDays(Number(event.target.value))} className={FIELD}>
-                      {[30, 90, 180, 365].map((value) => (
-                        <option key={value} value={value}>
-                          {t("tokens.days", { days: value })}
-                        </option>
-                      ))}
-                    </PlainSelect>
-                  </label>
-                </div>
-                {error && (
-                  <p role="alert" className="text-sm text-status-failed">
-                    {t(error)}
-                  </p>
-                )}
-                <div className="flex justify-end gap-2 border-t border-hairline pt-4">
-                  <Dialog.Close render={<Button variant="ghost" size="lg" />}>{t("common.cancel")}</Dialog.Close>
-                  <Button type="submit" size="lg" disabled={!name.trim()}>
-                    {t("tokens.create")}
-                  </Button>
-                </div>
-              </form>
+            <p className="text-sm text-status-waiting">{t("tokens.once")}</p>
+          </div>
+        ) : (
+          <form className="flex flex-col gap-4" onSubmit={(event) => void create(event)}>
+            <label className="flex flex-col gap-2 text-sm text-ink">
+              {t("tokens.name")}
+              <PlainInput autoFocus value={name} maxLength={100} onChange={(event) => setName(event.target.value)} className={FIELD} />
+            </label>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="flex flex-col gap-2 text-sm text-ink">
+                {t("tokens.access")}
+                <PlainSelect value={scope} onChange={(event) => setScope(event.target.value as typeof scope)} className={FIELD}>
+                  <option value="read">{t("tokens.read")}</option>
+                  <option value="write">{t("tokens.write")}</option>
+                  <option value="admin">{t("tokens.admin")}</option>
+                </PlainSelect>
+              </label>
+              <label className="flex flex-col gap-2 text-sm text-ink">
+                {t("tokens.expires")}
+                <PlainSelect value={days} onChange={(event) => setDays(Number(event.target.value))} className={FIELD}>
+                  {[30, 90, 180, 365].map((value) => (
+                    <option key={value} value={value}>
+                      {t("tokens.days", { days: value })}
+                    </option>
+                  ))}
+                </PlainSelect>
+              </label>
+            </div>
+            {error && (
+              <p role="alert" className="text-sm text-status-failed">
+                {t(error)}
+              </p>
             )}
-          </Dialog.Popup>
-        </Dialog.Portal>
-      </Dialog.Root>
+            <DialogFooter>
+              <DialogClose render={<Button variant="outline" size="lg" />}>{t("common.cancel")}</DialogClose>
+              <Button type="submit" size="lg" disabled={!name.trim()}>
+                {t("tokens.create")}
+              </Button>
+            </DialogFooter>
+          </form>
+        )}
+      </FormDialog>
     </section>
   );
 }

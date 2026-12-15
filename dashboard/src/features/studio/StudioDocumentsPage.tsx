@@ -1,6 +1,6 @@
 import { PlainInput } from "@/components/ui/plain";
 // The Studio documents list (DESIGN §13.5, screen 1): one card per draft, by state.
-import { Dialog } from "@/components/ui/halo-overlays";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Clapperboard, FileSearch, Info, Search, SearchX, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
@@ -8,12 +8,11 @@ import { Link, useNavigate } from "react-router";
 import type { ControlPlaneClient, EditDocumentListItem, WorkflowRun } from "@/api/control-plane";
 import { PageActions } from "@/components/PageActions";
 import { PlatformIcon } from "@/components/PlatformIcon";
-import { Badge, type BadgeTone } from "@/components/ui/status-badge";
+import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/halo-feedback";
-import { HaloCard } from "@/components/ui/halo-card";
-import { HaloSegmented } from "@/components/ui/halo-segmented";
-import { Loading, Skeleton } from "@/components/ui/halo-feedback";
+import { EmptyState, Skeleton } from "@/components/Feedback";
+import { Card } from "@/components/ui/card";
+import { Segmented } from "@/components/ui/segmented";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { useStudioOpener, type OpenInStudioClient } from "@/features/workflows/OpenInStudio";
 import { formatDay, type MessageKey } from "@/lib/i18n";
@@ -28,12 +27,12 @@ type State = EditDocumentListItem["state"];
 const STATES: State[] = ["draft", "in_review", "approved", "rendering", "rendered"];
 
 /** The badge of each state: review waits on a person, rendering runs right now. */
-const TONE: Record<State, { tone: BadgeTone; dot?: boolean; live?: boolean }> = {
+const TONE: Record<State, { tone: BadgeTone; dot?: "still" | "live" }> = {
   draft: { tone: "neutral" },
-  in_review: { tone: "warning", dot: true },
-  approved: { tone: "success", dot: true },
-  rendering: { tone: "info", live: true },
-  rendered: { tone: "success" },
+  in_review: { tone: "waiting", dot: "still" },
+  approved: { tone: "done", dot: "still" },
+  rendering: { tone: "running", dot: "live" },
+  rendered: { tone: "done" },
 };
 
 /** An older API sends no state: such a draft reads as a draft. */
@@ -47,7 +46,7 @@ function StatePill({ item }: { item: EditDocumentListItem }) {
       ? t("studio.docs.state.renderingPercent", { percent: item.render_percent })
       : t(`studio.docs.state.${state}` as MessageKey);
   return (
-    <Badge size="md" {...TONE[state]}>
+    <Badge {...TONE[state]}>
       {label}
     </Badge>
   );
@@ -74,7 +73,7 @@ function DocumentCard({ item, projectId, client, featured }: { item: EditDocumen
   const platform = item.source_platform ? (PLATFORM_NAMES[item.source_platform] ?? item.source_platform) : null;
   const card = item.source_has_post_card && item.source_workflow_id ? client.cardUrl(item.source_workflow_id, "post") : null;
   return (
-    <HaloCard className={cn("document-tile", featured && "document-tile-featured")} translucent={false} padding="none" role="presentation">
+    <Card className={cn("document-tile p-0", featured && "document-tile-featured")}>
       <Link
         to={`/studio/${encodeURIComponent(projectId)}/${encodeURIComponent(item.document_id)}`}
         aria-label={item.label}
@@ -104,7 +103,7 @@ function DocumentCard({ item, projectId, client, featured }: { item: EditDocumen
           </div>
         </div>
       </Link>
-    </HaloCard>
+    </Card>
   );
 }
 
@@ -140,29 +139,26 @@ function NewFromRunDialog({
   }, [client, projectId, open, query]);
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 bg-black/60" />
-        <Dialog.Popup className="fixed top-1/2 left-1/2 flex max-h-[calc(100vh-64px)] w-[min(560px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col rounded-[10px] bg-raised p-6 shadow-xl">
-          <Dialog.Title className="text-lg font-semibold text-ink">{t("studio.docs.fromRun")}</Dialog.Title>
-          <Dialog.Description className="mt-1 text-sm text-muted-ink">{t("studio.fromRun.intro")}</Dialog.Description>
-          <div className="relative mt-4">
-            <Search aria-hidden="true" className="absolute top-3 left-3 size-4 text-faint" />
-            <PlainInput
-              type="search"
-              aria-label={t("studio.fromRun.search")}
-              placeholder={t("studio.fromRun.search")}
-              value={query}
-              maxLength={100}
-              onChange={(event) => setQuery(event.target.value)}
-              className="h-10 w-full rounded-md border border-hairline bg-well pr-3 pl-9 text-sm text-ink"
-            />
-          </div>
-          <div role="radiogroup" aria-label={t("studio.docs.fromRun")} className="mt-3 flex min-h-0 flex-col gap-1 overflow-y-auto">
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="flex flex-col overflow-hidden sm:max-w-xl">
+        <DialogHeader className="pr-8">
+          <DialogTitle>{t("studio.docs.fromRun")}</DialogTitle>
+          <DialogDescription>{t("studio.fromRun.intro")}</DialogDescription>
+        </DialogHeader>
+        <InputGroup>
+          <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+          <InputGroupInput
+            type="search"
+            aria-label={t("studio.fromRun.search")}
+            placeholder={t("studio.fromRun.search")}
+            value={query}
+            maxLength={100}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </InputGroup>
+          <div role="radiogroup" aria-label={t("studio.docs.fromRun")} className="flex min-h-0 flex-col gap-1 overflow-y-auto p-0.5">
             {runs === null && (
-              <Loading label={t("common.loading")} className="run-loading">
-                {Array.from({ length: 4 }, (_, row) => <Skeleton key={row} height={56} radius={8} />)}
-              </Loading>
+              <Skeleton rows={4} height={56} />
             )}
             {runs?.length === 0 && <p className="py-6 text-center text-sm text-muted-ink">{t("studio.fromRun.none")}</p>}
             {runs?.map((run) => (
@@ -199,15 +195,14 @@ function NewFromRunDialog({
               </label>
             ))}
           </div>
-          <div className="mt-4 flex justify-end gap-2 border-t border-hairline pt-4">
-            <Dialog.Close render={<Button variant="ghost" />}>{t("common.cancel")}</Dialog.Close>
+          <DialogFooter>
+            <DialogClose render={<Button variant="outline" />}>{t("common.cancel")}</DialogClose>
             <Button disabled={!chosen} onClick={() => chosen && onPick(chosen, runs?.find((run) => run.workflow_id === chosen)?.title ?? null)}>
               {t("studio.open")}
             </Button>
-          </div>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+          </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -354,9 +349,8 @@ export function StudioDocumentsPage({ client, projectId }: { client: DocumentsCl
 
       {items && (items.length > 0 || next || filtered) && (
         <div className="run-filters">
-          <HaloSegmented
+          <Segmented
             aria-label={t("studio.docs.filter")}
-            translucent={false}
             value={tab}
             onValueChange={(key) => setTab(key)}
             items={(["all", ...STATES] as const).map((key) => ({ value: key, label: t(`studio.docs.state.${key}` as MessageKey) }))}
@@ -393,25 +387,25 @@ export function StudioDocumentsPage({ client, projectId }: { client: DocumentsCl
         </Button>
       )}
       {!items && !error && (
-        <Loading label={t("common.loading")} className="document-shelf">
-          {Array.from({ length: 4 }, (_, card) => <Skeleton key={card} height={200} radius={12} />)}
-        </Loading>
+        <Skeleton rows={4} height={200} className="document-shelf" />
       )}
       {items?.length === 0 && !filtered && !next && (
         <EmptyState
           icon={<Clapperboard aria-hidden="true" />}
-          title={t("studio.docs.emptyTitle")}
           text={t("studio.docs.empty")}
           action={<Button variant="secondary" onClick={() => navigate("/workflows")}>{t("studio.docs.goRuns")}</Button>}
-        />
+        >
+          {t("studio.docs.emptyTitle")}
+        </EmptyState>
       )}
       {items && filtered && shown.length === 0 && (
         <div role="status">
           <EmptyState
             icon={next ? <FileSearch aria-hidden="true" /> : <SearchX aria-hidden="true" />}
-            title={t(next ? "studio.docs.partial" : "studio.docs.emptyFiltered")}
             action={<Button variant="secondary" onClick={() => { setQuery(""); setTab("all"); }}>{t("common.clearFilters")}</Button>}
-          />
+          >
+            {t(next ? "studio.docs.partial" : "studio.docs.emptyFiltered")}
+          </EmptyState>
         </div>
       )}
       {shown.length > 0 && (

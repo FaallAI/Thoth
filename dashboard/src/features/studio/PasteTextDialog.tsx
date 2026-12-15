@@ -31,7 +31,7 @@ export function PasteTextDialog({ text, targets, onPick, onClose }: Props) {
   }, []);
 
   return (
-    <div className="cult-backdrop fixed inset-0 z-50 grid place-items-center bg-bg/70 p-4" onPointerDown={(event) => event.target === event.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4 backdrop-blur-xs" onPointerDown={(event) => event.target === event.currentTarget && onClose()}>
       <div
         ref={panel}
         role="dialog"
@@ -45,7 +45,7 @@ export function PasteTextDialog({ text, targets, onPick, onClose }: Props) {
           event.stopPropagation();
           onClose();
         }}
-        className="cult-dialog flex w-full max-w-sm flex-col gap-3 rounded-lg border border-hairline bg-raised p-5 outline-none"
+        className="flex w-full max-w-sm flex-col gap-3 rounded-xl bg-popover ring-1 ring-foreground/10 p-5 outline-none"
       >
         <header className="flex items-center justify-between">
           <h2 className="text-sm font-semibold text-ink">{t("studio.paste.title")}</h2>

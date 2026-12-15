@@ -9,11 +9,10 @@ import { PageActions } from "@/components/PageActions";
 import { PlatformIcon } from "@/components/PlatformIcon";
 import { SegmentedStageBar, StatusPill } from "@/components/RunProgress";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/halo-feedback";
-import { HaloCard } from "@/components/ui/halo-card";
-import { HaloSegmented } from "@/components/ui/halo-segmented";
+import { EmptyState, LoadError, Skeleton } from "@/components/Feedback";
+import { Card, CardContent } from "@/components/ui/card";
+import { Segmented } from "@/components/ui/segmented";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loading, Skeleton } from "@/components/ui/halo-feedback";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { ALL_PROJECTS } from "@/lib/active-project";
@@ -325,9 +324,8 @@ export function RunsPage({
       <section className="queue-panel">
         <h2 className="queue-heading">{t("runs.queueTitle")}</h2>
       <div className="run-filters">
-        <HaloSegmented
+        <Segmented
           aria-label={t("runs.filter.label")}
-          translucent={false}
           value={tab}
           onValueChange={(key) => setFilter("status", key === "all" ? "" : key)}
           items={(Object.keys(TABS) as Tab[]).map((key) => ({ value: key, label: t(`runs.filter.${key}`) }))}
@@ -378,30 +376,25 @@ export function RunsPage({
         </p>
       )}
       {error === "load" && (
-        <div role="alert" className="run-error">
-          <p>{t("runs.error")}</p>
-          <Button variant="secondary" onClick={() => setReload((n) => n + 1)}>{t("common.retry")}</Button>
-        </div>
+        <LoadError message={t("runs.error")} onRetry={() => setReload((n) => n + 1)} />
       )}
-      {!projectId && <EmptyState title={t("project.choose")} icon={<FolderOpen aria-hidden="true" />} />}
+      {!projectId && <EmptyState icon={<FolderOpen aria-hidden="true" />}>{t("project.choose")}</EmptyState>}
       {projectId && runs === null && error === null && (
-        <Loading label={t("common.loading")} className="run-loading">
-          {Array.from({ length: 6 }, (_, row) => <Skeleton key={row} height={44} radius={8} />)}
-        </Loading>
+        <Skeleton rows={6} height={44} className="gap-2" />
       )}
       {projectId && runs?.length === 0 && error === null &&
         (filtered ? (
           <div role="status">
             <EmptyState
               icon={<SearchX aria-hidden="true" />}
-              title={t("runs.emptyFiltered")}
               action={<Button variant="secondary" onClick={clearFilters}>{t("common.clearFilters")}</Button>}
-            />
+            >
+              {t("runs.emptyFiltered")}
+            </EmptyState>
           </div>
         ) : (
           <EmptyState
             icon={<Link2 aria-hidden="true" />}
-            title={t("runs.emptyTitle")}
             text={t("runs.empty")}
             action={inlineCreate && (
               <form
@@ -416,7 +409,9 @@ export function RunsPage({
                 <Button ref={newRunButton} type="submit" icon={<Plus aria-hidden="true" />}>{t("runs.new")}</Button>
               </form>
             )}
-          />
+          >
+            {t("runs.emptyTitle")}
+          </EmptyState>
         ))}
       {runs && runs.length > 0 && (
         <div className="run-list overflow-x-auto">
@@ -452,7 +447,7 @@ export function RunsPage({
       </section>
       {tiles.length > 0 && (
         <aside className="performance-panel" aria-labelledby="run-performance-title">
-          <HaloCard translucent={false} interactive={false} role="presentation">
+          <Card><CardContent>
             <h2 id="run-performance-title"><Activity aria-hidden="true" />{t("runs.performance")}</h2>
             <dl>
               {tiles.map((tile) => (
@@ -462,7 +457,7 @@ export function RunsPage({
                 </div>
               ))}
             </dl>
-          </HaloCard>
+          </CardContent></Card>
         </aside>
       )}
     </div>

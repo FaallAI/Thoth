@@ -41,14 +41,22 @@ function Badge({
   className,
   variant = "default",
   tone,
+  dot,
+  children,
   render,
   ...props
-}: useRender.ComponentProps<"span"> & VariantProps<typeof badgeVariants> & { tone?: BadgeTone }) {
+}: useRender.ComponentProps<"span"> & VariantProps<typeof badgeVariants> & { tone?: BadgeTone; /** A dot before the word; "live" pulses. */ dot?: "still" | "live" }) {
   return useRender({
     defaultTagName: "span",
     props: mergeProps<"span">(
       {
         className: cn(badgeVariants({ variant }), tone && TONES[tone], className),
+        children: dot ? (
+          <>
+            <span aria-hidden="true" className={cn("size-1.5 rounded-full bg-current", dot === "live" && "animate-pulse")} />
+            {children}
+          </>
+        ) : children,
       },
       props
     ),

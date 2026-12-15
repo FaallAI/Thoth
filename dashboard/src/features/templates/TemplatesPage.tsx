@@ -1,4 +1,4 @@
-import { PlainButton, PlainInput, PlainTextarea, PlainSelect } from "@/components/ui/plain";
+import { PlainInput, PlainTextarea, PlainSelect } from "@/components/ui/plain";
 // Style templates, installable skills and the gallery (spec 2026-11-29, 6). A workspace edits its
 // own templates and skills; built-in styles are duplicated, never edited; nothing reaches the
 // gallery without its creator's approval.
@@ -20,12 +20,13 @@ import {
   type WorkspaceSkill,
 } from "@/api/templates-skills";
 import { ConfirmDialog, EmptyState, Skeleton } from "@/components/Feedback";
-import { HaloSegmented } from "@/components/ui/halo-segmented";
+import { Segmented } from "@/components/ui/segmented";
 import { SlotReview } from "./SlotReview";
-import { PenDialog } from "@/components/PenDialog";
-import { HaloBadge as TemplateBadge } from "@/components/ui/halo-badge";
-import { HaloTabs, HaloTabsList, HaloTabsTrigger, HaloTabsIndicator, HaloTabsContent } from "@/components/ui/halo-tabs";
-import { HaloCard } from "@/components/ui/halo-card";
+import { FormDialog } from "@/components/FormDialog";
+import { Badge as UiBadge } from "@/components/ui/badge";
+import { DialogFooter } from "@/components/ui/dialog";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
@@ -60,23 +61,22 @@ export function TemplatesPage({ client = templatesClient, me, projects, projectI
   const [tab, setTab] = useState<Tab>("templates");
   return (
     <section className="flex flex-col gap-6">
-      <HaloTabs value={tab} onValueChange={(value) => { if (value === "templates" || value === "skills" || value === "gallery") setTab(value); }}>
-        <HaloTabsList aria-label={t("templates.tabs")}>
-          {TABS.map((entry) => <HaloTabsTrigger key={entry.id} value={entry.id}>{t(entry.label)}</HaloTabsTrigger>)}
-          <HaloTabsIndicator />
-        </HaloTabsList>
-        <HaloTabsContent value="templates">
+      <Tabs value={tab} onValueChange={(value) => { if (value === "templates" || value === "skills" || value === "gallery") setTab(value); }}>
+        <TabsList aria-label={t("templates.tabs")}>
+          {TABS.map((entry) => <TabsTrigger key={entry.id} value={entry.id}>{t(entry.label)}</TabsTrigger>)}
+        </TabsList>
+        <TabsContent value="templates">
           {tab === "templates" && <TemplatesTab client={client} canWrite={me.scopes?.some((scope) => scope !== "read") ?? false} projects={projects} projectId={projectId ?? null} onOpenWorkshop={onOpenWorkshop} />}
-        </HaloTabsContent>
-        <HaloTabsContent value="skills">{tab === "skills" && <SkillsTab client={client} />}</HaloTabsContent>
-        <HaloTabsContent value="gallery">{tab === "gallery" && <GalleryTab client={client} me={me} />}</HaloTabsContent>
-      </HaloTabs>
+        </TabsContent>
+        <TabsContent value="skills">{tab === "skills" && <SkillsTab client={client} />}</TabsContent>
+        <TabsContent value="gallery">{tab === "gallery" && <GalleryTab client={client} me={me} />}</TabsContent>
+      </Tabs>
     </section>
   );
 }
 
 function Badge({ children }: { children: ReactNode }) {
-  return <TemplateBadge interactive={false} translucent={false} layout={false} variant="outline" className="text-muted-ink">{children}</TemplateBadge>;
+  return <UiBadge variant="outline" className="text-muted-ink">{children}</UiBadge>;
 }
 
 function Notice({ children }: { children: ReactNode }) {
@@ -126,7 +126,7 @@ function TemplatesTab({ client, canWrite, projects, projectId, onOpenWorkshop }:
         <ul aria-label={t("templates.list")} className="grid gap-3 md:grid-cols-2">
           {(templates ?? []).map((template) => (
             <li key={template.template_id} aria-label={template.name} >
-              <HaloCard translucent={false} interactive={false} padding="none"><div className={row}>
+              <div className={row}>
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-base font-semibold text-ink">{template.name}</h3>
                 <Badge>{t(`templates.origin.${template.origin ?? "built_in"}` as MessageKey)}</Badge>
@@ -143,7 +143,7 @@ function TemplatesTab({ client, canWrite, projects, projectId, onOpenWorkshop }:
                 {template.editable && <Button variant="ghost" onClick={() => setArchiving(template)}>{t("templates.archive")}</Button>}
               </div>
               {template.editable && <SlotReview template={template} client={client} canWrite={canWrite} onChanged={replace} />}
-            </div></HaloCard>
+            </div>
             </li>
           ))}
         </ul>
@@ -221,7 +221,7 @@ function TemplateEditor({ client, template, create, onClose, onSaved }: {
   }
 
   return (
-    <PenDialog open onOpenChange={(open) => !open && onClose()} title={t(create ? "templates.editor.new" : "templates.editor.edit")}>
+    <FormDialog open onOpenChange={(open) => !open && onClose()} title={t(create ? "templates.editor.new" : "templates.editor.edit")}>
       <form className="flex flex-col gap-4" onSubmit={(event) => { event.preventDefault(); void save(); }}>
         <label className={field}>{t("templates.field.name")}
           <PlainInput className={control} value={body.name} maxLength={120} required onChange={(event) => set({ name: event.target.value })} />
@@ -286,12 +286,12 @@ function TemplateEditor({ client, template, create, onClose, onSaved }: {
           })}
         </fieldset>
         {error && <Notice>{t(error)}</Notice>}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={onClose}>{t("common.cancel")}</Button>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onClose}>{t("common.cancel")}</Button>
           <Button type="submit" disabled={busy}>{t("templates.save")}</Button>
-        </div>
+        </DialogFooter>
       </form>
-    </PenDialog>
+    </FormDialog>
   );
 }
 
@@ -327,7 +327,7 @@ function GenerateDialog({ client, projects, projectId, templates, onClose, onUse
 
   const generated = result?.template as StyleTemplateView | undefined;
   return (
-    <PenDialog open onOpenChange={(open) => !open && onClose()} title={t("templates.generate.title")} description={t("templates.generate.description")}>
+    <FormDialog open onOpenChange={(open) => !open && onClose()} title={t("templates.generate.title")} description={t("templates.generate.description")}>
       <form className="flex flex-col gap-4" onSubmit={(event) => { event.preventDefault(); void generate(); }}>
         {projects.length === 0 ? <p className="text-sm text-copper">{t("templates.generate.noProject")}</p> : (
           <label className={field}>{t("templates.generate.project")}
@@ -353,14 +353,14 @@ function GenerateDialog({ client, projects, projectId, templates, onClose, onUse
             <p className="line-clamp-3 text-sm text-muted-ink">{generated.narration.starter}</p>
           </div>
         )}
-        <div className="flex justify-end gap-2">
+        <DialogFooter>
           {generated && <Button type="button" variant="outline" onClick={() => onUse(generated)}>{t("templates.generate.save")}</Button>}
           <Button type="submit" disabled={busy || projects.length === 0 || !prompt.trim()}>
             {busy ? t("templates.generate.busy") : t("templates.generate.run")}
           </Button>
-        </div>
+        </DialogFooter>
       </form>
-    </PenDialog>
+    </FormDialog>
   );
 }
 
@@ -424,16 +424,11 @@ function SkillsTab({ client }: { client: TemplatesClient }) {
             <li key={skill.skill_id} aria-label={skill.name} className={row}>
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="flex-1 text-base font-semibold text-ink">{skill.name}</h3>
-                <PlainButton
-                  type="button"
-                  role="switch"
-                  aria-checked={skill.enabled !== false}
+                <Switch
                   aria-label={t("skills.toggle", { name: skill.name })}
-                  onClick={() => void client.patchSkill(skill.skill_id, { enabled: skill.enabled === false }).then(put, () => setFailed(true))}
-                  className={`h-6 w-11 rounded-full border border-hairline p-0.5 ${skill.enabled !== false ? "bg-copper" : "bg-well"}`}
-                >
-                  <span className={`block size-4 rounded-full bg-ink transition-transform ${skill.enabled !== false ? "translate-x-5" : ""}`} />
-                </PlainButton>
+                  checked={skill.enabled !== false}
+                  onCheckedChange={(enabled) => void client.patchSkill(skill.skill_id, { enabled }).then(put, () => setFailed(true))}
+                />
               </div>
               {skill.description && <p className="text-sm text-muted-ink">{skill.description}</p>}
               <div className="flex flex-wrap gap-2">
@@ -459,8 +454,8 @@ function SkillsTab({ client }: { client: TemplatesClient }) {
       {importing && <ImportDialog client={client} onClose={() => setImporting(false)} onImported={(skill) => { put(skill); setImporting(false); }} />}
       {form && <SkillForm client={client} skill={form.skill} onClose={() => setForm(null)} onSaved={(skill) => { put(skill); setForm(null); }} />}
       {exported && (
-        <PenDialog open onOpenChange={(open) => !open && setExported(null)} title={t("skills.export.title")}>
-          <div className="flex flex-col gap-3 p-6">
+        <FormDialog open onOpenChange={(open) => !open && setExported(null)} title={t("skills.export.title")}>
+          <div className="flex flex-col gap-3">
             <label className={field}>{t("skills.export.text")}
               <PlainTextarea readOnly rows={10} className={`${control} font-mono`} value={exported.markdown} />
             </label>
@@ -472,7 +467,7 @@ function SkillsTab({ client }: { client: TemplatesClient }) {
               {t("skills.export.download")}
             </a>
           </div>
-        </PenDialog>
+        </FormDialog>
       )}
       <ConfirmDialog
         open={deleting !== null}
@@ -518,7 +513,7 @@ function ImportDialog({ client, onClose, onImported }: { client: TemplatesClient
   }
 
   return (
-    <PenDialog open onOpenChange={(open) => !open && onClose()} title={t("skills.import.title")} description={t("skills.import.empty")}>
+    <FormDialog open onOpenChange={(open) => !open && onClose()} title={t("skills.import.title")} description={t("skills.import.empty")}>
       <form className="flex flex-col gap-4" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
         <label className={field}>{t("skills.import.file")}
           <PlainInput type="file" accept=".md,text/markdown,text/plain" className="text-sm text-muted-ink" onChange={(event) => void event.target.files?.[0]?.text().then(setText)} />
@@ -534,12 +529,12 @@ function ImportDialog({ client, onClose, onImported }: { client: TemplatesClient
           </div>
         )}
         {error && <Notice>{t(error)}</Notice>}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={onClose}>{t("common.cancel")}</Button>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onClose}>{t("common.cancel")}</Button>
           <Button type="submit" disabled={!text.trim()}>{t("skills.import.confirm")}</Button>
-        </div>
+        </DialogFooter>
       </form>
-    </PenDialog>
+    </FormDialog>
   );
 }
 
@@ -563,7 +558,7 @@ function SkillForm({ client, skill, onClose, onSaved }: { client: TemplatesClien
   }
 
   return (
-    <PenDialog open onOpenChange={(open) => !open && onClose()} title={t(skill ? "skills.form.edit" : "skills.form.new")}>
+    <FormDialog open onOpenChange={(open) => !open && onClose()} title={t(skill ? "skills.form.edit" : "skills.form.new")}>
       <form className="flex flex-col gap-4" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
         <label className={field}>{t("skills.field.name")}
           <PlainInput className={control} value={name} maxLength={120} required onChange={(event) => setName(event.target.value)} />
@@ -588,12 +583,12 @@ function SkillForm({ client, skill, onClose, onSaved }: { client: TemplatesClien
           <PlainTextarea className={control} rows={8} maxLength={8_000} required value={instructions} onChange={(event) => setInstructions(event.target.value)} />
         </label>
         {error && <Notice>{t(error)}</Notice>}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={onClose}>{t("common.cancel")}</Button>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onClose}>{t("common.cancel")}</Button>
           <Button type="submit" disabled={!name.trim() || !instructions.trim() || targets.length === 0}>{t("skills.save")}</Button>
-        </div>
+        </DialogFooter>
       </form>
-    </PenDialog>
+    </FormDialog>
   );
 }
 
@@ -659,9 +654,8 @@ function GalleryTab({ client, me }: { client: TemplatesClient; me: Props["me"] }
           ))}
         </section>
       )}
-      <HaloSegmented
+      <Segmented
         aria-label={t("gallery.list")}
-        translucent={false}
         value={kind ?? "all"}
         onValueChange={(value) => {
           const next = value === "all" ? null : (value as GalleryKind);

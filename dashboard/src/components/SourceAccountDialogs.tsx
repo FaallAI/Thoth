@@ -1,11 +1,12 @@
 import { PlainButton, PlainInput } from "@/components/ui/plain";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LockKeyhole, Upload } from "lucide-react";
-import { PenDialog } from "@/components/PenDialog";
+import { FormDialog } from "@/components/FormDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { HaloSelect as Select, HaloSelectContent as SelectContent, HaloSelectItem as SelectItem, HaloSelectTrigger as SelectTrigger, HaloSelectValue as SelectValue } from "@/components/ui/halo-select";
+import { DialogFooter } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   PLATFORMS,
   REQUIRED_COOKIES,
@@ -134,8 +135,8 @@ function ProxySelect({ proxies, value, onChange, currentProxyId, currentDisplay,
   return <div className="sa-field">
     <label htmlFor="sa-proxy">{t("sa.proxy")}</label>
     <Select value={value ?? DIRECT} onValueChange={(next) => onChange(next === DIRECT ? null : String(next))}>
-      <SelectTrigger id="sa-proxy" aria-label={t("sa.proxy")} className="sa-select"><SelectValue>{shown}</SelectValue></SelectTrigger>
-      <SelectContent>
+      <SelectTrigger id="sa-proxy" aria-label={t("sa.proxy")} className="w-full"><SelectValue>{shown}</SelectValue></SelectTrigger>
+      <SelectContent><SelectGroup>
         <SelectItem value={DIRECT}><span className="sa-option"><strong>{t("sa.direct")}</strong><small>{t("sa.noProxy")}</small></span></SelectItem>
         {proxies.map((proxy) => {
           const held = proxy.account_label !== null && proxy.id !== currentProxyId;
@@ -144,15 +145,11 @@ function ProxySelect({ proxies, value, onChange, currentProxyId, currentDisplay,
               <small>{held ? t("sa.inUse", { platform: platformLabel(proxy.account_platform ?? ""), label: proxy.account_label ?? "" }) : t("sa.available")}</small></span>
           </SelectItem>;
         })}
-      </SelectContent>
+      </SelectGroup></SelectContent>
     </Select>
     {proxies.length ? <p className="sa-field-hint">{t("sa.proxyHint")}</p>
       : <p className="sa-field-hint">{t("sa.noProxies")} <PlainButton type="button" className="sa-link" onClick={onImportProxies}>{t("sa.importFirst")}</PlainButton></p>}
   </div>;
-}
-
-function Footer({ children }: { children: ReactNode }) {
-  return <footer className="sa-dialog-footer">{children}</footer>;
 }
 
 export function AddAccountDialog({ open, onOpenChange, client, platform: initialPlatform, proxies, onSaved, onImportProxies }: {
@@ -195,14 +192,14 @@ export function AddAccountDialog({ open, onOpenChange, client, platform: initial
     }
   }
 
-  return <PenDialog open={open} onOpenChange={onOpenChange} eyebrow={t("sa.sourceAccess")} title={t("sa.add")}
-    description={t("sa.addDescription")} className="sa-dialog">
+  return <FormDialog open={open} onOpenChange={onOpenChange} title={t("sa.add")}
+    description={t("sa.addDescription")}>
     <div className="sa-dialog-body">
       <div className="sa-field">
         <label htmlFor="sa-platform">{t("sa.platform")}</label>
         <Select value={platform} onValueChange={(next) => setPlatform(next as SourcePlatform)}>
-          <SelectTrigger id="sa-platform" aria-label={t("sa.platform")} className="sa-select"><SelectValue>{platformLabel(platform)}</SelectValue></SelectTrigger>
-          <SelectContent>{PLATFORMS.map((entry) => <SelectItem key={entry.id} value={entry.id}>{entry.label}</SelectItem>)}</SelectContent>
+          <SelectTrigger id="sa-platform" aria-label={t("sa.platform")} className="w-full"><SelectValue>{platformLabel(platform)}</SelectValue></SelectTrigger>
+          <SelectContent><SelectGroup>{PLATFORMS.map((entry) => <SelectItem key={entry.id} value={entry.id}>{entry.label}</SelectItem>)}</SelectGroup></SelectContent>
         </Select>
       </div>
       <div className="sa-field">
@@ -216,11 +213,11 @@ export function AddAccountDialog({ open, onOpenChange, client, platform: initial
       </div>
       {error && <p role="alert" className="sa-validation sa-validation--error">{error}</p>}
     </div>
-    <Footer>
+    <DialogFooter>
       <Button variant="ghost" onClick={() => onOpenChange(false)}>{t("common.cancel")}</Button>
       <Button disabled={saving || !label.trim() || !cookies.valid} onClick={save}>{t("sa.import")}</Button>
-    </Footer>
-  </PenDialog>;
+    </DialogFooter>
+  </FormDialog>;
 }
 
 export function ReimportDialog({ account, onOpenChange, client, onSaved }: {
@@ -253,8 +250,8 @@ export function ReimportDialog({ account, onOpenChange, client, onSaved }: {
     }
   }
 
-  return <PenDialog open onOpenChange={onOpenChange} eyebrow={t("sa.sourceAccess")} title={t("sa.reimportTitle")}
-    description={t("sa.reimportDescription")} className="sa-dialog">
+  return <FormDialog open onOpenChange={onOpenChange} title={t("sa.reimportTitle")}
+    description={t("sa.reimportDescription")}>
     <div className="sa-dialog-body">
       <div className="sa-field"><span className="sa-field-label">{t("sa.account")}</span>
         <p className="sa-readonly">{platformLabel(account.platform)} · {account.label}</p></div>
@@ -265,11 +262,11 @@ export function ReimportDialog({ account, onOpenChange, client, onSaved }: {
       {cookies.valid && <p className="sa-field-hint">{t("sa.reimportReady")}</p>}
       {error && <p role="alert" className="sa-validation sa-validation--error">{error}</p>}
     </div>
-    <Footer>
+    <DialogFooter>
       <Button variant="ghost" onClick={() => onOpenChange(false)}>{t("common.cancel")}</Button>
       <Button disabled={saving || !cookies.valid} onClick={save}>{t("sa.replace")}</Button>
-    </Footer>
-  </PenDialog>;
+    </DialogFooter>
+  </FormDialog>;
 }
 
 export function EditAccountDialog({ account, onOpenChange, client, proxies, onSaved, onDeleted, onImportProxies }: {
@@ -343,8 +340,8 @@ export function EditAccountDialog({ account, onOpenChange, client, proxies, onSa
     onOpenChange(false);
   });
 
-  return <PenDialog open onOpenChange={onOpenChange} eyebrow={t("sa.settings")} title={t("sa.editTitle")}
-    description={t("sa.editDescription")} className="sa-dialog">
+  return <FormDialog open onOpenChange={onOpenChange} title={t("sa.editTitle")}
+    description={t("sa.editDescription")}>
     <div className="sa-dialog-body">
       <div className="sa-field"><span className="sa-field-label">{t("sa.platform")}</span>
         <p className="sa-readonly">{platformLabel(account.platform)}</p></div>
@@ -373,7 +370,7 @@ export function EditAccountDialog({ account, onOpenChange, client, proxies, onSa
       {confirming && <p role="alert" className="sa-validation sa-validation--error">{t("sa.deleteConfirmText", { label: account.label })}</p>}
       {error && <p role="alert" className="sa-validation sa-validation--error">{error}</p>}
     </div>
-    <Footer>
+    <DialogFooter>
       <div className="sa-footer-secondary">
         <Button variant="ghost" disabled={saving} onClick={toggle}>{t(disabled ? "sa.enable" : "sa.disable")}</Button>
         {confirming
@@ -382,6 +379,6 @@ export function EditAccountDialog({ account, onOpenChange, client, proxies, onSa
       </div>
       <Button variant="ghost" onClick={() => onOpenChange(false)}>{t("common.cancel")}</Button>
       <Button disabled={saving || !label.trim()} onClick={save}>{t("sa.save")}</Button>
-    </Footer>
-  </PenDialog>;
+    </DialogFooter>
+  </FormDialog>;
 }

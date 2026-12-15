@@ -209,7 +209,7 @@ test("exports a skill as SKILL.md and deletes it", async () => {
   expect(api.getSkill).toHaveBeenCalledWith("skl_1");
   expect((screen.getByLabelText("SKILL.md") as HTMLTextAreaElement).value).toContain("name: Calm News");
 
-  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Close Export SKILL.md" })); });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Close" })); });
   await act(async () => { fireEvent.click(within(card("Calm News")).getByRole("button", { name: "Delete" })); });
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Delete skill" })); });
   expect(api.deleteSkill).toHaveBeenCalledWith("skl_1");

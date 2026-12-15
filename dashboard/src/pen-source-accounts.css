@@ -93,10 +93,9 @@
 .sa-toast--error { background: color-mix(in srgb, var(--status-failed) 15%, var(--surface)); }
 .sa-toast button { color: var(--muted-ink); font-size: 14px; }
 
-.sa-dialog { width: min(670px, calc(100vw - 32px)); }
-.sa-dialog-body { display: flex; flex-direction: column; gap: 16px; padding: 22px 30px; border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); }
+.sa-dialog-body { display: flex; flex-direction: column; gap: 16px; }
 .sa-field { display: flex; flex-direction: column; gap: 8px; }
-.sa-select, .sa-readonly, .sa-field input:not([type="file"]) { height: 41px; border-radius: 6px; background: var(--well); border: 1px solid var(--hairline); font-size: 13px; }
+.sa-readonly, .sa-field input:not([type="file"]) { height: 41px; border-radius: 6px; background: var(--well); border: 1px solid var(--hairline); font-size: 13px; }
 .sa-readonly { display: flex; align-items: center; margin: 0; padding: 0 13px; background: var(--raised); }
 .sa-option { display: flex; flex-direction: column; }
 .sa-option small { font-size: 9px; color: var(--muted-ink); }
@@ -118,7 +117,6 @@
   border-radius: 6px; background: var(--raised); font-size: 10px; }
 .sa-upload-row { font-size: 12px; font-weight: 600; cursor: pointer; }
 .sa-lock-note svg, .sa-upload-row svg { width: 14px; height: 14px; color: var(--muted-ink); }
-.sa-dialog-footer { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 18px 30px; }
 .sa-footer-secondary { display: flex; gap: 8px; margin-right: auto; }
 
 @media (max-width: 720px) {
@@ -130,8 +128,6 @@
   .sa-table table, .sa-table tbody, .sa-table tr, .sa-table td { display: block; width: 100%; }
   .sa-table tr { padding: 14px 18px; border-bottom: 1px solid var(--hairline); }
   .sa-table td { height: auto; padding: 4px 0; }
-  .sa-dialog-body, .sa-dialog-footer { padding-left: 18px; padding-right: 18px; }
-  .sa-dialog-footer { flex-wrap: wrap; }
 }
 
 /* Restyle R4 (DESIGN §8.9): the rotation table sizes to its content, with sentence-case headers. */

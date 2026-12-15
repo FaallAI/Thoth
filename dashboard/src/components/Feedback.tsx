@@ -1,10 +1,18 @@
-// Metric tile, empty state, skeleton and confirm dialog (DESIGN §6).
-import { AlertDialog } from "@/components/ui/halo-overlays";
+// Metric tile, empty state, load error, skeleton and confirm dialog (DESIGN §6).
 import type { ReactNode } from "react";
 
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { EmptyState as AuiEmptyState } from "@/components/ui/halo-feedback";
-import { Loading, Skeleton as AuiSkeleton } from "@/components/ui/halo-feedback";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Skeleton as SkeletonBar } from "@/components/ui/skeleton";
 import { useLocale } from "@/lib/locale";
 import { cn } from "@/lib/utils";
 
@@ -12,9 +20,9 @@ import { cn } from "@/lib/utils";
 export function MetricTile({ value, label, delta }: { value: string | null; label: string; delta?: string }) {
   if (value === null) return null;
   return (
-    <div className="rounded-[10px] bg-surface px-5 py-4">
-      <p className="text-[28px] leading-[1.1] font-semibold text-ink tabular-nums">{value}</p>
-      <p className="mt-2 text-sm text-muted-ink">
+    <div className="rounded-xl bg-card p-4 ring-1 ring-foreground/10">
+      <p className="text-2xl font-semibold text-ink tabular-nums">{value}</p>
+      <p className="mt-1 text-sm text-muted-ink">
         {label}
         {delta && <span className="ml-2 text-faint">{delta}</span>}
       </p>
@@ -22,18 +30,38 @@ export function MetricTile({ value, label, delta }: { value: string | null; labe
   );
 }
 
-/** One sentence and one action; no illustration. */
-export function EmptyState({ children, action }: { children: ReactNode; action?: ReactNode }) {
-  return <AuiEmptyState icon={null} title={children} action={action} />;
+/** One sentence and one action; `text` says what to do when the sentence alone does not. */
+export function EmptyState({ children, icon, text, action }: { children: ReactNode; icon?: ReactNode; text?: ReactNode; action?: ReactNode }) {
+  return (
+    <Empty>
+      <EmptyHeader>
+        {icon && <EmptyMedia variant="icon">{icon}</EmptyMedia>}
+        <EmptyTitle>{children}</EmptyTitle>
+        {text && <EmptyDescription>{text}</EmptyDescription>}
+      </EmptyHeader>
+      {action && <EmptyContent>{action}</EmptyContent>}
+    </Empty>
+  );
+}
+
+/** What could not load, and the way to try again. */
+export function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const { t } = useLocale();
+  return (
+    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-status-failed/25 bg-status-failed/10 px-4 py-3 text-sm text-status-failed">
+      <p>{message}</p>
+      <Button variant="outline" onClick={onRetry}>{t("common.retry")}</Button>
+    </div>
+  );
 }
 
 /** Loading rows in the shape of what is coming; never a full-page spinner. */
-export function Skeleton({ rows = 3, className }: { rows?: number; className?: string }) {
+export function Skeleton({ rows = 3, height = 40, className }: { rows?: number; height?: number; className?: string }) {
   const { t } = useLocale();
   return (
-    <Loading label={t("common.loading")} className={cn("flex flex-col gap-3", className)}>
-      {Array.from({ length: rows }, (_, index) => <AuiSkeleton key={index} height={40} radius={6} />)}
-    </Loading>
+    <div role="status" aria-label={t("common.loading")} className={cn("flex flex-col gap-3", className)}>
+      {Array.from({ length: rows }, (_, index) => <SkeletonBar key={index} style={{ height }} />)}
+    </div>
   );
 }
 
@@ -63,26 +91,25 @@ export function ConfirmDialog({
 }) {
   const { t } = useLocale();
   return (
-    <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
-      <AlertDialog.Portal>
-        <AlertDialog.Backdrop className="fixed inset-0 bg-black/60" />
-        <AlertDialog.Popup className="fixed top-1/2 left-1/2 w-[min(440px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 rounded-[10px] bg-raised p-6 shadow-xl">
-          <AlertDialog.Title className="text-base font-semibold text-ink">{title}</AlertDialog.Title>
-          <AlertDialog.Description className="mt-2 text-sm text-muted-ink">{description}</AlertDialog.Description>
-          <div className="mt-6 flex justify-end gap-2">
-            <AlertDialog.Close render={<Button variant="ghost" />}>{cancelLabel ?? t("common.cancel")}</AlertDialog.Close>
-            <Button
-              variant={danger ? "destructive" : "default"}
-              onClick={() => {
-                onConfirm();
-                onOpenChange(false);
-              }}
-            >
-              {confirmLabel}
-            </Button>
-          </div>
-        </AlertDialog.Popup>
-      </AlertDialog.Portal>
-    </AlertDialog.Root>
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{cancelLabel ?? t("common.cancel")}</AlertDialogCancel>
+          <Button
+            variant={danger ? "destructive" : "default"}
+            onClick={() => {
+              onConfirm();
+              onOpenChange(false);
+            }}
+          >
+            {confirmLabel}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

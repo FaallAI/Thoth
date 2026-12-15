@@ -195,7 +195,7 @@ function MenuView({ state, onClose }: { state: Open; onClose: () => void }) {
       onKeyDown={onKeyDown}
       onContextMenu={(event) => event.preventDefault()}
       style={{ left: `${place.left}px`, top: `${place.top}px` }}
-      className="context-menu cult-popover fixed z-50 flex min-w-48 flex-col rounded-md border border-hairline bg-raised p-1 shadow-lg outline-none"
+      className="fixed z-50 flex min-w-48 flex-col rounded-lg bg-popover p-1 shadow-md ring-1 ring-foreground/10 outline-none"
     >
       {render(state.entries)}
     </div>

@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-const SHEETS = ["pen.css", "pen-studio.css", "pen-source-accounts.css", "dashboard.css", "features/studio/studio.css"];
+const SHEETS = ["pen-studio.css", "pen-source-accounts.css", "dashboard.css", "features/studio/studio.css"];
 
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -29,9 +29,4 @@ test.each(SHEETS)("%s styles only classes a screen uses", (sheet) => {
     (name) => !code.includes(name) && !prefixes.some((prefix) => name.startsWith(prefix)),
   );
   expect(unused).toEqual([]);
-});
-
-test("a dialog form keeps its padding (a rule whose only unused class sat inside :not)", () => {
-  const css = readFileSync(join(import.meta.dir, "pen.css"), "utf8");
-  expect(css).toMatch(/\.pen-dialog > form\s*\{[^}]*padding:\s*24px 30px/);
 });

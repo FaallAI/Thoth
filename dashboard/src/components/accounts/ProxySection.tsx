@@ -2,10 +2,11 @@ import { PlainButton, PlainInput } from "@/components/ui/plain";
 import { useEffect, useState } from "react";
 import { CircleAlert, CircleCheck, LockKeyhole, Plus, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ConfirmDialog } from "@/components/Feedback";
-import { PenDialog } from "@/components/PenDialog";
+import { FormDialog } from "@/components/FormDialog";
 import { errorKey, platformLabel, type ProxyImportSummary, type SourceAccountsClient, type SourceProxy } from "@/api/source-accounts";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
@@ -45,8 +46,8 @@ export function ImportProxiesDialog({ open, onOpenChange, client, onImported }: 
     done.invalid_lines.length ? plural("px.invalid", done.invalid_lines.length, { lines: done.invalid_lines.join(", ") }) : null,
   ].filter(Boolean).join(", ");
 
-  return <PenDialog open={open} onOpenChange={onOpenChange} eyebrow={t("px.poolEyebrow")} title={t("px.import")}
-    description={t("px.importDescription")} className="sa-dialog">
+  return <FormDialog open={open} onOpenChange={onOpenChange} title={t("px.import")}
+    description={t("px.importDescription")}>
     <div className="sa-dialog-body">
       <div className="sa-field">
         <label htmlFor="sa-proxy-lines">{t("px.lines")}</label>
@@ -62,7 +63,7 @@ export function ImportProxiesDialog({ open, onOpenChange, client, onImported }: 
       </label>
       <p className="sa-lock-note"><LockKeyhole aria-hidden="true" />{t("px.lockNote")}</p>
     </div>
-    <footer className="sa-dialog-footer">
+    <DialogFooter>
       {summary ? <>
         <Button variant="ghost" onClick={reset}>{t("px.another")}</Button>
         <Button onClick={() => onOpenChange(false)}>{t("px.done")}</Button>
@@ -70,8 +71,8 @@ export function ImportProxiesDialog({ open, onOpenChange, client, onImported }: 
         <Button variant="ghost" onClick={() => onOpenChange(false)}>{t("common.cancel")}</Button>
         <Button disabled={saving || !lines} onClick={submit}>{t("px.import")}</Button>
       </>}
-    </footer>
-  </PenDialog>;
+    </DialogFooter>
+  </FormDialog>;
 }
 
 /** New address or credentials for one proxy; its account keeps it (spec 2026-11-30). */
@@ -104,8 +105,8 @@ function ReplaceProxyDialog({ proxy, name, onOpenChange, client, onSaved }: {
     }
   }
 
-  return <PenDialog open onOpenChange={onOpenChange} eyebrow={t("px.poolEyebrow")} title={t("px.replaceTitle")}
-    description={t("px.replaceDescription", { name })} className="sa-dialog">
+  return <FormDialog open onOpenChange={onOpenChange} title={t("px.replaceTitle")}
+    description={t("px.replaceDescription", { name })}>
     <div className="sa-dialog-body">
       <div className="sa-field">
         <label htmlFor="sa-proxy-line">{t("px.line")}</label>
@@ -115,11 +116,11 @@ function ReplaceProxyDialog({ proxy, name, onOpenChange, client, onSaved }: {
       {error && <p role="alert" className="sa-validation sa-validation--error">{t(error)}</p>}
       <p className="sa-lock-note"><LockKeyhole aria-hidden="true" />{t("px.lockNote")}</p>
     </div>
-    <footer className="sa-dialog-footer">
+    <DialogFooter>
       <Button variant="ghost" onClick={() => onOpenChange(false)}>{t("common.cancel")}</Button>
       <Button disabled={saving || !line.trim()} onClick={() => void save()}>{t("px.save")}</Button>
-    </footer>
-  </PenDialog>;
+    </DialogFooter>
+  </FormDialog>;
 }
 
 const CHECKS = new Set(["ok", "auth_failed", "unreachable", "timeout"]);

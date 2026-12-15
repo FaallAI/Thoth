@@ -100,7 +100,7 @@ export function StudioHeader({
             <span data-testid="menu-attention" aria-hidden="true" className="absolute top-1 right-1 size-2 rounded-full bg-status-waiting" />
           ) : null}
         </summary>
-        <div className="cult-popover absolute top-11 right-0 z-40 flex w-[min(20rem,calc(100vw-2rem))] flex-col gap-3 rounded-[10px] border border-hairline bg-raised p-4 text-sm shadow-xl">
+        <div className="absolute top-11 right-0 z-40 flex w-[min(20rem,calc(100vw-2rem))] flex-col gap-3 rounded-lg border border-hairline bg-popover p-4 text-sm shadow-xl">
           {inlineNarration ? null : narration}
           {menu}
           {viewport === "phone" ? primary : null}

@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 
 import { billingClient, BillingRequestError, type BillingClient, type BillingView } from "@/api/billing";
 import { EmptyState, Skeleton } from "@/components/Feedback";
-import { Progress } from "@/components/ui/halo-feedback";
-import { HaloCard } from "@/components/ui/halo-card";
+import { Progress } from "@/components/ui/progress";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
@@ -78,7 +78,7 @@ export function BillingPage({
         </div>
       )}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <HaloCard interactive={false} translucent={false}>
+        <Card><CardContent>
           <div className="flex items-center justify-between text-sm">
             <span className="text-muted-ink">{t("billing.currentPlan")}</span>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-raised px-2.5 py-0.5 text-ink">
@@ -100,12 +100,12 @@ export function BillingPage({
             </div>
           </dl>
           {!live && <p className="text-sm text-muted-ink">{t("billing.plansLater")}</p>}
-        </HaloCard>
-        <HaloCard interactive={false} translucent={false}>
+        </CardContent></Card>
+        <Card><CardContent>
           <h2 className="mb-2 text-base font-semibold text-ink">{t("billing.limits")}</h2>
           <Limit label={t("billing.workflows")} used={view.workflows_used} allowed={view.workflows_allowed} />
           <Limit label={t("billing.videos")} used={view.videos_used} allowed={view.videos_allowed} />
-        </HaloCard>
+        </CardContent></Card>
       </div>
       {error && (
         <p role="alert" className="text-sm text-status-failed">

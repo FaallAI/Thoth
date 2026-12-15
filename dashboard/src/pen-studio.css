@@ -176,3 +176,16 @@
 
 /* Review's fixed canvas box leaves room for the bar under it. */
 .studio-shell.pen-studio.studio-player-bar.studio-job-review [aria-label="Studio preview"] > div:first-child { max-height:calc(100% - 44px); }
+
+.studio-shell.pen-studio .studio-topbar { background: var(--surface); }
+.studio-shell.pen-studio [aria-label="Guided editing workstation"] > main {
+  background: radial-gradient(ellipse at 50% 40%, var(--raised), var(--well) 66%);
+}
+.studio-shell.pen-studio #studio-region-inspector > div { background: var(--surface); }
+.studio-shell.pen-studio .studio-inspector-heading {
+  margin-bottom: .5rem;
+  border-bottom-color: var(--border);
+  border-radius: 10px;
+  padding: .75rem;
+}
+.studio-shell.pen-studio .studio-scene-item > button { border-radius: 12px; }

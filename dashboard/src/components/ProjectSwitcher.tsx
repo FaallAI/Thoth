@@ -1,21 +1,15 @@
-import { PlainButton } from "@/components/ui/plain";
 import { useEffect, useState } from "react";
 import { controlPlaneClient, type ControlPlaneClient, type Project } from "@/api/control-plane";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { FolderOpen, Plus } from "lucide-react";
+import { Feather, FolderOpen, Plus } from "lucide-react";
 import { ALL_PROJECTS } from "@/lib/active-project";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
-import { PenDialog } from "./PenDialog";
-import {
-  HaloSelect as Select,
-  HaloSelectContent as SelectContent,
-  HaloSelectItem as SelectItem,
-  HaloSelectTrigger as SelectTrigger,
-  HaloSelectValue as SelectValue,
-} from "@/components/ui/halo-select";
+import { FormDialog } from "./FormDialog";
+import { DialogFooter } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 /** Selects the active project for the whole cockpit and creates new ones
  *  inline (no window.prompt/alert — stays inside the design system).
@@ -77,65 +71,85 @@ export function ProjectSwitcher({
   }
 
   const createForm = (
-      <form
-        className="flex items-center gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void confirmCreate();
-        }}
-      >
-        <Label htmlFor="new-project" className="text-xs text-muted-foreground">
-          {t("ps.newName")}
-        </Label>
-        <Input
-          id="new-project"
-          className="w-44"
-          value={newName}
-          autoFocus
-          onChange={(e) => setNewName(e.target.value)}
-        />
-        <Button size="sm" type="submit">{t("ps.create")}</Button>
-        <Button size="sm" variant="ghost" type="button"
-          onClick={() => { setCreating(false); setError(null); }}>
-          {t("common.cancel")}
-        </Button>
-        {error && <span className="text-xs text-destructive">{t(error)}</span>}
-      </form>
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void confirmCreate();
+      }}
+    >
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="new-project">{t("ps.newName")}</Label>
+        <Input id="new-project" value={newName} autoFocus aria-invalid={error === "ps.createFailed" || undefined} onChange={(e) => setNewName(e.target.value)} />
+        {error && <p role="alert" className="text-sm text-status-failed">{t(error)}</p>}
+      </div>
+      <DialogFooter>
+        <Button variant="outline" onClick={() => { setCreating(false); setError(null); }}>{t("common.cancel")}</Button>
+        <Button type="submit">{t("ps.create")}</Button>
+      </DialogFooter>
+    </form>
   );
   if (creating && !compact) return createForm;
 
   return (
-    <div className={compact ? "pen-project-picker" : "flex items-center gap-2"}>
+    <div className={compact ? "min-w-0" : "flex items-center gap-2"}>
       {!compact && <Label htmlFor="project" className="text-xs text-muted-foreground">{t("project.label")}</Label>}
       <Select open={menuOpen} onOpenChange={setMenuOpen} items={[...(allLabel ? [{ value: ALL_PROJECTS, label: allLabel }] : []), ...projects.map((project) => ({ value: project.project_id, label: project.name }))]} value={projectId ?? null} onValueChange={(v) => v && onSelect(String(v))}>
-        <SelectTrigger id="project" aria-label={t("project.label")} className={compact ? "pen-project-trigger" : "w-44"}>
-          {compact && <span className="pen-project-dot" aria-hidden="true" />}
+        <SelectTrigger
+          id="project"
+          aria-label={t("project.label")}
+          className={compact
+            ? "w-full min-w-0 gap-2 overflow-hidden border-transparent bg-transparent p-1.5 font-semibold hover:bg-raised data-[size=default]:h-9 group-data-[rail=true]:size-8 group-data-[rail=true]:p-1 group-data-[rail=true]:data-[size=default]:h-8"
+            : "w-44"}
+        >
+          {compact && (
+            <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
+              <Feather className="size-3.5" />
+            </span>
+          )}
           <SelectValue placeholder={t("ps.none")} />
         </SelectTrigger>
-        <SelectContent className={compact ? "pen-project-dropdown" : undefined} align="end" alignItemWithTrigger={!compact} sideOffset={8}>
-          {compact && <div className="pen-project-heading"><p>{t("project.switch")}</p><small>{t("ps.chooseHint")}</small></div>}
-          {allLabel && (
-            <SelectItem value={ALL_PROJECTS} className={compact ? "pen-project-option" : undefined}>
-              <span>{allLabel}</span>
-            </SelectItem>
+        <SelectContent
+          align="start"
+          alignItemWithTrigger={!compact}
+          className={compact ? "min-w-60" : undefined}
+          footer={compact && (
+            <div className="flex flex-col border-t border-hairline p-1">
+              <Button variant="ghost" className="justify-start px-1.5 font-normal" icon={<Plus aria-hidden="true" />} onClick={() => { setMenuOpen(false); setCreating(true); }}>{t("ps.new")}</Button>
+              <Button variant="ghost" className="justify-start px-1.5 font-normal" icon={<FolderOpen aria-hidden="true" />} onClick={() => { setMenuOpen(false); setManaging(true); }}>{t("ps.manage")}</Button>
+            </div>
           )}
-          {projects.map((p, index) => (
-            <SelectItem key={p.project_id} value={p.project_id} className={compact ? "pen-project-option" : undefined}>
-              {compact && <span className={`pen-project-dot pen-dot-${index % 3}`} aria-hidden="true" />}
-              <span>{p.name}{compact && <small>{t(p.project_id === projectId ? "ps.current" : "ps.workspace")}</small>}</span>
-            </SelectItem>
-          ))}
-          {compact && <div className="pen-project-actions">
-            <PlainButton type="button" onClick={() => { setMenuOpen(false); setCreating(true); }}><Plus aria-hidden="true" />{t("ps.new")}</PlainButton>
-            <PlainButton type="button" onClick={() => { setMenuOpen(false); setManaging(true); }}><FolderOpen aria-hidden="true" />{t("ps.manage")}</PlainButton>
-          </div>}
+        >
+          <SelectGroup>
+            {compact && <SelectLabel>{t("project.switch")}</SelectLabel>}
+            {allLabel && <SelectItem value={ALL_PROJECTS}>{allLabel}</SelectItem>}
+            {projects.map((p) => <SelectItem key={p.project_id} value={p.project_id}>{p.name}</SelectItem>)}
+          </SelectGroup>
         </SelectContent>
       </Select>
       {!compact && <Button size="sm" variant="secondary" onClick={() => setCreating(true)}>
         {t("ps.new")}
       </Button>}
-      {compact && <PenDialog open={creating} onOpenChange={setCreating} title={t("ps.new")} description={t("ps.newDescription")}>{createForm}</PenDialog>}
-      {compact && <PenDialog open={managing} onOpenChange={setManaging} title={t("ps.manage")} description={t("ps.manageDescription")}><div className="pen-managed-projects">{projects.map((project) => <PlainButton type="button" key={project.project_id} onClick={() => { onSelect(project.project_id); setManaging(false); }}><span className="pen-project-dot" />{project.name}<small>{t(project.project_id === projectId ? "ps.current" : "project.switch")}</small></PlainButton>)}<Button onClick={() => { setManaging(false); setCreating(true); }}>{t("ps.new")}</Button></div></PenDialog>}
+      {compact && (
+        <>
+          <FormDialog open={creating} onOpenChange={setCreating} title={t("ps.new")} description={t("ps.newDescription")} className="sm:max-w-md">{createForm}</FormDialog>
+          <FormDialog open={managing} onOpenChange={setManaging} title={t("ps.manage")} description={t("ps.manageDescription")} className="sm:max-w-md">
+            <ul className="flex flex-col gap-1">
+              {projects.map((project) => (
+                <li key={project.project_id}>
+                  <Button variant="ghost" className="w-full justify-between" onClick={() => { onSelect(project.project_id); setManaging(false); }}>
+                    <span className="truncate">{project.name}</span>
+                    <span className="text-xs font-normal text-muted-ink">{t(project.project_id === projectId ? "ps.current" : "project.switch")}</span>
+                  </Button>
+                </li>
+              ))}
+            </ul>
+            <DialogFooter>
+              <Button icon={<Plus aria-hidden="true" />} onClick={() => { setManaging(false); setCreating(true); }}>{t("ps.new")}</Button>
+            </DialogFooter>
+          </FormDialog>
+        </>
+      )}
     </div>
   );
 }

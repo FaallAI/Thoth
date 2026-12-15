@@ -2,10 +2,8 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "./dashboard.css";
-@import "./pen.css";
 @import "./pen-studio.css";
 @import "./pen-source-accounts.css";
-@import "./cult.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -145,6 +143,13 @@
     }
     html {
         @apply font-sans;
+    }
+    /* Keep workspace z-indices below overlays portaled to the document body. */
+    #root {
+        isolation: isolate;
+    }
+    input {
+        accent-color: var(--primary);
     }
     /* Focus is a 2 px copper ring with a 2 px gap on every focusable element (DESIGN §10). */
     :focus-visible {

@@ -11,11 +11,9 @@ import {
   type LibraryKind,
   type WorkspaceAsset,
 } from "@/api/control-plane";
-import { ConfirmDialog } from "@/components/Feedback";
+import { ConfirmDialog, EmptyState, Skeleton } from "@/components/Feedback";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/halo-feedback";
-import { HaloSegmented } from "@/components/ui/halo-segmented";
-import { Loading, Skeleton } from "@/components/ui/halo-feedback";
+import { Segmented } from "@/components/ui/segmented";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
@@ -216,12 +214,8 @@ export function AssetsPage({ client = controlPlaneClient }: { client?: LibraryCl
     setSelected((current) => new Set([...current].filter((id) => !ids.includes(id))));
   }
 
-  if (failed) return <EmptyState icon={<CloudOff aria-hidden="true" />} title={t("library.unavailable")} />;
-  if (!items) return (
-    <Loading label={t("common.loading")} className="run-loading">
-      {Array.from({ length: 4 }, (_, row) => <Skeleton key={row} height={64} radius={10} />)}
-    </Loading>
-  );
+  if (failed) return <EmptyState icon={<CloudOff aria-hidden="true" />}>{t("library.unavailable")}</EmptyState>;
+  if (!items) return <Skeleton rows={4} height={64} className="gap-2" />;
   return (
     <div className="flex max-w-[1200px] flex-col gap-6">
       <p className="-mt-4 text-sm text-muted-ink">{t("library.subtitle")}</p>
@@ -261,9 +255,8 @@ export function AssetsPage({ client = controlPlaneClient }: { client?: LibraryCl
         </ul>
       ) : null}
       <div className="run-filters">
-        <HaloSegmented
+        <Segmented
           aria-label={t("library.title")}
-          translucent={false}
           value={kind}
           onValueChange={(value) => setKind(value)}
           items={KINDS.map((entry) => ({ value: entry.kind, label: t(entry.label) }))}
@@ -285,7 +278,7 @@ export function AssetsPage({ client = controlPlaneClient }: { client?: LibraryCl
         </Button>
       </div>
       {items.length === 0 ? (
-        <EmptyState icon={<Library aria-hidden="true" />} title={t("library.title")} text={t("library.empty")} />
+        <EmptyState icon={<Library aria-hidden="true" />} text={t("library.empty")}>{t("library.title")}</EmptyState>
       ) : (
         <ul aria-label={t("library.title")} className="flex flex-col gap-2">
           {shown.map((asset) => (

@@ -1,4 +1,5 @@
-import { Dialog, Popover } from "@/components/ui/halo-overlays";
+import { Dialog } from "@base-ui/react/dialog";
+import { Popover } from "@base-ui/react/popover";
 import { PlainButton } from "@/components/ui/plain";
 // The app shell: top bar, sidebar, avatar menu and the narrow-screen sheet (DESIGN §4, §5.4).
 import {

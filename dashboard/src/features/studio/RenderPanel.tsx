@@ -10,7 +10,7 @@ import {
   type RenderJobStatus,
   type StudioImportInventory,
 } from "@/api/control-plane";
-import { Badge } from "@/components/ui/status-badge";
+import { Badge } from "@/components/ui/badge";
 import { StageStepper } from "@/components/RunProgress";
 import { Button } from "@/components/ui/button";
 import { formatDay, formatDuration, type MessageKey } from "@/lib/i18n";
@@ -726,7 +726,7 @@ function RenderSurface({
             <header className="flex flex-wrap items-center gap-3">
               <h2 className="text-lg font-semibold">{heading(selected)}</h2>
               <span role="status">
-                <Badge tone={running ? "info" : selected.status === "failed" ? "danger" : selected.status === "completed" ? "success" : "neutral"} live={running}>
+                <Badge tone={running ? "running" : selected.status === "failed" ? "failed" : selected.status === "completed" ? "done" : "neutral"} dot={running ? "live" : undefined}>
                   {statusLabel(selected.status)}
                 {typeof selected.progress_percent === "number" ? ` · ${selected.progress_percent}%` : ""}
                 </Badge>

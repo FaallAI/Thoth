@@ -1,7 +1,8 @@
 import { PlainButton, PlainInput } from "@/components/ui/plain";
 // ⌘K: go to a page, project or recent run, or switch the language (DESIGN §4; restyle D5).
 // Navigation only: full-text search is out of scope (D5).
-import { Dialog } from "@/components/ui/halo-overlays";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Kbd } from "@/components/ui/kbd";
 import { FolderOpen, Languages, Search } from "lucide-react";
 import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
 
@@ -97,68 +98,65 @@ export function CommandPalette({
       <PlainButton
         type="button"
         onClick={() => setOpen(true)}
-        className="flex h-11 w-full max-w-[584px] items-center gap-3 rounded-md border border-hairline bg-well px-4 text-sm text-faint hover:bg-surface"
+        className="inline-flex h-7 items-center gap-2 rounded-lg border border-border bg-ink/5 px-2 text-sm text-muted-ink hover:bg-ink/10 pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center lg:w-64"
       >
         <Search aria-hidden="true" className="size-4" />
-        <span className="flex-1 truncate text-left">{t("topbar.search")}</span>
-        <kbd className="rounded border border-hairline px-1.5 font-mono text-[11px]">{mac ? "⌘K" : "Ctrl+K"}</kbd>
+        <span className="flex-1 truncate text-left max-lg:sr-only">{t("topbar.search")}</span>
+        <Kbd aria-hidden="true" className="max-lg:hidden">{mac ? "⌘K" : "Ctrl+K"}</Kbd>
       </PlainButton>
-      <Dialog.Root open={open} onOpenChange={close}>
-        <Dialog.Portal>
-          <Dialog.Backdrop className="fixed inset-0 bg-black/50" />
-          <Dialog.Popup className="fixed top-[12vh] left-1/2 w-[min(640px,calc(100vw-32px))] -translate-x-1/2 overflow-hidden rounded-[10px] border border-hairline bg-raised shadow-xl">
-            <Dialog.Title className="sr-only">{t("palette.title")}</Dialog.Title>
-            <div className="flex items-center gap-3 border-b border-hairline px-5 py-4">
-              <Search aria-hidden="true" className="size-4 text-muted-ink" />
-              <PlainInput
-                autoFocus
-                aria-label={t("palette.title")}
-                placeholder={t("palette.placeholder")}
-                value={query}
-                onChange={(event) => {
-                  setQuery(event.target.value);
-                  setActive(0);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "ArrowDown") setActive((index) => Math.min(index + 1, items.length - 1));
-                  else if (event.key === "ArrowUp") setActive((index) => Math.max(index - 1, 0));
-                  else if (event.key === "Enter") choose(items[active]);
-                  else return;
-                  event.preventDefault();
-                }}
-                className="flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-faint"
-              />
-            </div>
-            <ul role="listbox" aria-label={t("palette.title")} className="max-h-[60vh] overflow-y-auto py-2">
-              {items.length === 0 && (
-                <li className="px-5 py-6 text-sm text-muted-ink">{t("palette.empty", { query: query.trim() })}</li>
-              )}
-              {items.map((item, index) => (
-                <li key={item.id} role="presentation">
-                  {(index === 0 || items[index - 1].group !== item.group) && (
-                    <p className="px-5 pt-3 pb-1 text-xs text-faint">{item.group}</p>
+      <Dialog open={open} onOpenChange={close}>
+        <DialogContent showCloseButton={false} className="top-[12vh] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-xl">
+          <DialogTitle className="sr-only">{t("palette.title")}</DialogTitle>
+          <div className="flex items-center gap-3 border-b border-hairline px-4 py-3">
+            <Search aria-hidden="true" className="size-4 text-muted-ink" />
+            <PlainInput
+              autoFocus
+              aria-label={t("palette.title")}
+              placeholder={t("palette.placeholder")}
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setActive(0);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "ArrowDown") setActive((index) => Math.min(index + 1, items.length - 1));
+                else if (event.key === "ArrowUp") setActive((index) => Math.max(index - 1, 0));
+                else if (event.key === "Enter") choose(items[active]);
+                else return;
+                event.preventDefault();
+              }}
+              className="flex-1 border-0 bg-transparent text-sm text-ink outline-none placeholder:text-faint"
+            />
+          </div>
+          <ul role="listbox" aria-label={t("palette.title")} className="max-h-[60vh] overflow-y-auto p-1">
+            {items.length === 0 && (
+              <li className="px-3 py-6 text-sm text-muted-ink">{t("palette.empty", { query: query.trim() })}</li>
+            )}
+            {items.map((item, index) => (
+              <li key={item.id} role="presentation">
+                {(index === 0 || items[index - 1].group !== item.group) && (
+                  <p className="px-2 pt-3 pb-1 text-xs font-medium text-muted-ink">{item.group}</p>
+                )}
+                <PlainButton
+                  type="button"
+                  role="option"
+                  aria-selected={index === active}
+                  onMouseEnter={() => setActive(index)}
+                  onClick={() => choose(item)}
+                  className={cn(
+                    "flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm text-ink pointer-coarse:min-h-11",
+                    index === active && "bg-raised",
                   )}
-                  <PlainButton
-                    type="button"
-                    role="option"
-                    aria-selected={index === active}
-                    onMouseEnter={() => setActive(index)}
-                    onClick={() => choose(item)}
-                    className={cn(
-                      "flex w-full items-center gap-3 px-5 py-2.5 text-left text-sm text-ink",
-                      index === active && "bg-surface",
-                    )}
-                  >
-                    {item.lead}
-                    <span className="truncate">{item.label}</span>
-                  </PlainButton>
-                </li>
-              ))}
-            </ul>
-            <p className="border-t border-hairline px-5 py-2.5 text-xs text-faint">{t("palette.footer")}</p>
-          </Dialog.Popup>
-        </Dialog.Portal>
-      </Dialog.Root>
+                >
+                  {item.lead}
+                  <span className="truncate">{item.label}</span>
+                </PlainButton>
+              </li>
+            ))}
+          </ul>
+          <p className="border-t border-hairline px-4 py-2.5 text-xs text-muted-ink">{t("palette.footer")}</p>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

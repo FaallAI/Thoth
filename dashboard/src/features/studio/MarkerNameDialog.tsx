@@ -30,7 +30,7 @@ export function MarkerNameDialog({ label, onSave, onClose }: Props) {
   }, []);
 
   return (
-    <div className="cult-backdrop fixed inset-0 z-50 grid place-items-center bg-bg/70 p-4" onPointerDown={(event) => event.target === event.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4 backdrop-blur-xs" onPointerDown={(event) => event.target === event.currentTarget && onClose()}>
       <form
         role="dialog"
         aria-modal="true"
@@ -46,7 +46,7 @@ export function MarkerNameDialog({ label, onSave, onClose }: Props) {
           event.preventDefault();
           onSave(text.trim());
         }}
-        className="cult-dialog flex w-full max-w-sm flex-col gap-3 rounded-lg border border-hairline bg-raised p-5"
+        className="flex w-full max-w-sm flex-col gap-3 rounded-xl bg-popover ring-1 ring-foreground/10 p-5"
       >
         <h2 className="text-sm font-semibold text-ink">{t("studio.marker.renameTitle")}</h2>
         <label htmlFor={fieldId} className="text-xs text-muted-ink">
