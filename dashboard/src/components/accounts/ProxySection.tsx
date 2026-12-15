@@ -1,15 +1,20 @@
-import { PlainButton, PlainInput } from "@/components/ui/plain";
+import { PlainInput } from "@/components/ui/plain";
 import { useEffect, useState } from "react";
-import { CircleAlert, CircleCheck, LockKeyhole, Plus, Upload } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Network, Upload } from "lucide-react";
+import { Note } from "@/components/Note";
+import { STACKED } from "@/components/accounts/table";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { ConfirmDialog } from "@/components/Feedback";
+import { ConfirmDialog, EmptyState } from "@/components/Feedback";
 import { FormDialog } from "@/components/FormDialog";
 import { errorKey, platformLabel, type ProxyImportSummary, type SourceAccountsClient, type SourceProxy } from "@/api/source-accounts";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
+import { cn } from "@/lib/utils";
 
 export function ImportProxiesDialog({ open, onOpenChange, client, onImported }: {
   open: boolean;
@@ -48,27 +53,28 @@ export function ImportProxiesDialog({ open, onOpenChange, client, onImported }: 
 
   return <FormDialog open={open} onOpenChange={onOpenChange} title={t("px.import")}
     description={t("px.importDescription")}>
-    <div className="sa-dialog-body">
-      <div className="sa-field">
-        <label htmlFor="sa-proxy-lines">{t("px.lines")}</label>
-        <Textarea id="sa-proxy-lines" className="sa-secret-text" placeholder="http://user:pass@host:port"
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1.5">
+        <Field label={t("px.lines")}>
+          <Textarea className="min-h-36 max-h-72 font-mono [-webkit-text-security:disc]" placeholder="http://user:pass@host:port"
           value={text} onChange={(event) => setText(event.target.value)} />
-        <p className="sa-field-hint">{lines ? t("px.linesReady", { count: lines }) : t("px.onePerLine")} · {t("px.linesHint")}</p>
+        </Field>
+        <p className="text-xs text-muted-ink">{lines ? t("px.linesReady", { count: lines }) : t("px.onePerLine")} · {t("px.linesHint")}</p>
       </div>
-      {summary && <p role="status" className="sa-validation sa-validation--ok"><CircleCheck aria-hidden="true" />{summaryText(summary)}</p>}
-      {error && <p role="alert" className="sa-validation sa-validation--error">{t(error)}</p>}
-      <label className="sa-upload-row"><Upload aria-hidden="true" />{t("px.upload")}
-        <PlainInput type="file" accept=".txt,text/plain" aria-label={t("px.fileLabel")}
+      {summary && <Note tone="ok" role="status">{summaryText(summary)}</Note>}
+      {error && <Note tone="error" role="alert">{t(error)}</Note>}
+      <label className={cn(buttonVariants({ variant: "outline" }), "relative self-start")}><Upload aria-hidden="true" />{t("px.upload")}
+        <PlainInput type="file" className="absolute inset-0 cursor-pointer opacity-0" accept=".txt,text/plain" aria-label={t("px.fileLabel")}
           onChange={async (event) => { const file = event.target.files?.[0]; if (file) setText(await file.text()); }} />
       </label>
-      <p className="sa-lock-note"><LockKeyhole aria-hidden="true" />{t("px.lockNote")}</p>
+      <Note tone="private">{t("px.lockNote")}</Note>
     </div>
     <DialogFooter>
       {summary ? <>
-        <Button variant="ghost" onClick={reset}>{t("px.another")}</Button>
+        <Button variant="outline" onClick={reset}>{t("px.another")}</Button>
         <Button onClick={() => onOpenChange(false)}>{t("px.done")}</Button>
       </> : <>
-        <Button variant="ghost" onClick={() => onOpenChange(false)}>{t("common.cancel")}</Button>
+        <Button variant="outline" onClick={() => onOpenChange(false)}>{t("common.cancel")}</Button>
         <Button disabled={saving || !lines} onClick={submit}>{t("px.import")}</Button>
       </>}
     </DialogFooter>
@@ -107,17 +113,16 @@ function ReplaceProxyDialog({ proxy, name, onOpenChange, client, onSaved }: {
 
   return <FormDialog open onOpenChange={onOpenChange} title={t("px.replaceTitle")}
     description={t("px.replaceDescription", { name })}>
-    <div className="sa-dialog-body">
-      <div className="sa-field">
-        <label htmlFor="sa-proxy-line">{t("px.line")}</label>
-        <Input id="sa-proxy-line" className="sa-secret-text" placeholder="http://user:pass@host:port" autoComplete="off"
+    <div className="flex flex-col gap-4">
+      <Field label={t("px.line")}>
+        <Input className="font-mono [-webkit-text-security:disc]" placeholder="http://user:pass@host:port" autoComplete="off"
           value={line} onChange={(event) => setLine(event.target.value)} />
-      </div>
-      {error && <p role="alert" className="sa-validation sa-validation--error">{t(error)}</p>}
-      <p className="sa-lock-note"><LockKeyhole aria-hidden="true" />{t("px.lockNote")}</p>
+      </Field>
+      {error && <Note tone="error" role="alert">{t(error)}</Note>}
+      <Note tone="private">{t("px.lockNote")}</Note>
     </div>
     <DialogFooter>
-      <Button variant="ghost" onClick={() => onOpenChange(false)}>{t("common.cancel")}</Button>
+      <Button variant="outline" onClick={() => onOpenChange(false)}>{t("common.cancel")}</Button>
       <Button disabled={saving || !line.trim()} onClick={() => void save()}>{t("px.save")}</Button>
     </DialogFooter>
   </FormDialog>;
@@ -156,46 +161,44 @@ export function ProxySection({ client, proxies, onChanged, importing, onImportin
 
   const check = (proxy: SourceProxy) => {
     const result = proxy.last_check_result;
-    if (!result || !CHECKS.has(result)) return <span className="text-faint">{t("px.check.none")}</span>;
+    if (!result || !CHECKS.has(result)) return <span className="text-muted-ink">{t("px.check.none")}</span>;
     const when = proxy.last_check_at ? ` · ${day(proxy.last_check_at)}` : "";
     return <span className={result === "ok" ? "text-status-done" : "text-status-failed"}>{t(`px.check.${result}`)}{when}</span>;
   };
 
-  return <section id="proxies" className="sa-card sa-table" aria-label={t("px.pool")}>
-    <header>
-      <h2>{t("px.pool")}</h2>
-      <div className="sa-row-actions">
-        <span>{plural("px.count", proxies.length)}</span>
-        {proxies.length > 0 && <PlainButton type="button" disabled={testing !== null}
-          onClick={() => void run("all", () => client.testAllProxies())}>{t("px.testAll")}</PlainButton>}
-        <PlainButton type="button" onClick={() => onImportingChange(true)}>{t("px.import")}</PlainButton>
-      </div>
+  const columns = ["px.col.proxy", "px.col.assigned", "px.col.check", "px.col.actions"] as const;
+  return <section id="proxies" className="@container flex flex-col gap-4 rounded-xl border border-hairline bg-surface p-4" aria-label={t("px.pool")}>
+    <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <h2 className="text-base font-medium text-ink">{t("px.pool")}</h2>
+      <span className="text-sm text-muted-ink">{plural("px.count", proxies.length)}</span>
+      {proxies.length > 0 && <div className="flex flex-wrap gap-2 sm:ml-auto">
+        <Button variant="outline" disabled={testing !== null}
+          onClick={() => void run("all", () => client.testAllProxies())}>{t("px.testAll")}</Button>
+        <Button variant="outline" onClick={() => onImportingChange(true)}>{t("px.import")}</Button>
+      </div>}
     </header>
-    {error && <p role="alert" className="sa-banner sa-banner--error"><CircleAlert aria-hidden="true" />{t(error)}</p>}
-    {proxies.length ? <table className="sa-proxies-table text-left">
-      <thead><tr>{(["px.col.proxy", "px.col.assigned", "px.col.check", "px.col.actions"] as const).map((name) => <th key={name}>{t(name)}</th>)}</tr></thead>
-      <tbody>{proxies.map((proxy) => {
+    {error && <Note tone="error" role="alert">{t(error)}</Note>}
+    {proxies.length ? <Table className={STACKED.table} aria-label={t("px.pool")}>
+      <TableHeader className={STACKED.head}><TableRow>{columns.map((name) => <TableHead key={name}>{t(name)}</TableHead>)}</TableRow></TableHeader>
+      <TableBody className={STACKED.body}>{proxies.map((proxy) => {
         const held = proxy.account_label !== null;
         const name = nameOf(proxy);
-        return <tr key={proxy.id}>
-          <td className="sa-label">{proxy.display}</td>
-          <td>{held ? `${platformLabel(proxy.account_platform ?? "")} · ${proxy.account_label}` : t("px.free")}</td>
-          <td>{check(proxy)}</td>
-          <td><div className="sa-row-actions">
-            <PlainButton type="button" disabled={testing !== null} aria-label={t("px.testLabel", { name })}
-              onClick={() => void run(proxy.id, () => client.testProxy(proxy.id))}>{testing === proxy.id ? t("sa.testing") : t("px.test")}</PlainButton>
-            <PlainButton type="button" aria-label={t("px.replaceLabel", { name })} onClick={() => setReplacing(proxy)}>{t("px.replace")}</PlainButton>
-            <PlainButton type="button" disabled={held} title={held ? t("px.held") : undefined}
-              aria-label={t("px.deleteLabel", { name })} onClick={() => setConfirming(proxy)}>{t("px.delete")}</PlainButton>
-          </div></td>
-        </tr>;
-      })}</tbody>
-    </table> : <div className="sa-empty">
-      <strong>{t("px.empty")}</strong>
-      <p>{t("px.emptyHint")}</p>
-      <Button onClick={() => onImportingChange(true)}>{t("px.import")}<Plus aria-hidden="true" /></Button>
-    </div>}
-    <p className="sa-footnote">{t("px.footnote")}</p>
+        return <TableRow key={proxy.id} className={STACKED.row}>
+          <TableCell className={cn(STACKED.cell, STACKED.wide, "font-medium text-ink [overflow-wrap:anywhere]")}>{proxy.display}</TableCell>
+          <TableCell data-label={t("px.col.assigned")} className={cn(STACKED.cell, held ? "text-ink [overflow-wrap:anywhere]" : "text-muted-ink")}>{held ? `${platformLabel(proxy.account_platform ?? "")} · ${proxy.account_label}` : t("px.free")}</TableCell>
+          <TableCell data-label={t("px.col.check")} className={STACKED.cell}>{check(proxy)}</TableCell>
+          <TableCell className={cn(STACKED.cell, STACKED.wide)}><div className="flex flex-wrap gap-1.5">
+            <Button variant="outline" size="sm" disabled={testing !== null} aria-label={t("px.testLabel", { name })}
+              onClick={() => void run(proxy.id, () => client.testProxy(proxy.id))}>{testing === proxy.id ? t("sa.testing") : t("px.test")}</Button>
+            <Button variant="outline" size="sm" aria-label={t("px.replaceLabel", { name })} onClick={() => setReplacing(proxy)}>{t("px.replace")}</Button>
+            <Button variant="ghost" size="sm" disabled={held} title={held ? t("px.held") : undefined}
+              aria-label={t("px.deleteLabel", { name })} onClick={() => setConfirming(proxy)}>{t("px.delete")}</Button>
+          </div></TableCell>
+        </TableRow>;
+      })}</TableBody>
+    </Table> : <EmptyState icon={<Network aria-hidden="true" />} text={t("px.emptyHint")}
+      action={<Button variant="outline" onClick={() => onImportingChange(true)}>{t("px.import")}</Button>}>{t("px.empty")}</EmptyState>}
+    <p className="text-xs text-muted-ink">{t("px.footnote")}</p>
     <ImportProxiesDialog open={importing} onOpenChange={onImportingChange} client={client} onImported={onChanged} />
     <ReplaceProxyDialog proxy={replacing} name={replacing ? nameOf(replacing) : ""}
       onOpenChange={(open) => !open && setReplacing(null)} client={client} onSaved={onChanged} />

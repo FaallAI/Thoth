@@ -1,10 +1,12 @@
-import { PlainButton } from "@/components/ui/plain";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
-import { CircleAlert, Info } from "lucide-react";
+import { X } from "lucide-react";
+import { LoadError, Skeleton } from "@/components/Feedback";
 import { AddAccountDialog, EditAccountDialog, ReimportDialog } from "@/components/SourceAccountDialogs";
+import { Note } from "@/components/Note";
 import { PlatformCard } from "@/components/accounts/PlatformCard";
 import { ProxySection } from "@/components/accounts/ProxySection";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   errorKey,
   type SourceAccount,
@@ -16,6 +18,7 @@ import {
 import { type MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
 import { useNow } from "@/lib/use-now";
+import { cn } from "@/lib/utils";
 
 /** Source accounts and their proxies, one card per platform (spec 2026-11-30, layout B). */
 export function SourceAccounts({ client }: { client: SourceAccountsClient }) {
@@ -61,26 +64,25 @@ export function SourceAccounts({ client }: { client: SourceAccountsClient }) {
   const importProxies = () => { setAdding(null); setEditing(null); setImporting(true); };
 
   const error = loadError ?? proxiesError;
-  return <div className="sa-page">
-    {failing && <p role="status" className="sa-banner sa-banner--warning"><CircleAlert aria-hidden="true" />
-      {t("sa.proxyBanner")} <a className="sa-link" href="#proxies">{t("sa.seeProxies")}</a></p>}
-    {error && <div role="alert" className="sa-banner sa-banner--error flex-wrap">
-      <CircleAlert aria-hidden="true" />
-      {t(error)}
-      {error === "sa.error.signIn" || error === "sa.error.forbidden" ? (
-        <Link className="sa-link" to={`/login?next=${encodeURIComponent(window.location.pathname + window.location.hash)}`}>{t("signin.back")}</Link>
-      ) : (
-        <PlainButton type="button" className="sa-link" onClick={changed}>{t("common.retry")}</PlainButton>
-      )}
-    </div>}
-    {overview && !available && <p role="status" className="sa-banner"><Info aria-hidden="true" />{t("sa.notConfigured")}</p>}
-    {notice && <p role="status" className={`sa-toast sa-toast--${notice.tone}`}>{notice.text}
-      <PlainButton type="button" aria-label={t("sa.dismiss")} onClick={() => setNotice(null)}>×</PlainButton></p>}
+  const signedOut = error === "sa.error.signIn" || error === "sa.error.forbidden";
+  return <div className="flex flex-col gap-4">
+    {failing && <Note tone="warning" role="status">
+      {t("sa.proxyBanner")} <a className="text-copper underline" href="#proxies">{t("sa.seeProxies")}</a></Note>}
+    {error && (signedOut
+      ? <Note tone="error" role="alert"><div className="flex flex-wrap items-center justify-between gap-3">{t(error)}
+        <Link className={buttonVariants({ variant: "outline" })} to={`/login?next=${encodeURIComponent(window.location.pathname + window.location.hash)}`}>{t("signin.back")}</Link></div></Note>
+      : <LoadError message={t(error)} onRetry={() => { setLoadError(null); setProxiesError(null); changed(); }} />)}
+    {!overview && !error && <Skeleton rows={3} height={180} className="gap-4" />}
+    {overview && !available && <Note role="status">{t("sa.notConfigured")}</Note>}
+    {notice && <div role="status" className={cn("fixed inset-x-4 bottom-4 z-50 flex items-center gap-3 rounded-lg border bg-popover py-2 pr-2 pl-4 text-sm text-ink shadow-lg sm:left-auto sm:max-w-md",
+      notice.tone === "ok" ? "border-status-done/40" : "border-status-failed/40")}>
+      <p className="min-w-0 flex-1 [overflow-wrap:anywhere]">{notice.text}</p>
+      <Button variant="ghost" size="icon-sm" aria-label={t("sa.dismiss")} onClick={() => setNotice(null)}><X aria-hidden="true" /></Button></div>}
     {overview?.platforms.map((group) => <PlatformCard key={group.platform} group={group} proxies={proxies}
       available={available} now={now} client={client} onChanged={changed} notify={notify}
       onAdd={() => setAdding(group.platform)} onReimport={setReimporting} onEdit={setEditing}
       onImportProxies={importProxies} />)}
-    {available && <p className="sa-footnote"><Info aria-hidden="true" />{t("sa.testNote")}</p>}
+    {available && <p className="text-xs text-muted-ink">{t("sa.testNote")}</p>}
     {available && !proxiesError && <ProxySection client={client} proxies={proxies} onChanged={changed}
       importing={importing} onImportingChange={setImporting} />}
     <AddAccountDialog open={adding !== null} onOpenChange={(open) => !open && setAdding(null)} client={client}

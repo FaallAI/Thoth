@@ -94,6 +94,12 @@ function fakeClient(state: SourceAccountsOverview = overview()): SourceAccountsC
 
 afterEach(cleanup);
 
+/** Opens a row's menu and picks one of its actions. */
+async function pick(label: string, action: string) {
+  await userEvent.click(screen.getByRole("button", { name: `More actions for ${label}` }));
+  await userEvent.click(await screen.findByRole("menuitem", { name: `${action} ${label}` }));
+}
+
 test("shows the platform's access, counts, and accounts without any cookie value", async () => {
   render(<SourceAccounts client={fakeClient()} />);
   expect(await screen.findByText("Cedar · primary")).toBeDefined();
@@ -148,7 +154,7 @@ test("adding an account validates the export before it can be imported", async (
   await userEvent.click(screen.getByRole("button", { name: "Add TikTok account" }));
   const dialog = await screen.findByRole("dialog");
   await userEvent.type(within(dialog).getByLabelText("Account label"), "Cedar · new");
-  await userEvent.click(within(dialog).getByRole("button", { name: "Paste" }));
+  await userEvent.click(within(dialog).getByRole("radio", { name: "Paste" }));
   const importButton = within(dialog).getByRole("button", { name: "Import account" }) as HTMLButtonElement;
   await userEvent.type(within(dialog).getByLabelText("Cookie export"), "no login here");
   expect(await within(dialog).findByText(/Missing sessionid/)).toBeDefined();
@@ -173,7 +179,7 @@ test("a refused import names what is missing, never the server's words", async (
   await userEvent.click(screen.getByRole("button", { name: "Add TikTok account" }));
   const dialog = await screen.findByRole("dialog");
   await userEvent.type(within(dialog).getByLabelText("Account label"), "Cedar · primary");
-  await userEvent.click(within(dialog).getByRole("button", { name: "Paste" }));
+  await userEvent.click(within(dialog).getByRole("radio", { name: "Paste" }));
   await userEvent.type(within(dialog).getByLabelText("Cookie export"), "sessionid");
   await waitFor(() => expect((within(dialog).getByRole("button", { name: "Import account" }) as HTMLButtonElement).disabled).toBe(false));
   await userEvent.click(within(dialog).getByRole("button", { name: "Import account" }));
@@ -184,7 +190,7 @@ test("editing renames, disables, and deletes with a confirmation", async () => {
   const client = fakeClient();
   render(<SourceAccounts client={client} />);
   await screen.findByText("Cedar · primary");
-  await userEvent.click(screen.getByRole("button", { name: "Edit Cedar · primary" }));
+  await pick("Cedar · primary", "Edit");
   let dialog = await screen.findByRole("dialog");
   const label = within(dialog).getByLabelText("Account label");
   await userEvent.clear(label);
@@ -192,12 +198,12 @@ test("editing renames, disables, and deletes with a confirmation", async () => {
   await userEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
   expect(client.update).toHaveBeenCalledWith(ROWS[0].id, { label: "Renamed", proxy_id: null });
 
-  await userEvent.click(screen.getByRole("button", { name: "Edit Cedar · primary" }));
+  await pick("Cedar · primary", "Edit");
   dialog = await screen.findByRole("dialog");
   await userEvent.click(within(dialog).getByRole("button", { name: "Disable account" }));
   expect(client.update).toHaveBeenCalledWith(ROWS[0].id, { disabled: true });
 
-  await userEvent.click(screen.getByRole("button", { name: "Edit Cedar · primary" }));
+  await pick("Cedar · primary", "Edit");
   dialog = await screen.findByRole("dialog");
   await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
   expect(client.remove).not.toHaveBeenCalled();
@@ -224,8 +230,10 @@ test("no banner while every proxy passes or is untested", async () => {
 test("every row action names its account", async () => {
   render(<SourceAccounts client={fakeClient()} />);
   await screen.findByText("Cedar · backup");
-  for (const name of ["Test session for", "Re-import cookies for", "Edit"]) {
-    expect(screen.getByRole("button", { name: `${name} Cedar · backup` })).toBeDefined();
+  expect(screen.getByRole("button", { name: "Test session for Cedar · backup" })).toBeDefined();
+  await userEvent.click(screen.getByRole("button", { name: "More actions for Cedar · backup" }));
+  for (const name of ["Re-import cookies for", "Edit", "Disable", "Delete"]) {
+    expect(await screen.findByRole("menuitem", { name: `${name} Cedar · backup` })).toBeDefined();
   }
 });
 
@@ -244,15 +252,15 @@ test("the re-import dialog starts clean for each account", async () => {
   });
   render(<SourceAccounts client={client} />);
   await screen.findByText("Cedar · primary");
-  await userEvent.click(screen.getByRole("button", { name: "Re-import cookies for Cedar · primary" }));
+  await pick("Cedar · primary", "Re-import cookies for");
   let dialog = await screen.findByRole("dialog");
-  await userEvent.click(within(dialog).getByRole("button", { name: "Paste" }));
+  await userEvent.click(within(dialog).getByRole("radio", { name: "Paste" }));
   await userEvent.type(within(dialog).getByLabelText("Cookie export"), "sessionid");
   await waitFor(() => expect((within(dialog).getByRole("button", { name: "Replace cookies" }) as HTMLButtonElement).disabled).toBe(false));
   await userEvent.click(within(dialog).getByRole("button", { name: "Replace cookies" }));
   expect(await within(dialog).findByRole("alert")).toBeDefined();
   await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
-  await userEvent.click(screen.getByRole("button", { name: "Re-import cookies for Cedar · backup" }));
+  await pick("Cedar · backup", "Re-import cookies for");
   dialog = await screen.findByRole("dialog");
   expect(within(dialog).queryByRole("alert") === null).toBe(true);
 });
@@ -260,7 +268,7 @@ test("the re-import dialog starts clean for each account", async () => {
 test("editing an account keeps showing its proxy when the pool list lacks it", async () => {
   render(<SourceAccounts client={fakeClient()} />);
   await screen.findByText("Cedar · backup");
-  await userEvent.click(screen.getByRole("button", { name: "Edit Cedar · backup" }));
+  await pick("Cedar · backup", "Edit");
   const dialog = await screen.findByRole("dialog");
   expect(within(dialog).getByRole("combobox", { name: "Proxy" }).textContent).toContain("proxy.thoth.local:8080");
 });
@@ -324,7 +332,7 @@ test("editing sends a changed locale and timezone", async () => {
   const client = fakeClient();
   render(<SourceAccounts client={client} />);
   await screen.findByText("Cedar · primary");
-  await userEvent.click(screen.getByRole("button", { name: "Edit Cedar · primary" }));
+  await pick("Cedar · primary", "Edit");
   const dialog = await screen.findByRole("dialog");
   const locale = within(dialog).getByLabelText("Locale");
   const timezone = within(dialog).getByLabelText("Timezone");
@@ -342,7 +350,7 @@ test("resetting the device fingerprint asks first", async () => {
   const client = fakeClient();
   render(<SourceAccounts client={client} />);
   await screen.findByText("Cedar · primary");
-  await userEvent.click(screen.getByRole("button", { name: "Edit Cedar · primary" }));
+  await pick("Cedar · primary", "Edit");
   const dialog = await screen.findByRole("dialog");
   await userEvent.click(within(dialog).getByRole("button", { name: "Reset device fingerprint" }));
   expect(client.update).not.toHaveBeenCalled();
@@ -455,11 +463,9 @@ test("the more menu disables an account and deletes it after a confirmation", as
   const client = fakeClient();
   render(<SourceAccounts client={client} />);
   await screen.findByText("Cedar · primary");
-  await userEvent.click(screen.getByText("More actions for Cedar · primary"));
-  await userEvent.click(screen.getByRole("button", { name: "Disable Cedar · primary" }));
+  await pick("Cedar · primary", "Disable");
   expect(client.update).toHaveBeenCalledWith(ROWS[0].id, { disabled: true });
-  await userEvent.click(screen.getByText("More actions for Cedar · primary"));
-  await userEvent.click(screen.getByRole("button", { name: "Delete Cedar · primary" }));
+  await pick("Cedar · primary", "Delete");
   const confirm = await screen.findByRole("alertdialog");
   expect(within(confirm).getByText(/Delete Cedar · primary\?/)).toBeDefined();
   expect(client.remove).not.toHaveBeenCalled();
@@ -480,24 +486,29 @@ test("the proxy picker and the countdown stay on narrow screens", async () => {
   const select = await screen.findByRole("combobox", { name: "Proxy for Cedar · backup" });
   expect(select.closest("td")!.className).not.toMatch(/max-\w+:hidden/);
   expect(select.closest("td")?.dataset.label).toBe("Proxy");
-  expect(select.closest("table")?.classList.contains("sa-rotation-table")).toBe(true);
   const clock = within(select.closest("tr")!).getByText(/^\d+:\d\d(:\d\d)?$/);
   expect(clock.className).not.toMatch(/max-\w+:hidden/);
   expect(clock.getAttribute("data-label")).toBe("Cooldown");
 });
 
-test("the more menu closes on Escape or a click outside, and disabling confirms", async () => {
+test("the row menu closes with Escape and returns focus", async () => {
   render(<SourceAccounts client={fakeClient()} />);
-  const summary = await screen.findByText("More actions for Cedar · primary");
-  const menu = summary.closest("details")!;
-  await userEvent.click(summary);
-  expect(menu.open).toBe(true);
+  const trigger = await screen.findByRole("button", { name: "More actions for Cedar · primary" });
+  await userEvent.click(trigger);
+  expect(await screen.findByRole("menu")).toBeDefined();
   await userEvent.keyboard("{Escape}");
-  expect(menu.open).toBe(false);
-  await userEvent.click(summary);
-  await userEvent.click(document.body);
-  expect(menu.open).toBe(false);
-  await userEvent.click(summary);
-  await userEvent.click(screen.getByRole("button", { name: "Disable Cedar · primary" }));
+  await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+  expect(document.activeElement).toBe(trigger);
+  await pick("Cedar · primary", "Disable");
   expect(await screen.findByText("Cedar · primary was disabled.")).toBeDefined();
+});
+
+test("the page shows it is loading, and a failed load can be retried", async () => {
+  const client = fakeClient();
+  (client.overview as unknown as ReturnType<typeof mock>).mockImplementationOnce(async () => { throw new Error("503"); });
+  render(<SourceAccounts client={client} />);
+  expect(screen.getByRole("status", { name: "Loading…" })).toBeDefined();
+  await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
+  expect(await screen.findByText("Cedar · primary")).toBeDefined();
+  expect(screen.queryByRole("alert")).toBeNull();
 });

@@ -3,7 +3,6 @@
 @import "shadcn/tailwind.css";
 @import "./dashboard.css";
 @import "./pen-studio.css";
-@import "./pen-source-accounts.css";
 
 @custom-variant dark (&:is(.dark *));
 
