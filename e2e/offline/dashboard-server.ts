@@ -1,5 +1,6 @@
 // Serve the built branch and read-only synthetic responses for the visual test.
 import { resolve, sep } from 'node:path';
+import { studioResponse } from './studio-fixtures';
 
 const dist = resolve(process.env.THOTH_OFFLINE_DIST ?? resolve(import.meta.dir, '../../dashboard/dist'));
 const updated = '2026-12-10T09:00:00Z';
@@ -227,11 +228,15 @@ const pages: Record<string, [unknown, unknown, unknown?]> = {
 Bun.serve({
   hostname: '127.0.0.1', port: Number(process.env.THOTH_OFFLINE_PORT ?? 5187),
   async fetch(request) {
-    if (request.method !== 'GET') return new Response(null, { status: 405 });
     const url = new URL(request.url);
     const path = url.pathname;
     const from = new URL(request.headers.get('referer') ?? url.href);
     const state = from.searchParams.get('state');
+    const studio = studioResponse(request.method, path, state);
+    if (studio) return studio;
+    if (request.method !== 'GET') return new Response(null, { status: 405 });
+    const styleId = path.match(/^\/api\/v1\/styles\/(\w+)$/)?.[1];
+    if (styleId && styleId !== 'harness') return Response.json(styles.find((item) => item.template_id === styleId) ?? null);
     if (path === '/auth/me' && state === 'unreachable') return new Response(null, { status: 503 });
     if (path === '/auth/me') return Response.json({ user_id: 'editor', display_name: 'Field editor', email: 'editor@example.com', platform_admin: true, scopes: ['read', 'write', 'admin'], workspace_id: 'demo',
       workspace: { name: 'Field newsroom' }, locale: request.headers.get('accept-language')?.startsWith('id') ? 'id' : 'en' });
@@ -290,7 +295,10 @@ Bun.serve({
       return Response.json({ items: listed.filter(item => !statuses.length || statuses.includes(item.status)), next_cursor: state === 'long' ? 'more' : null });
     }
     if (path === '/api/v1/projects/demo/edit-documents/harbor') return Response.json(document);
-    if (path.startsWith('/api/') || path.startsWith('/auth/')) return new Response(null, { status: 404 });
+    if (path.startsWith('/api/') || path.startsWith('/auth/')) {
+      if (process.env.THOTH_OFFLINE_LOG) console.log('404', path);
+      return new Response(null, { status: 404 });
+    }
     const file = resolve(dist, '.' + decodeURIComponent(path));
     if (file !== dist && !file.startsWith(dist + sep)) return new Response(null, { status: 404 });
     const asset = Bun.file(file);
