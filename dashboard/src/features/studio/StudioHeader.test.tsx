@@ -121,3 +121,23 @@ test("on a phone Request review lives in the menu; from a tablet up it stays in 
   const tablet = mount("tablet").header;
   expect(within(tablet).getByRole("button", { name: "Request review" }).closest("details")).toBeNull();
 });
+
+test("Escape closes an open header menu and gives focus back to its button", () => {
+  const { header } = mount();
+  const button = within(header).getByLabelText("Studio workspace menu");
+  const menu = button.closest("details")!;
+  menu.open = true;
+  fireEvent.keyDown(screen.getByRole("button", { name: "Assist" }), { key: "Escape" });
+  expect(menu.open).toBe(false);
+  expect(globalThis.document.activeElement).toBe(button);
+});
+
+test("a press outside an open header menu closes it, a press inside does not", () => {
+  const { header } = mount();
+  const menu = within(header).getByLabelText("Studio workspace menu").closest("details")!;
+  menu.open = true;
+  fireEvent.pointerDown(screen.getByRole("button", { name: "Assist" }));
+  expect(menu.open).toBe(true);
+  fireEvent.pointerDown(screen.getByRole("button", { name: "Story" }));
+  expect(menu.open).toBe(false);
+});

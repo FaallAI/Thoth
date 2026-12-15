@@ -1,6 +1,6 @@
 // Studio's head (visual parity §13.2): one bar for the document and where saving stands, one for its
 // jobs and views. Whatever does not fit lives in the overflow menu, so neither bar wraps.
-import { useId, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { ArrowLeft, Ellipsis } from "lucide-react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -52,8 +52,29 @@ export function StudioHeader({
   const backDescriptionId = useId();
   const desktop = viewport === "compact_desktop" || viewport === "full_desktop";
   const inlineNarration = viewport === "full_desktop";
+  const header = useRef<HTMLElement>(null);
+  // The menus are native <details>, which close only from their own button: add Escape and a press outside.
+  useEffect(() => {
+    const close = (event: PointerEvent) => {
+      for (const menu of header.current?.querySelectorAll<HTMLDetailsElement>("details[open]") ?? []) {
+        if (!menu.contains(event.target as Node)) menu.open = false;
+      }
+    };
+    window.document.addEventListener("pointerdown", close);
+    return () => window.document.removeEventListener("pointerdown", close);
+  }, []);
   return (
-    <header className="studio-topbar relative z-30 shrink-0">
+    <header
+      ref={header}
+      className="studio-topbar relative z-30 shrink-0"
+      onKeyDown={(event) => {
+        const menu = event.key === "Escape" ? (event.target as Element).closest<HTMLDetailsElement>("details[open]") : null;
+        if (!menu) return;
+        event.stopPropagation();
+        menu.open = false;
+        menu.querySelector("summary")?.focus();
+      }}
+    >
       <div className={`${BAR} h-12 gap-2`}>
         <Button
           variant="ghost"
