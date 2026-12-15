@@ -132,3 +132,13 @@ test("while a run is working, its style's slots cannot be probed or approved", a
   expect(screen.getByRole("button", { name: "Approve" })).toBeTruthy();
   expect(screen.queryByText("A run is working on this style. Probe and approve once it ends.")).toBeNull();
 });
+
+test("a style that cannot be loaded says so, and can be tried again", async () => {
+  const getTemplate = mock(async () => TEMPLATE);
+  getTemplate.mockImplementationOnce(async () => { throw new Error("offline"); });
+  await open(api([], { getTemplate }));
+  expect(screen.getByText("The style and its runs could not be loaded.")).toBeTruthy();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Try again" })); });
+  expect(screen.queryByText("The style and its runs could not be loaded.")).toBeNull();
+  expect(screen.getByRole("heading", { name: "Edit Radio with a prompt" })).toBeTruthy();
+});

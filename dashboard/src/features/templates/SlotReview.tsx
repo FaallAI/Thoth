@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { TemplatesRequestError, type SlotModule, type StyleTemplateView, type TemplatesClient } from "@/api/templates-skills";
+import { Panel } from "@/components/Panel";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { MessageKey } from "@/lib/i18n";
@@ -33,12 +34,13 @@ export function SlotReview({ template, client, canWrite, onChanged }: Props) {
   const slots = Object.entries(template.slots ?? {});
   if (slots.length === 0) return null;
   return (
-    <section aria-label={t("templates.slots")} className="flex flex-col gap-2">
-      <h4 className="text-sm font-medium text-ink">{t("templates.slots")}</h4>
+    <Panel title={t("templates.slots")}>
+      <div className="divide-y divide-hairline">
       {slots.map(([slot, module]) => (
         <Slot key={slot} id={template.template_id} slot={slot} module={module} client={client} canWrite={canWrite} onChanged={onChanged} />
       ))}
-    </section>
+      </div>
+    </Panel>
   );
 }
 
@@ -63,7 +65,7 @@ function Slot({ id, slot, module, client, canWrite, onChanged }: {
   }
 
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-hairline p-3">
+    <div className="flex flex-col gap-2 p-4">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm font-medium text-ink">{slot}</span>
         <Badge tone={TONE[module.status] ?? "neutral"}>{t(`templates.slots.status.${module.status}` as MessageKey)}</Badge>

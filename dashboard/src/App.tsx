@@ -33,11 +33,12 @@ import { documentLabel } from "@/lib/document-label";
 
 /** Each page's title, what it is for and its column, by path prefix; the longest prefix wins. Runs
  *  and Studio are project pages: the project in view takes the place of the description. */
-const PAGES: { path: string; title: MessageKey; about?: MessageKey; project?: boolean; narrow?: boolean }[] = [
+const PAGES: { path: string; title: MessageKey; about?: MessageKey; project?: boolean; narrow?: boolean; parent?: { to: string; label: MessageKey } }[] = [
   { path: "/workflows", title: "nav.runs", project: true },
   { path: "/studio/presets", title: "studio.presets.title", project: true },
   { path: "/studio", title: "nav.studio", project: true },
   { path: "/assets", title: "nav.assets", about: "library.subtitle" },
+  { path: "/templates/workshop", title: "workshop.title", about: "workshop.about", parent: { to: "/templates", label: "nav.templates" } },
   { path: "/templates", title: "nav.templates", about: "templates.subtitle" },
   { path: "/inbox", title: "nav.inbox", about: "page.about.inbox", narrow: true },
   { path: "/usage", title: "nav.usage", about: "page.about.usage" },
@@ -118,7 +119,7 @@ function Shell() {
       me={me}
       crumbs={ownHeading
         ? [{ to: page.path, label: t(page.title) }, { label: t("nav.details") }]
-        : [...(group ? [{ label: t(group) }] : []), { label: t(page.title) }]}
+        : [...(page.parent ? [{ to: page.parent.to, label: t(page.parent.label) }] : group ? [{ label: t(group) }] : []), { label: t(page.title) }]}
       switcher={switcher}
       palette={palette}
       activity={<><RunTray projects={projects} /><InboxBell /></>}
