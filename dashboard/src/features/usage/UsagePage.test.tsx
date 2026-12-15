@@ -2,6 +2,7 @@
 
 import { afterEach, expect, mock, test } from "bun:test";
 import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 
 import type { UsageView } from "@/api/usage";
@@ -56,6 +57,24 @@ test("the operator's workspace has no daily limit", async () => {
 test("a failed load says so, in the chosen language", async () => {
   inLocale(<UsagePage client={{ get: mock(async () => { throw new Error("down"); }) }} />, "id");
   expect(await screen.findByText("Pemakaian tidak bisa dimuat. Coba lagi.")).toBeDefined();
+});
+
+test("a failed load can be retried", async () => {
+  const get = mock(async () => usage);
+  get.mockImplementationOnce(async () => { throw new Error("down"); });
+  inLocale(<UsagePage client={{ get }} now={NOW} />);
+  await userEvent.setup().click(await screen.findByRole("button", { name: "Try again" }));
+  expect(await screen.findByText("1m 16s")).toBeDefined();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("a platform without a limit shows no bar", async () => {
+  const mixed = { ...usage, quotas: [...usage.quotas, { platform: "youtube", daily_leases: null, used_today: 5, remaining_today: null }] };
+  inLocale(<UsagePage client={{ get: mock(async () => mixed) }} now={NOW} />);
+  const bar = await screen.findByRole("progressbar", { name: "Instagram" });
+  expect(bar.getAttribute("aria-valuenow")).toBe("1");
+  expect(bar.getAttribute("aria-valuemax")).toBe("3");
+  expect(screen.queryByRole("progressbar", { name: "YouTube" })).toBeNull();
 });
 
 test("the page says the shared pool can run out before the limit, and promises no report flag", async () => {
