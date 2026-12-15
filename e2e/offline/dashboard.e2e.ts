@@ -244,3 +244,39 @@ test('no page starts under the header or scrolls sideways', async ({ app, browse
   }
   expect(await browser.evaluate(errors)).toEqual([]);
 });
+
+test('an account row menu and its dialog work from the keyboard', async ({ app, browser }) => {
+  await app.open('/accounts');
+  const menus = '[aria-haspopup="menu"][aria-label*="newsdesk.two"]';
+  const open = (selector: string) => browser.evaluate((value) => document.querySelectorAll(value).length, selector);
+  await expect.poll(() => open(menus)).toBe(1);
+  expect(await browser.evaluate(overflow)).toBeLessThanOrEqual(0);
+  const focused = () => browser.evaluate((value) => document.activeElement?.matches(value) ?? false, menus);
+  await browser.evaluate((value) => document.querySelector<HTMLElement>(value)!.focus(), menus);
+  await browser.keyboard.press('Enter');
+  await expect.poll(() => open('[role="menuitem"]')).toBe(4);
+  await browser.keyboard.press('Escape');
+  await expect.poll(() => open('[role="menu"]')).toBe(0);
+  await expect.poll(focused).toBe(true);
+  // The second action is Edit; closing its dialog saves nothing and gives focus back to the row.
+  await browser.keyboard.press('Enter');
+  await expect.poll(() => open('[role="menuitem"]')).toBe(4);
+  await browser.keyboard.press('ArrowDown');
+  await browser.keyboard.press('Enter');
+  await expect.poll(() => open('[role="dialog"]')).toBe(1);
+  await browser.keyboard.press('Escape');
+  await expect.poll(() => open('[role="dialog"]')).toBe(0);
+  await expect.poll(focused).toBe(true);
+  expect(await browser.evaluate(errors)).toEqual([]);
+});
+
+test('sign-in shows what the server offers and fits the page', async ({ app, browser }) => {
+  for (const [state, inputs, links] of [['', 2, 1], ['?state=one', 2, 0], ['?state=empty', 0, 0]] as const) {
+    await app.open(`/login${state}`);
+    await expect.poll(() => browser.evaluate(() => document.querySelectorAll('main h1').length)).toBe(1);
+    await expect.poll(() => browser.evaluate(() => document.querySelectorAll('main [role="status"]').length)).toBe(0);
+    expect(await browser.evaluate(() => [document.querySelectorAll('main input').length, document.querySelectorAll('main a[href^="/auth/login/"]').length])).toEqual([inputs, links]);
+    expect(await browser.evaluate(overflow)).toBeLessThanOrEqual(0);
+  }
+  expect(await browser.evaluate(errors)).toEqual([]);
+});
