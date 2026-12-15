@@ -9,23 +9,35 @@ const settle = () => Promise.race([
   new Promise<void>((resolve) => window.setTimeout(resolve, 650)),
 ]).then(() => undefined);
 
+const indonesian = () => document.documentElement.lang === 'id';
+const overflow = () => document.documentElement.scrollWidth - innerWidth;
+const errors = () => (window as unknown as { __errors: string[] }).__errors;
+
 test('the queue, document list and editor fit the viewport', async ({ app, browser, screen }) => {
   await app.open('/');
   await expect(screen.getByRole('link', 'A morning at the harbor')).toBeVisible();
-  const overflow = () => document.documentElement.scrollWidth - window.innerWidth;
   expect(await browser.evaluate(overflow)).toBeLessThanOrEqual(0);
   await browser.evaluate(settle);
   await app.screenshot('runs');
   await app.open('/studio');
   await expect(screen.getByRole('link', 'Harbor dispatch')).toBeVisible();
-  const phone = await browser.evaluate(() => window.innerWidth < 600);
-  await expect(screen.getByText(phone ? 'Terakhir diperbarui' : 'Last updated')).toBeVisible();
+  const id = await browser.evaluate(indonesian);
+  await expect(screen.getByText(id ? 'Terakhir diperbarui' : 'Last updated')).toBeVisible();
   expect(await browser.evaluate(overflow)).toBeLessThanOrEqual(0);
   await browser.evaluate(settle);
   await app.screenshot('documents');
   await screen.getByRole('link', 'Harbor dispatch').tap();
   await expect(screen.getByRole('region', 'Guided Studio')).toBeVisible();
   expect(await browser.evaluate(overflow)).toBeLessThanOrEqual(0);
+  if (await browser.evaluate(() => innerWidth >= 1024)) {
+    // The player and the scene strip are both on screen without scrolling.
+    expect(await browser.evaluate(() => {
+      const player = document.querySelector('section[aria-label="Studio preview"]')!.getBoundingClientRect();
+      const strip = document.querySelector('.studio-scene-item')!.getBoundingClientRect();
+      return player.height > 300 && player.bottom <= innerHeight && strip.height > 0 && strip.bottom <= innerHeight;
+    })).toBe(true);
+  }
+  expect(await browser.evaluate(errors)).toEqual([]);
   await browser.evaluate(settle);
   await app.screenshot('editor');
 });
@@ -33,9 +45,9 @@ test('the queue, document list and editor fit the viewport', async ({ app, brows
 test('arrow keys switch the selected queue filter', async ({ app, browser, screen }) => {
   await app.open('/workflows');
   await expect(screen.getByRole('link', 'A morning at the harbor')).toBeVisible();
-  const phone = await browser.evaluate(() => window.innerWidth < 600);
-  await screen.getByRole('radio', phone ? 'Semua' : 'All').tap();
-  if (phone) {
+  const id = await browser.evaluate(indonesian);
+  await screen.getByRole('radio', id ? 'Semua' : 'All').tap();
+  if (id) {
     expect(await browser.evaluate(() => {
       const filters = document.querySelector('[role="radiogroup"][aria-label="Saring run"]');
       return filters !== null && Array.from(filters.querySelectorAll('[role="radio"]')).every((radio) => {
@@ -52,9 +64,9 @@ test('arrow keys switch the selected queue filter', async ({ app, browser, scree
 
 test('the platform filter keeps its localized default and applies a selection', async ({ app, browser, screen }) => {
   await app.open('/workflows');
-  const phone = await browser.evaluate(() => window.innerWidth < 600);
+  const id = await browser.evaluate(indonesian);
   const platform = screen.getByRole('combobox', 'Platform');
-  await expect(platform.getByText(phone ? 'Semua platform' : 'All platforms')).toBeVisible();
+  await expect(platform.getByText(id ? 'Semua platform' : 'All platforms')).toBeVisible();
   await platform.tap();
   await screen.getByRole('option', 'YouTube').tap();
   expect(await browser.evaluate(() => new URLSearchParams(location.search).get('platform'))).toBe('youtube');
@@ -66,27 +78,27 @@ test('run detail and confirmation use the rebuilt controls', async ({ app, brows
   await expect(screen.getByRole('heading', 'The overnight rail service')).toBeVisible();
   await browser.evaluate(settle);
   await app.screenshot('run-detail');
-  const phone = await browser.evaluate(() => window.innerWidth < 600);
-  await screen.getByRole('button', phone ? 'Batalkan run' : 'Cancel run').tap();
-  const dialog = screen.getByRole('alertdialog', phone ? 'Batalkan run ini?' : 'Cancel this run?');
+  const id = await browser.evaluate(indonesian);
+  await screen.getByRole('button', id ? 'Batalkan run' : 'Cancel run').tap();
+  const dialog = screen.getByRole('alertdialog', id ? 'Batalkan run ini?' : 'Cancel this run?');
   await expect(dialog).toBeVisible();
   await browser.evaluate(settle);
   await app.screenshot('run-confirmation');
-  await dialog.getByRole('button', phone ? 'Tetap jalankan' : 'Keep running').tap();
+  await dialog.getByRole('button', id ? 'Tetap jalankan' : 'Keep running').tap();
   await expect(screen.getByRole('heading', 'The overnight rail service')).toBeVisible();
 });
 
 test('the skip link moves focus and a missing asset retains its row', async ({ app, browser, screen }) => {
   await app.open('/assets');
-  const phone = await browser.evaluate(() => window.innerWidth < 600);
-  await expect(screen.getByText(phone ? 'Pratinjau tidak tersedia' : 'Preview unavailable')).toBeVisible();
+  const id = await browser.evaluate(indonesian);
+  await expect(screen.getByText(id ? 'Pratinjau tidak tersedia' : 'Preview unavailable')).toBeVisible();
   await browser.evaluate(settle);
   await app.screenshot('assets-fallback');
   await browser.keyboard.press('Tab');
-  await expect(screen.getByRole('link', phone ? 'Lewati ke konten' : 'Skip to content')).toBeVisible();
+  await expect(screen.getByRole('link', id ? 'Lewati ke konten' : 'Skip to content')).toBeVisible();
   await browser.keyboard.press('Enter');
   expect(await browser.evaluate(() => document.activeElement?.id)).toBe('workspace');
-  if (phone) {
+  if (await browser.evaluate(() => innerWidth < 600)) {
     expect(await browser.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
   }
 });
@@ -94,23 +106,18 @@ test('the skip link moves focus and a missing asset retains its row', async ({ a
 test('queue overlays cover filters and restore keyboard focus', async ({ app, browser, screen }) => {
   await app.open('/workflows');
   await expect(screen.getByRole('link', 'A morning at the harbor')).toBeVisible();
-  const phone = await browser.evaluate(() => innerWidth < 600);
-  const label = phone ? 'Run baru' : 'New run';
+  const id = await browser.evaluate(indonesian);
+  const label = id ? 'Run baru' : 'New run';
   await screen.getByRole('button', label).tap();
   await expect(screen.getByRole('dialog')).toBeVisible();
 
+  // Nothing of the page behind the dialog can be pressed.
   expect(await browser.evaluate(() => {
-    const dialog = document.querySelector('[role="dialog"]')!;
-    const box = dialog.getBoundingClientRect();
-    const hits = Array.from(document.querySelectorAll('main [role="radio"]')).flatMap((radio) => {
+    const radios = Array.from(document.querySelectorAll('main [role="radio"]'));
+    return radios.length > 0 && radios.every((radio) => {
       const rect = radio.getBoundingClientRect();
-      const x = rect.left + rect.width / 2;
-      const y = rect.top + rect.height / 2;
-      return x > box.left && x < box.right && y > box.top && y < box.bottom
-        ? [dialog.contains(document.elementFromPoint(x, y))]
-        : [];
+      return !document.querySelector('main')!.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
     });
-    return hits.length > 0 && hits.every(Boolean);
   })).toBe(true);
 
   for (const key of ['Tab', 'Shift+Tab']) {
@@ -136,7 +143,7 @@ test('long run titles and completed comments fit the work area', async ({ app, b
   await expect(screen.getByRole('heading', /^https:\/\/example\.com\/archives/)).toBeVisible();
   if (phone) {
     expect(await browser.evaluate(() => {
-      const heading = document.querySelector('.run-detail-summary h2')!;
+      const heading = document.querySelector('main h1')!;
       return heading.scrollWidth - heading.clientWidth;
     })).toBeLessThanOrEqual(1);
     await browser.setViewport({ width: 320, height: 720 });
@@ -146,4 +153,93 @@ test('long run titles and completed comments fit the work area', async ({ app, b
   await expect(screen.getByText('@morning_rail_reader_with_a_long_handle')).toBeVisible();
   expect(await browser.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   await app.screenshot('result-reflow');
+});
+
+for (const [state, shows] of [
+  ['running', ['Screening the clips', 'Menyaring klip']],
+  ['waiting', ['Pausing between pages', 'Jeda antarhalaman']],
+  ['review', ['Review the source before production work', 'Tinjau sumber sebelum produksi']],
+  ['nocard', ['Not captured', 'Tidak tertangkap']],
+  ['subject', ['Who is this story about?', 'Siapa tokoh cerita ini?']],
+  ['failed', ['Collect footage failed', 'Kumpulkan footage gagal']],
+  ['finished', ['Harbor Authority', 'Harbor Authority']],
+  ['bare', ['Original not found', 'Asli tidak ditemukan']],
+  ['expired', ['Details expired: showing what was stored.', 'Detail kedaluwarsa: menampilkan yang tersimpan.']],
+  ['long', ['No steps yet.', 'Belum ada langkah.']],
+] as const) {
+  test('a run fits its page and logs no error: ' + state, async ({ app, browser, screen }) => {
+    await app.open('/workflows/state-' + state);
+    await expect(screen.getByRole('list', /Run progress|Progres run/)).toBeVisible();
+    const id = await browser.evaluate(indonesian);
+    await expect(screen.getByText(shows[id ? 1 : 0]).first()).toBeVisible();
+    expect(await browser.evaluate(overflow)).toBeLessThanOrEqual(0);
+    expect(await browser.evaluate(errors)).toEqual([]);
+    await browser.evaluate(settle);
+    await app.screenshot('run-' + state);
+  });
+}
+
+test('the shell menus open by keyboard, close with Escape and give focus back', async ({ app, browser, screen }) => {
+  await app.open('/workflows');
+  await expect(screen.getByRole('link', 'A morning at the harbor')).toBeVisible();
+  const id = await browser.evaluate(indonesian);
+  const phone = await browser.evaluate(() => innerWidth < 768);
+  /** Focus the visible control whose accessible name starts with `name`. */
+  const focus = (name: string) => browser.evaluate((start) => {
+    const named = (el: Element) => (el.getAttribute('aria-label') ?? el.textContent ?? '').trim().startsWith(start);
+    const control = Array.from(document.querySelectorAll<HTMLElement>('button')).filter((el) => el.offsetParent && named(el)).at(-1);
+    control?.focus();
+    return document.activeElement === control;
+  }, name);
+  const holder = () => browser.evaluate(() => {
+    const el = document.activeElement;
+    return (el?.getAttribute('aria-label') ?? el?.textContent ?? '').trim();
+  });
+  const popups = () => browser.evaluate(() => Array.from(document.querySelectorAll('[role="dialog"], [role="menu"], [data-slot="select-content"]'))
+    .filter((popup) => popup.getClientRects().length > 0).length);
+  if (phone) {
+    expect(await focus('Menu')).toBe(true);
+    await browser.keyboard.press('Enter');
+    await expect.poll(popups).toBe(1);
+  }
+  const inDrawer = await popups();
+  for (const name of [id ? 'Proyek' : 'Project', id ? 'Menu akun' : 'Account menu']) {
+    await expect.poll(() => focus(name)).toBe(true);
+    const opener = await holder();
+    await browser.keyboard.press('Enter');
+    await expect.poll(popups).toBe(inDrawer + 1);
+    await browser.keyboard.press('Escape');
+    await expect.poll(popups).toBe(inDrawer);
+    await expect.poll(holder).toBe(opener);
+  }
+  if (phone) {
+    await browser.keyboard.press('Escape');
+    await expect.poll(popups).toBe(0);
+    await expect.poll(holder).toBe('Menu');
+  }
+  const opener = await holder();
+  await browser.keyboard.press('Control+k');
+  await expect.poll(popups).toBe(1);
+  await browser.keyboard.press('Escape');
+  await expect.poll(popups).toBe(0);
+  await expect.poll(holder).toBe(opener);
+  expect(await browser.evaluate(errors)).toEqual([]);
+});
+
+test('no page starts under the header or scrolls sideways', async ({ app, browser, screen }) => {
+  for (const path of ['/workflows', '/inbox', '/studio', '/assets', '/templates', '/usage', '/billing', '/settings']) {
+    await app.open(path);
+    await expect(screen.getByRole('main')).toBeVisible();
+    // Loading rows carry role="status"; wait for the page itself.
+    await expect.poll(() => browser.evaluate(() => document.querySelectorAll('main [role="status"]').length)).toBe(0);
+    expect(await browser.evaluate(() => {
+      const main = document.querySelector('main')!;
+      const top = main.getBoundingClientRect().top;
+      return Array.from(main.querySelectorAll('*'))
+        .filter((el) => el.textContent?.trim() && el.getClientRects().length > 0 && !el.closest('.sr-only') && el.getBoundingClientRect().top < top)
+        .map((el) => location.pathname + ' ' + el.textContent?.slice(0, 40));
+    })).toEqual([]);
+    expect(await browser.evaluate(overflow)).toBeLessThanOrEqual(0);
+  }
+  expect(await browser.evaluate(errors)).toEqual([]);
 });
