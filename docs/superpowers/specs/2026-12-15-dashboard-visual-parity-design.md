@@ -100,7 +100,7 @@ Not used:
 
 Later proposals, not in this plan: `navbar-5` and `navbar-13` for the Studio header.
 
-The Studio editor and the style workshop get the new tokens and shared primitives only.
+The Studio editor and the style workshop were first left as they were. §13 redesigns both.
 
 ## 5. Merged tokens
 
@@ -179,7 +179,7 @@ Navigation rows are 32 px. Page gutter 24 px, 16 px below 768 px. Content width 
 | `halo-segmented` (radio role) | `ui/segmented.tsx` on the Base UI radio group, tabs look. The role stays `radio`, so tests and keyboard use do not change |
 | `halo-overlays`, `PenDialog`, hand-made `fixed inset-0` dialogs | `ui/dialog.tsx`, `ui/alert-dialog.tsx`, `ui/popover.tsx`, `ui/sheet.tsx` |
 | `cult.css`, `pen.css`, `pen-source-accounts.css`, `dashboard.css` | Deleted as their last user moves |
-| `pen-studio.css`, `features/studio/studio.css` | Kept: the editor is not restructured |
+| `pen-studio.css`, `features/studio/studio.css` | Kept in Stage 3; reworked by §13 |
 
 - **Copied primitives** import `cn` from `@/lib/utils`.
 - **Which are copied:** only those with a user: alert-dialog, avatar, badge, button, card, checkbox,
@@ -248,3 +248,76 @@ permission. Long text means a 200-character title without spaces and the Indones
    including the buttons and fields inside Studio.
 3. **Shell.** `app-shell-1` with the project switcher and account menu in the sidebar? Recommended: yes.
 4. **Font.** Add `@fontsource-variable/inter` and remove Geist Sans? Recommended: yes.
+
+## 13. Amendment, 2026-12-15: closer to the blocks, and the editor too
+
+The operator looked at Stage 3 and asked for two things: the Studio editor and the style workshop are
+redesigned as well, and the pages must look like the blocks they came from. This section replaces
+the lines of §4 and §6 that kept the editor as it was. Nothing in `src/api/**`, the document model,
+the keyboard shortcuts, the player or the security boundary of `preview-frame` changes.
+
+### 13.1 What Stage 3 lost from the blocks
+
+Measured side by side at 1440 px.
+
+| Trait of the blocks | Stage 3 | Now |
+|---|---|---|
+| **Frame in a frame.** An outer tray (`#1c1c1c`, radius 14, 3 px padding) holds the title strip and one or more inner cards (radius 10) | Only on the run page; elsewhere one flat card | `RunPanel` becomes the shared `Panel` and frames Usage, Billing, Settings, Accounts, Inbox |
+| **Square badges**, radius 6 | Pills | Radius 6 everywhere |
+| **Reading column.** Settings 672 px, billing and connections 768 px, centred | Every page 1200 px wide | Settings 672, Billing 768, Inbox 768, centred. Tables that need the width keep it |
+| **Shell.** Content on `#0a0a0a` beside a lighter sidebar, captions above groups, small links over the user card, a 14 px breadcrumb, a handle on the sidebar edge | One background, no captions, a 20 px title, a fold button in the header | All five adopted |
+| **Dashed dividers and icon tiles** in connection rows | Plain table | Platform tile, dashed dividers between accounts |
+| **File table** with column heads, kind badges and a row menu inside one frame, kinds listed at the left | Loose filter row over tall rows | Adopted, with the fields the API has: name, kind, length, size, added |
+| **Quota card.** Title and figure, 8 px bar, what is left in colour, a dashed footer | Table with 4 px bars | One quota card per platform |
+| **Notification row.** 16 px status icon, title, text, small buttons under the text, time | 32 px tiles with the action at the far right | Adopted |
+
+Deliberate differences stay: copper for the primary action and the mark, status colours with our
+meaning, no text below 12 px, 44 px targets on coarse pointers, and no control the API cannot serve.
+
+### 13.2 Studio editor
+
+Blocks: `app-shell-11` for the workbench, `navbar-5` and `navbar-13` for its bar, `gantt-1` for the
+Timeline rows.
+
+```
+| <- | Title   Saved · rev 12        undo redo | Style | Narration | ... | Request review |   48
+| Edit  Review  Render                          Story/Timeline | [left][right][bottom] |      44
+|------------------|-------------------------------------|--------------------------------|
+| Materials Script | Preview                  Safe zone   | Beat  Assist                   |   40
+|                  |                                     |                                |
+| list             | player                              | fields in sections             |
+|                  | transport                           |                                |
+|------------------|-------------------------------------|--------------------------------|
+| Beats · 5                                                                    Add a beat |   40
+| tiles, or the Timeline: a column of track names, a ruler, the lanes                     |
+```
+
+- **Two bars.** The first says which document this is and where saving stands, and ends in the one
+  primary action. The second switches the job with underlined tabs and holds the view controls.
+- **Panels.** Every region has the same 40 px head: title or tabs on the left, its own actions on the
+  right, a 1 px line below. Panels touch; lines separate them, not gaps and not cards in cards.
+- **View controls.** A joined group of icon buttons shows or hides the left and right panels. They are
+  the toggles that today sit inside the ⋯ menu.
+- **Timeline.** Track names in a fixed column, ruler in the head row, lanes divided by lines.
+- **Tablet and phone.** One panel at a time under the same underlined tabs, as today.
+- **Kept.** Every command, shortcut, drag and drop, resize handle, banner and gate; the `hidden`
+  logic that keeps panels mounted; the DOM order.
+- **Also fixed.** CSS keyed on English `aria-label`s moves to classes; leftover English strings get
+  keys; nothing below 12 px; the squashed search field; the Safe zone button's place.
+
+### 13.3 Style workshop
+
+Blocks: `agent-activity-2` for the run, `agent-activity-5` for its ending, the workbench panel head.
+
+- **Left:** the request. A framed form: what the style should look like, model, spending cap, the
+  estimate, then Start. While a run goes on, the same frame shows the activity feed: one 34 px row per
+  event, a status badge, spend and round in the footer with Cancel.
+- **Right:** the preview in a framed panel with its own head; an empty state that says what will
+  appear there.
+- **Endings** use the status tones: finished is done, capped is waiting, failed is failed.
+- **Load failures** are shown with Retry instead of being dropped.
+
+### 13.4 Tests
+
+Existing tests keep their assertions unless they name a look that this section changes. Each changed
+test is listed in the report.

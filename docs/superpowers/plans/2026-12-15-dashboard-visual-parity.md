@@ -235,6 +235,23 @@ After Task 18, `css_usage.test.ts` lists only `pen-studio.css` and `features/stu
 
 **STOP** after Task 19 and report.
 
+## Stage 3b: Closer to the blocks (spec §13)
+
+Every task: failing test first where behaviour changes, then the change, then the page at four widths
+in both languages beside its block, then one commit.
+
+- [ ] **3b.1** Shared: `Panel` frame, square badges, page column widths.
+- [ ] **3b.2** Shell: surfaces, captions, footer links, breadcrumb title, edge handle.
+- [ ] **3b.3** Usage and Billing.
+- [ ] **3b.4** Settings, tokens and source accounts.
+- [ ] **3b.5** Inbox.
+- [ ] **3b.6** Assets.
+- [ ] **3b.7** Sign-in.
+- [ ] **3b.8** Style workshop.
+- [ ] **3b.9** Studio editor: bars, panel heads, view controls.
+- [ ] **3b.10** Studio editor: Timeline, strings, CSS off `aria-label`.
+- [ ] **3b.11** Offline browser tests for the editor and the workshop.
+
 ## Stage 4: Full check
 
 ### Task 20: Every page, every state
