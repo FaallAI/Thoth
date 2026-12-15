@@ -123,7 +123,6 @@ function TemplatesTab({ client, canWrite, projects, projectId, onOpenWorkshop }:
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-ink">{t("templates.subtitle")}</p>
         <div className="flex flex-wrap gap-2">
           {onOpenWorkshop && <Button variant="outline" onClick={() => onOpenWorkshop()}>{t("templates.workshop.open")}</Button>}
           <Button onClick={() => setGenerating(true)}>{t("templates.generate.open")}</Button>

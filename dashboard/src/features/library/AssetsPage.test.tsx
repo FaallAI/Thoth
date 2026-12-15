@@ -166,3 +166,20 @@ test("the delete button waits for a selection, and a refused delete is told", as
   expect(screen.getByRole("alert").textContent).toContain("1 asset could not be deleted.");
   expect(within(screen.getByRole("list", { name: "Library" })).getAllByRole("listitem")).toHaveLength(1);
 });
+
+test("a column head sorts the list, and again turns it round", async () => {
+  const api = client([item("lib_1", "Vine Boom", "sfx"), item("lib_2", "Air horn", "clip"), item("lib_3", "Keep", "sfx")]);
+  await act(async () => { render(<AssetsPage client={api as never} />); });
+  const names = () => within(screen.getByRole("list", { name: "Library" })).getAllByRole("listitem").map((row) => row.getAttribute("data-name"));
+  const head = screen.getByRole("button", { name: "Sort by Name" });
+  fireEvent.click(head);
+  expect(names()).toEqual(["Air horn", "Keep", "Vine Boom"]);
+  fireEvent.click(head);
+  expect(names()).toEqual(["Vine Boom", "Keep", "Air horn"]);
+});
+
+test("a picture opens larger from its tile", async () => {
+  await act(async () => { render(<AssetsPage client={client([item("lib_1", "Paper", "image")]) as never} />); });
+  fireEvent.click(screen.getByRole("button", { name: "Preview Paper" }));
+  expect(within(await screen.findByRole("dialog", { name: "Paper" })).getByRole("img", { name: "Paper" })).toBeTruthy();
+});
