@@ -1,7 +1,11 @@
-import { PlainButton, PlainInput } from "@/components/ui/plain";
 // The project's narration preset (spec 2026-10-31, decision 2).
 import { useEffect, useState } from "react";
 
+import { LoadError } from "@/components/Feedback";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import {
   StudioImportRequestError,
   type ControlPlaneClient,
@@ -30,18 +34,22 @@ export function NarrationPresetForm({
   const { t } = useLocale();
   const [preset, setPreset] = useState<NarrationPreset | null>(null);
   const [revision, setRevision] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [message, setMessage] = useState<MessageKey | null>(null);
 
   useEffect(() => {
+    setFailed(false);
     void client.getNarrationPreset(projectId).then(
       (stored) => {
         setPreset(stored.preset);
         setRevision(stored.revision);
       },
-      () => {},
+      () => setFailed(true),
     );
-  }, [client, projectId]);
+  }, [client, projectId, attempt]);
 
+  if (failed && !preset) return <LoadError message={t("studio.narration.presetError")} onRetry={() => setAttempt((n) => n + 1)} />;
   if (!preset) return null;
   const save = async () => {
     try {
@@ -58,42 +66,37 @@ export function NarrationPresetForm({
   };
   const field = (name: string) => t(`studio.narration.field.${name}` as MessageKey);
   return (
-    <section aria-label={t("studio.narration.preset")} className="flex flex-col gap-3 rounded-[10px] bg-surface p-4">
-      <h2 className="text-sm font-semibold text-ink">{t("studio.narration.preset")}</h2>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {TEXT_FIELDS.map((name) => (
-          <label key={name} className="flex flex-col gap-1 text-xs text-muted-ink">
-            {field(name)}
-            <PlainInput
-              value={preset[name] ?? ""}
-              onChange={(event) => setPreset({ ...preset, [name]: event.target.value })}
-              className="rounded-md bg-well px-2 py-1.5 text-sm text-ink"
-            />
-          </label>
-        ))}
-        {NUMBER_FIELDS.map(([name, step]) => (
-          <label key={name} className="flex flex-col gap-1 text-xs text-muted-ink">
-            {field(name)}
-            <PlainInput
-              type="number"
-              step={step}
-              value={preset[name] ?? 0}
-              onChange={(event) => setPreset({ ...preset, [name]: Number(event.target.value) })}
-              className="rounded-md bg-well px-2 py-1.5 text-sm text-ink"
-            />
-          </label>
-        ))}
-      </div>
-      <div className="flex items-center gap-3">
-        <PlainButton type="button" onClick={save} className="rounded-md bg-copper px-3 py-1.5 text-[13px] text-bg">
-          {t("studio.narration.presetSave")}
-        </PlainButton>
-        {message ? (
-          <span role="status" className="text-xs text-muted-ink">
-            {t(message)}
-          </span>
-        ) : null}
-      </div>
+    <section aria-label={t("studio.narration.preset")}>
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("studio.narration.preset")}</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {TEXT_FIELDS.map((name) => (
+            <Field key={name} label={field(name)}>
+              <Input value={preset[name] ?? ""} onChange={(event) => setPreset({ ...preset, [name]: event.target.value })} />
+            </Field>
+          ))}
+          {NUMBER_FIELDS.map(([name, step]) => (
+            <Field key={name} label={field(name)}>
+              <Input
+                type="number"
+                step={step}
+                value={preset[name] ?? 0}
+                onChange={(event) => setPreset({ ...preset, [name]: Number(event.target.value) })}
+              />
+            </Field>
+          ))}
+        </CardContent>
+        <CardFooter className="flex-wrap gap-3">
+          <Button variant="outline" onClick={save}>{t("studio.narration.presetSave")}</Button>
+          {message ? (
+            <span role="status" className={message === "studio.narration.presetSaved" ? "text-sm text-muted-ink" : "text-sm text-status-failed"}>
+              {t(message)}
+            </span>
+          ) : null}
+        </CardFooter>
+      </Card>
     </section>
   );
 }

@@ -188,8 +188,27 @@ const gallery = [
 ];
 const requests = [{ request_id: 'r1', kind: 'style_template', status: 'pending', source_workspace_id: 'demo', source_item_id: 'mine', source_revision: 1, proposed_credit: 'Field newsroom', note: 'Other desks asked for it.', requested_by: 'admin', created_at: updated }];
 const candidates = [{ kind: 'style_template', item_id: 'mine', name: 'Harbor desk', description: '', revision: 1, source_workspace_id: 'demo' }];
+const preset = { revision: 3, preset: { language: 'id', target_seconds: 45, words_per_second: 3, voice_provider: 'elevenlabs', voice_id: 'voice-demo', voice_model: 'eleven_multilingual_v2', duck_volume: .12, leak_volume: .45, lead_in_seconds: 1.6, max_sfx_cues: 3 } };
+const promptStages = [['narrative_plan', 'Narrative plan'], ['visual_plan', 'Visual plan'], ['caption_copy', 'Caption and copy'], ['narration_script', 'Narration script']].map(([stage_id, label]) => ({ stage_id, label, status: 'draft_only' }));
+const promptTemplate = (template_id: string, body: string) => ({ project_id: 'demo', template_id, revision: 2, stage_id: 'narrative_plan', language: 'en', body });
+const templates = [promptTemplate('ptpl_harbor', 'Open with the finding. Say who, where and when in one sentence, then name the source.'), promptTemplate('ptpl_short', 'Keep every sentence under twelve words.')];
+const bindings = { project_id: 'demo', stage_id: 'narrative_plan', template_id: 'ptpl_harbor', template_revision: 2, project_override: 'Use the names of the ferries.', revision: 1 };
+const resolved = { stage_id: 'narrative_plan', sections: [], visible_text: 'Template\n' + templates[0].body + '\n\nProject override\nUse the names of the ferries.' };
+const proposal = { proposal_id: 'p1', project_id: 'demo', stage_id: 'narrative_plan', kind: 'improve', status: 'succeeded', target_layers: ['template'], provider_id: 'demo', model_id: 'writer', translated_template_body: null, translated_project_override: null, failure_code: null,
+  source: { template_id: 'ptpl_harbor', template_revision: 2, binding_revision: 1, template_language: 'en', template_body: templates[0].body, project_override: null }, created_at: updated, started_at: updated, finished_at: updated,
+  changes: [{ change_id: 'c1', layer: 'template', before_text: 'Open with the finding.', after_text: 'Open with what changed today.', start_line: 1, end_line: 1 }] };
+const lab = '/api/v1/projects/demo/prompt-lab/';
 /** The read-only answers, by path: [filled, empty, with a 200-character name]. */
 const pages: Record<string, [unknown, unknown, unknown?]> = {
+  '/api/v1/projects/demo/narration-preset': [preset, preset],
+  '/api/v1/prompt-stages': [promptStages, []],
+  [lab + 'templates']: [templates, [], [promptTemplate('ptpl_' + long.slice(0, 80), long), ...templates]],
+  '/api/v1/prompt-providers': [[{ provider_id: 'demo', label: 'Demo provider', enabled: true, models: [{ model_id: 'writer', label: 'Writer', capabilities: ['improve', 'translate'], max_input_chars: 12000 }] }], []],
+  [lab + 'proposals']: [{ proposals: [proposal], next_cursor: null }, { proposals: [], next_cursor: null }],
+  ...Object.fromEntries(promptStages.flatMap(({ stage_id }) => [
+    [lab + 'bindings/' + stage_id, [bindings, null]], [lab + 'resolved/' + stage_id, [resolved, resolved]],
+    [lab + 'preferences/' + stage_id, [null, null]], [lab + 'locks/' + stage_id, [[], []]],
+  ])),
   '/api/v1/inbox': [inbox(), { approvals: [], failures: [], accounts: [] }, inbox(long)],
   '/api/v1/projects/demo/edit-documents': [{ items: documents, next_cursor: null }, { items: [], next_cursor: null }, { items: [{ ...documents[0], label: long }, ...documents.slice(1)], next_cursor: 'more' }],
   '/api/v1/library': [assets, [], [{ ...assets[0], name: long, labels: { tags: [long] } }, ...assets.slice(1)]],

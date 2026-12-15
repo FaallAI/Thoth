@@ -1,4 +1,7 @@
-import { PlainButton, PlainInput, PlainSelect } from "@/components/ui/plain";
+import { Button } from "@/components/ui/button";
+import { Field, NativeSelect } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { PlainInput } from "@/components/ui/plain";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
 import { isPromptStageId, type ControlPlaneClient } from "@/api/control-plane";
@@ -45,9 +48,6 @@ type Props = {
   onUseStarter: (body: string, language: string) => void;
   onCreateScratch: () => void;
 };
-
-const toolbarButton =
-  "rounded-md bg-raised px-3 py-1.5 text-sm text-ink transition-colors hover:bg-well focus-visible:outline-2 focus-visible:outline-copper disabled:cursor-not-allowed disabled:opacity-40 aria-[pressed=true]:bg-copper aria-[pressed=true]:text-primary-foreground";
 
 const POLL_INTERVAL_MS = 1_500;
 
@@ -425,25 +425,25 @@ export function PromptProposalPanel(props: Props) {
   };
 
   return (
-    <section aria-label={t("studio.prompt.ai.title")} className="flex flex-col gap-3 border-t border-hairline pt-3">
-      <h3 className="text-sm font-semibold">{t("studio.prompt.ai.title")}</h3>
+    <section aria-label={t("studio.prompt.ai.title")} className="flex flex-col gap-3 border-t border-hairline pt-5">
+      <h3 className="text-sm font-medium">{t("studio.prompt.ai.title")}</h3>
 
       {!state.resourcesReady && state.lastError === "stage_load_failed" && (
         <div
           role="alert"
-          className="flex flex-wrap items-center gap-3 border-b border-destructive/50 bg-destructive/10 px-3 py-2 text-sm"
+          className="flex flex-wrap items-center gap-3 rounded-lg border border-status-failed/25 bg-status-failed/10 px-3 py-2 text-sm"
         >
           <p>{t("studio.prompt.ai.loadFailed")}</p>
-          <PlainButton type="button" className={toolbarButton} onClick={retryLoad} disabled={!online}>
+          <Button variant="outline" onClick={retryLoad} disabled={!online}>
             {t("studio.prompt.ai.retryLoad")}
-          </PlainButton>
+          </Button>
         </div>
       )}
 
       {state.lastError && (state.resourcesReady || state.lastError !== "stage_load_failed") && (
         <div
           role="alert"
-          className="flex flex-wrap items-center gap-3 border-b border-destructive/50 bg-destructive/10 px-3 py-2 text-sm"
+          className="flex flex-wrap items-center gap-3 rounded-lg border border-status-failed/25 bg-status-failed/10 px-3 py-2 text-sm"
         >
           <p>{t(panelErrorKey(state.lastError))}</p>
         </div>
@@ -451,61 +451,60 @@ export function PromptProposalPanel(props: Props) {
 
       {!props.hasBinding && (
         <div className="flex flex-wrap gap-2">
-          <PlainButton type="button" className={toolbarButton} onClick={useStarter}>
+          <Button variant="outline" onClick={useStarter}>
             {t("studio.prompt.ai.useStarter")}
-          </PlainButton>
-          <PlainButton type="button" className={toolbarButton} onClick={onCreateScratch}>
+          </Button>
+          <Button variant="outline" onClick={onCreateScratch}>
             {t("studio.prompt.ai.scratch")}
-          </PlainButton>
+          </Button>
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <label htmlFor="pp-provider">{t("studio.prompt.ai.provider")}</label>
-        <PlainSelect
-          id="pp-provider"
-          className="rounded-md border border-border bg-background px-2 py-1"
-          value={state.selectedProviderId ?? ""}
-          onChange={(event) => {
-            const nextProvider = state.providers.find(
-              (item) => item.provider_id === event.target.value,
-            );
-            dispatch({
-              type: "select_provider",
-              providerId: event.target.value,
-              modelId: nextProvider?.models[0]?.model_id ?? "",
-            });
-          }}
-        >
-          {state.providers.map((item) => (
-            <option key={item.provider_id} value={item.provider_id}>
-              {item.label}
-            </option>
-          ))}
-        </PlainSelect>
-        <label htmlFor="pp-model">{t("studio.prompt.ai.model")}</label>
-        <PlainSelect
-          id="pp-model"
-          className="rounded-md border border-border bg-background px-2 py-1"
-          value={state.selectedModelId ?? ""}
-          onChange={(event) =>
-            state.selectedProviderId &&
-            dispatch({
-              type: "select_provider",
-              providerId: state.selectedProviderId,
-              modelId: event.target.value,
-            })
-          }
-        >
-          {(provider?.models ?? []).map((model) => (
-            <option key={model.model_id} value={model.model_id}>
-              {model.label}
-            </option>
-          ))}
-        </PlainSelect>
-        <PlainButton
-          type="button"
-          className={toolbarButton}
+      <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+        <Field label={t("studio.prompt.ai.provider")}>
+          <NativeSelect
+            id="pp-provider"
+            value={state.selectedProviderId ?? ""}
+            onChange={(event) => {
+              const nextProvider = state.providers.find(
+                (item) => item.provider_id === event.target.value,
+              );
+              dispatch({
+                type: "select_provider",
+                providerId: event.target.value,
+                modelId: nextProvider?.models[0]?.model_id ?? "",
+              });
+            }}
+          >
+            {state.providers.map((item) => (
+              <option key={item.provider_id} value={item.provider_id}>
+                {item.label}
+              </option>
+            ))}
+          </NativeSelect>
+        </Field>
+        <Field label={t("studio.prompt.ai.model")}>
+          <NativeSelect
+            id="pp-model"
+            value={state.selectedModelId ?? ""}
+            onChange={(event) =>
+              state.selectedProviderId &&
+              dispatch({
+                type: "select_provider",
+                providerId: state.selectedProviderId,
+                modelId: event.target.value,
+              })
+            }
+          >
+            {(provider?.models ?? []).map((model) => (
+              <option key={model.model_id} value={model.model_id}>
+                {model.label}
+              </option>
+            ))}
+          </NativeSelect>
+        </Field>
+        <Button
+          variant="outline"
           disabled={!online || !state.resourcesReady}
           onClick={() => {
             if (state.selectedProviderId && state.selectedModelId) {
@@ -532,23 +531,21 @@ export function PromptProposalPanel(props: Props) {
           }}
         >
           {t("studio.prompt.ai.savePreference")}
-        </PlainButton>
+        </Button>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <PlainButton
-          type="button"
-          className={toolbarButton}
+        <Button
+          variant="outline"
           disabled={
             !online || !state.resourcesReady || pendingLocks.has("template")
           }
           onClick={() => toggleLock("template", lockedTemplate)}
         >
           {t(lockedTemplate ? "studio.prompt.ai.unlockTemplate" : "studio.prompt.ai.lockTemplate")}
-        </PlainButton>
-        <PlainButton
-          type="button"
-          className={toolbarButton}
+        </Button>
+        <Button
+          variant="outline"
           disabled={
             !online ||
             !state.resourcesReady ||
@@ -557,63 +554,61 @@ export function PromptProposalPanel(props: Props) {
           onClick={() => toggleLock("project_override", lockedOverride)}
         >
           {t(lockedOverride ? "studio.prompt.ai.unlockOverride" : "studio.prompt.ai.lockOverride")}
-        </PlainButton>
+        </Button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <label htmlFor="pp-improve-layer">{t("studio.prompt.ai.target")}</label>
-        <PlainSelect
-          id="pp-improve-layer"
-          className="rounded-md border border-border bg-background px-2 py-1"
-          value={improveLayer}
-          onChange={(event) =>
-            setImproveLayer(event.target.value as "template" | "project_override")
-          }
-        >
-          <option value="template">{t("studio.prompt.ai.targetTemplate")}</option>
-          <option value="project_override">{t("studio.prompt.ai.targetOverride")}</option>
-        </PlainSelect>
-        <label htmlFor="pp-instructions">{t("studio.prompt.ai.instructions")}</label>
-        <PlainInput
-          id="pp-instructions"
-          className="min-w-48 rounded-md border border-border bg-background px-2 py-1"
-          maxLength={2000}
-          value={instructions}
-          onChange={(event) => setInstructions(event.target.value)}
-        />
-        <label htmlFor="pp-language">{t("studio.prompt.ai.language")}</label>
-        <PlainInput
-          id="pp-language"
-          className="w-24 rounded-md border border-border bg-background px-2 py-1"
-          value={targetLanguage}
-          onChange={(event) => setTargetLanguage(event.target.value)}
-        />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label={t("studio.prompt.ai.target")}>
+          <NativeSelect
+            id="pp-improve-layer"
+            value={improveLayer}
+            onChange={(event) =>
+              setImproveLayer(event.target.value as "template" | "project_override")
+            }
+          >
+            <option value="template">{t("studio.prompt.ai.targetTemplate")}</option>
+            <option value="project_override">{t("studio.prompt.ai.targetOverride")}</option>
+          </NativeSelect>
+        </Field>
+        <Field label={t("studio.prompt.ai.instructions")} className="sm:col-span-2">
+          <Input
+            id="pp-instructions"
+            maxLength={2000}
+            value={instructions}
+            onChange={(event) => setInstructions(event.target.value)}
+          />
+        </Field>
+        <Field label={t("studio.prompt.ai.language")}>
+          <Input
+            id="pp-language"
+            value={targetLanguage}
+            onChange={(event) => setTargetLanguage(event.target.value)}
+          />
+        </Field>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <PlainButton
-          type="button"
-          className={toolbarButton}
+        <Button
+          variant="outline"
           disabled={!improveGate.allowed || identityMissing}
           onClick={() => generate("improve", improveGate)}
         >
           {t("studio.prompt.ai.improve")}
-        </PlainButton>
-        <PlainButton
-          type="button"
-          className={toolbarButton}
+        </Button>
+        <Button
+          variant="outline"
           disabled={!translateGate.allowed || identityMissing}
           onClick={() => generate("translate", translateGate)}
         >
           {t("studio.prompt.ai.translate")}
-        </PlainButton>
+        </Button>
         {!improveGate.allowed && generateReasonText(improveGate.reason) && (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-muted-ink">
             {generateReasonText(improveGate.reason)}
           </p>
         )}
-        {!translateGate.allowed && generateReasonText(translateGate.reason) && (
-          <p className="text-xs text-muted-foreground">
+        {!translateGate.allowed && (improveGate.allowed || translateGate.reason !== improveGate.reason) && generateReasonText(translateGate.reason) && (
+          <p className="text-xs text-muted-ink">
             {generateReasonText(translateGate.reason)}
           </p>
         )}
@@ -631,30 +626,30 @@ export function PromptProposalPanel(props: Props) {
                   : t("studio.prompt.ai.status", { status: proposal.status })}
           </div>
           {proposal.kind === "translate" && (
-            <div className="grid grid-cols-2 gap-2 text-xs">
+            <div className="grid gap-3 text-sm sm:grid-cols-2">
               <div>
-                <p className="font-semibold">{t("studio.prompt.ai.sourceTemplate")}</p>
-                <pre className="whitespace-pre-wrap rounded-md border border-border bg-card p-2">
+                <p className="mb-1 font-medium">{t("studio.prompt.ai.sourceTemplate")}</p>
+                <pre className="whitespace-pre-wrap rounded-lg border border-border bg-well p-2 font-sans [overflow-wrap:anywhere]">
                   {proposal.source.template_body}
                 </pre>
               </div>
               <div>
-                <p className="font-semibold">{t("studio.prompt.ai.proposedTemplate")}</p>
-                <pre className="whitespace-pre-wrap rounded-md border border-border bg-card p-2">
+                <p className="mb-1 font-medium">{t("studio.prompt.ai.proposedTemplate")}</p>
+                <pre className="whitespace-pre-wrap rounded-lg border border-border bg-well p-2 font-sans [overflow-wrap:anywhere]">
                   {proposal.translated_template_body ?? ""}
                 </pre>
               </div>
               {proposal.source.project_override !== null && (
                 <>
                   <div>
-                    <p className="font-semibold">{t("studio.prompt.ai.sourceOverride")}</p>
-                    <pre className="whitespace-pre-wrap rounded-md border border-border bg-card p-2">
+                    <p className="mb-1 font-medium">{t("studio.prompt.ai.sourceOverride")}</p>
+                    <pre className="whitespace-pre-wrap rounded-lg border border-border bg-well p-2 font-sans [overflow-wrap:anywhere]">
                       {proposal.source.project_override}
                     </pre>
                   </div>
                   <div>
-                    <p className="font-semibold">{t("studio.prompt.ai.proposedOverride")}</p>
-                    <pre className="whitespace-pre-wrap rounded-md border border-border bg-card p-2">
+                    <p className="mb-1 font-medium">{t("studio.prompt.ai.proposedOverride")}</p>
+                    <pre className="whitespace-pre-wrap rounded-lg border border-border bg-well p-2 font-sans [overflow-wrap:anywhere]">
                       {proposal.translated_project_override ?? ""}
                     </pre>
                   </div>
@@ -664,9 +659,10 @@ export function PromptProposalPanel(props: Props) {
           )}
           {proposal.kind === "improve" &&
             proposal.changes.map((change) => (
-              <label key={change.change_id} className="flex items-start gap-2 text-xs">
+              <label key={change.change_id} className="flex items-start gap-2 text-sm [overflow-wrap:anywhere]">
                 <PlainInput
                   type="checkbox"
+                  className="mt-0.5 size-4 shrink-0 accent-[var(--copper)]"
                   checked={state.selectedChangeIds.includes(change.change_id)}
                   onChange={() =>
                     dispatch({ type: "toggle_change", changeId: change.change_id })
@@ -679,47 +675,43 @@ export function PromptProposalPanel(props: Props) {
             ))}
           <div className="flex flex-wrap gap-2">
             {proposal.kind === "improve" && (
-              <PlainButton
-                type="button"
-                className={toolbarButton}
+              <Button
+                variant="outline"
                 disabled={!applyCheck.allowed}
                 onClick={apply}
               >
                 {t("studio.prompt.ai.applySelected")}
-              </PlainButton>
+              </Button>
             )}
             {proposal.kind === "translate" && (
-              <PlainButton
-                type="button"
-                className={toolbarButton}
+              <Button
+                variant="outline"
                 disabled={!applyCheck.allowed}
                 onClick={apply}
               >
                 {t("studio.prompt.ai.applyTranslation")}
-              </PlainButton>
+              </Button>
             )}
-            <PlainButton
-              type="button"
-              className={toolbarButton}
+            <Button
+              variant="outline"
               disabled={!online || proposal.status !== "succeeded"}
               onClick={reject}
             >
               {t("studio.prompt.ai.reject")}
-            </PlainButton>
-            <PlainButton
-              type="button"
-              className={toolbarButton}
+            </Button>
+            <Button
+              variant="outline"
               disabled={!regenerateGate.allowed || props.savedTemplateId === null}
               onClick={() => generate(proposal.kind, regenerateGate, proposal.target_layers[0])}
             >
               {t("studio.prompt.ai.regenerate")}
-            </PlainButton>
+            </Button>
           </div>
           {!applyCheck.allowed && applyCheck.reason === "source_changed" && (
             <p className="text-xs text-status-failed">{t("studio.prompt.ai.sourceChanged")}</p>
           )}
           {!regenerateGate.allowed && generateReasonText(regenerateGate.reason) && (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-muted-ink">
               {generateReasonText(regenerateGate.reason)}
             </p>
           )}
@@ -735,17 +727,16 @@ export function PromptProposalPanel(props: Props) {
         open={historyOpen}
         onToggle={(event) => setHistoryOpen((event.target as HTMLDetailsElement).open)}
       >
-        <summary className="cursor-pointer text-sm font-semibold">{t("studio.prompt.ai.history")}</summary>
+        <summary className="cursor-pointer text-sm font-medium">{t("studio.prompt.ai.history")}</summary>
         <ul className="mt-1 flex flex-col gap-1 text-xs">
           {state.history.map((item) => (
             <li key={item.proposal_id}>
-              <PlainButton
-                type="button"
-                className={toolbarButton}
+              <Button
+                variant="outline"
                 onClick={() => dispatch({ type: "proposal_loaded", proposal: item })}
               >
                 {`${item.kind} · ${item.status} · ${item.created_at}`}
-              </PlainButton>
+              </Button>
             </li>
           ))}
         </ul>

@@ -115,29 +115,6 @@
 .studio-shell.pen-studio .studio-adjust-preview { display:flex; align-items:center; justify-content:center; flex-direction:column; gap:14px; min-height:280px; background:var(--well); border-radius:5px; }
 .studio-shell.pen-studio .studio-adjust-grid label { display:block; margin:16px 0; font-size:12px; }
 .studio-shell.pen-studio .studio-adjust-grid input,.studio-shell.pen-studio .studio-adjust-grid select { display:block; width:100%; margin-top:8px; padding:10px; border:1px solid var(--hairline); background:var(--well); border-radius:5px; }
-.studio-shell.pen-studio .studio-prompt-lab > header { min-height:67px; padding:0 27px; background:var(--surface); }
-.studio-shell.pen-studio .studio-prompt-lab > header h2 { font-size:20px; line-height:24px; font-weight:600; }
-.studio-shell.pen-studio .studio-prompt-subtitle { margin-top:4px; font-size:11px; color:var(--muted-ink); }
-.studio-shell.pen-studio .studio-prompt-columns { grid-template-columns:240px minmax(0,1fr) 360px; padding:0; gap:0; }
-.studio-shell.pen-studio [aria-label="Prompt stages"] { padding:24px 18px; gap:13px; background:var(--surface); border-right:1px solid var(--hairline); }
-.studio-shell.pen-studio [aria-label="Prompt stages"] h3,.studio-shell.pen-studio .studio-prompt-eyebrow { font-size:10px; font-weight:600; color:var(--copper); letter-spacing:1.4px; text-transform:uppercase; }
-.studio-shell.pen-studio [aria-label="Prompt stages"] button { min-height:54px; text-align:left; padding:11px 12px; font-size:12px; border:1px solid transparent; background:var(--raised); }
-.studio-shell.pen-studio [aria-label="Prompt stages"] button[aria-pressed="true"] { min-height:68px; border-color:var(--copper); color:var(--copper); }
-.studio-shell.pen-studio .studio-prompt-stage-count { font-size:10px; color:var(--muted-ink); }
-.studio-shell.pen-studio .studio-prompt-template-editor { padding:19px 22px; gap:11px; overflow:auto; }
-.studio-shell.pen-studio .studio-prompt-template-editor > header h3 { font-size:18px; font-weight:600; }
-.studio-shell.pen-studio .studio-prompt-template-editor > header p { margin-top:4px; font-size:11px; color:var(--muted-ink); }
-.studio-shell.pen-studio .studio-prompt-template-editor label { font-size:11px; font-weight:600; }
-.studio-shell.pen-studio .studio-prompt-template-editor input { height:36px; background:var(--well); font-size:12px; }
-.studio-shell.pen-studio .studio-prompt-template-editor textarea { background:var(--well); font-family:Inter,sans-serif; font-size:12px; line-height:18px; }
-.studio-shell.pen-studio .studio-prompt-template-editor [aria-label="Prompt templates"] { gap:8px; }
-.studio-shell.pen-studio .studio-prompt-template-editor button { align-self:flex-start; font-size:11px; }
-.studio-shell.pen-studio .studio-prompt-template-editor [aria-label="Prompt templates"] button[aria-pressed="true"] { border-color:var(--copper); color:var(--copper); }
-.studio-shell.pen-studio .studio-prompt-columns > aside { padding:22px 18px; gap:14px; border-left:1px solid var(--hairline); background:var(--surface); }
-.studio-shell.pen-studio .studio-prompt-columns > aside h3 { font-size:18px; font-weight:600; }
-.studio-shell.pen-studio .studio-prompt-context { font-size:11px; color:var(--muted-ink); padding-bottom:14px; border-bottom:1px solid var(--hairline); }
-.studio-shell.pen-studio .studio-prompt-columns pre { min-height:390px; max-height:60%; flex:none; padding:17px; background:var(--well); font:12px/20px Inter,sans-serif; }
-.studio-shell.pen-studio .studio-prompt-update-note { font-size:11px; color:var(--muted-ink); }
 .studio-shell.pen-studio.studio-job-review [aria-label="Guided editing workstation"] { display:block; }
 .studio-shell.pen-studio.studio-job-review [aria-label="Guided editing workstation"] > main { display:grid; height:100%; grid-template-columns:minmax(0,1fr) 520px; grid-template-rows:66px minmax(0,1fr) 50px; padding:0; gap:0; }
 .studio-shell.pen-studio .studio-review-preview-header { grid-column:1; display:flex; align-items:center; justify-content:space-between; padding:0 28px; background:var(--surface); }
@@ -149,7 +126,7 @@
 .studio-shell.pen-studio.studio-job-review .studio-preview-tip { display:none; }
 .studio-shell.pen-studio .studio-review-panel-region { grid-column:2; grid-row:1 / 4; height:100%; min-height:0; overflow-y:auto; background:var(--surface); border-left:1px solid var(--hairline); }
 .studio-shell.pen-studio .studio-review-preview-footer { grid-column:1; grid-row:3; display:flex; align-items:center; padding:0 28px; background:var(--surface); font-size:10px; color:var(--muted-ink); }
-@media (max-width:1023px) { .studio-shell.pen-studio .studio-prompt-columns { grid-template-columns:1fr; overflow:auto; } .studio-shell.pen-studio .studio-prompt-template-editor { overflow:visible; } .studio-shell.pen-studio .studio-prompt-columns > aside { border-left:0; } .studio-shell.pen-studio [aria-label="Prompt stages"] button { min-height:44px; } .studio-shell.pen-studio.studio-job-review [aria-label="Guided editing workstation"] > main { display:flex; height:auto; min-height:600px; padding:0; } .studio-shell.pen-studio .studio-review-preview-header { min-height:66px; } .studio-shell.pen-studio.studio-job-review [aria-label="Studio preview"] { min-height:480px; } .studio-shell.pen-studio.studio-job-review [aria-label="Studio preview"] > div { height:445px; width:250px; } .studio-shell.pen-studio .studio-review-panel-region { height:auto; overflow:visible; border-left:0; } .studio-shell.pen-studio .studio-review-preview-footer { min-height:50px; } .studio-shell.pen-studio .studio-review-panel button { min-height:44px; } }
+@media (max-width:1023px) { .studio-shell.pen-studio.studio-job-review [aria-label="Guided editing workstation"] > main { display:flex; height:auto; min-height:600px; padding:0; } .studio-shell.pen-studio .studio-review-preview-header { min-height:66px; } .studio-shell.pen-studio.studio-job-review [aria-label="Studio preview"] { min-height:480px; } .studio-shell.pen-studio.studio-job-review [aria-label="Studio preview"] > div { height:445px; width:250px; } .studio-shell.pen-studio .studio-review-panel-region { height:auto; overflow:visible; border-left:0; } .studio-shell.pen-studio .studio-review-preview-footer { min-height:50px; } .studio-shell.pen-studio .studio-review-panel button { min-height:44px; } }
 .studio-shell.pen-studio button:focus-visible,.studio-shell.pen-studio summary:focus-visible { outline:2px solid var(--copper); outline-offset:3px; }
 @media (max-width:1023px) { .studio-shell.pen-studio button { min-width:44px; min-height:44px; } .studio-shell.pen-studio .studio-caption-rows summary { min-height:44px; } }
 @media (min-width:1440px) { .studio-shell.pen-studio.studio-advanced [aria-label="Guided editing workstation"] { grid-template-columns:224px minmax(0,1fr) 304px!important; } }

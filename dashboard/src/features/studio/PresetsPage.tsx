@@ -2,6 +2,7 @@
 import { useLocale } from "@/lib/locale";
 
 import type { ControlPlaneClient } from "@/api/control-plane";
+import { Card } from "@/components/ui/card";
 
 import { PromptLab, type PromptLabClient } from "./PromptLab";
 import { NarrationPresetForm } from "./script/NarrationPresetForm";
@@ -21,12 +22,12 @@ export function PresetsPage({
   // A phone edits the saved text only; proposals, locks and providers need a wider screen.
   const phone = useStudioViewport() === "phone";
   return (
-    <section className="flex min-h-0 flex-col gap-4">
+    <section className="flex min-w-0 flex-col gap-4">
       <p className="text-sm text-muted-ink">{t("studio.presets.intro")}</p>
       {narration ? <NarrationPresetForm client={narration} projectId={projectId} /> : null}
-      <div className="flex min-h-[32rem] flex-col overflow-hidden rounded-[10px] bg-surface">
+      <Card className="gap-0 p-0">
         <PromptLab client={client} projectId={projectId} compactTextOnly={phone} />
-      </div>
+      </Card>
     </section>
   );
 }

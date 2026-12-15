@@ -1,7 +1,7 @@
 /// <reference types="bun-types" />
 
 import { afterEach, expect, mock, test } from "bun:test";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -252,6 +252,22 @@ test("New from a run lists finished runs and opens the chosen one in Studio", as
 
   expect(await screen.findByText("studio p1 edoc_new")).toBeDefined();
   expect(fake.openWorkflowInStudio.mock.calls[0]?.slice(0, 2)).toEqual(["p1", "wf_2"]);
+});
+
+test("runs that cannot load are not called missing, and load on a retry", async () => {
+  const api = client([]);
+  render(show(api));
+  await waitFor(() => expect((screen.getByRole("button", { name: "New from a run" }) as HTMLButtonElement).disabled).toBe(false));
+  const listed = api.listRuns;
+  api.listRuns = (async () => { throw new Error("503"); }) as never;
+  await userEvent.setup().click(screen.getByRole("button", { name: "New from a run" }));
+  const dialog = await screen.findByRole("dialog");
+  expect((await within(dialog).findByRole("alert")).textContent).toContain("Runs could not be loaded.");
+
+  api.listRuns = listed;
+  await userEvent.setup().click(within(dialog).getByRole("button", { name: "Try again" }));
+  expect((await within(dialog).findAllByRole("radio")).length).toBeGreaterThan(0);
+  expect(within(dialog).queryByRole("alert")).toBeNull();
 });
 
 test("with no finished run, New from a run waits and says why", async () => {

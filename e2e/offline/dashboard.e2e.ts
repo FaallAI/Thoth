@@ -21,8 +21,8 @@ test('the queue, document list and editor fit the viewport', async ({ app, brows
   await app.screenshot('runs');
   await app.open('/studio');
   await expect(screen.getByRole('link', 'Harbor dispatch')).toBeVisible();
-  const id = await browser.evaluate(indonesian);
-  await expect(screen.getByText(id ? 'Terakhir diperbarui' : 'Last updated')).toBeVisible();
+  // Equal cards: the newest is simply the first.
+  expect(await browser.evaluate(() => new Set(Array.from(document.querySelectorAll('main [data-slot="card"]'), (card) => Math.round(card.getBoundingClientRect().width))).size)).toBe(1);
   expect(await browser.evaluate(overflow)).toBeLessThanOrEqual(0);
   await browser.evaluate(settle);
   await app.screenshot('documents');
