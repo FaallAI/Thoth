@@ -2,13 +2,18 @@
 
 All notable changes to this project will be documented in this changelog.
 
-## 2026-12-15 - Start the dashboard page restyle (Stage 3, Tasks 9 and 10)
+## 2026-12-15 - Restyle every dashboard page (Stage 3)
 
 - Runs: the metrics are one row above a full-width table, rows become cards on phones, and the New run dialog says what a start does and names the platform inside the link field. Runs, Studio documents and Assets share one filter bar.
 - Inbox: three framed groups with their counts, approvals first. An inbox that could not load showed loading rows forever; it now says so and offers a retry.
-- The offline fixtures fill every page and add empty, failed and long-name states, read from `?state=` in the page address.
-- Verified: 2,213 dashboard tests, `tsc -b`, oxlint with 0 errors, and 152 of 152 offline browser tests. The preview frame build was not repeated.
-- Next steps: Tasks 11 to 19 (Studio documents, Assets, Templates, Usage, Billing, Settings and tokens, Accounts, sign-in, shortcuts), then Stage 4 after its own approval. Push, merge, deploy and live checks stay gated.
+- Studio documents, presets and the prompt lab, Assets, Templates, Usage, Billing, Settings and Tokens use the shared cards, fields, tables and states. A failed load has a retry on each of them. A failed template action no longer reads as a failed load. An invoice shows its state as a word and a pay link only while it can be paid.
+- Source accounts: one card for each platform, a menu for the row actions, and proxies in the same table style. The page shows loading rows and a retry. Its stylesheet is gone.
+- Sign-in: one centered card for the sign-in, code and unreachable screens. The divider shows only when a password form and a provider link are both offered. `dashboard.css` is gone.
+- Studio: the shortcut list is a side sheet with a search over action names and keys. Rename marker, Paste text and Replace media use the shared dialog, so the hand-written focus trap is gone.
+- Offline checks: fixtures fill every page except the Studio editor and the style workshop, with empty, failed and long-name states read from `?state=`. New browser tests cover the account row menu by keyboard and the sign-in choices.
+- Verified: 2,227 dashboard tests, `tsc -b`, oxlint with 0 errors, the app and preview frame build, and 168 of 168 offline browser tests on four widths in two languages. The e2e MCP server did not connect, so the offline tester-army/e2e command line was used. Nothing was pushed, deployed or run against live data. The Python suite was not run, because no Python changed.
+- Known gaps: the Studio editor and the style workshop were not photographed, because they have no fixtures. The four Studio dialogs were photographed on a temporary page. Some Studio texts are still English only. A sign-in server that answers with an error still reads as "not configured", because the API client hides that answer.
+- Next steps: Stage 4, the full check of every page and state, after its own approval. Push, pull request, merge, deploy and live checks stay gated.
 
 ## 2026-12-15 - Build the dashboard visual parity foundation (Stage 2)
 
