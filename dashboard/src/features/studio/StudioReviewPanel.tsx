@@ -286,7 +286,7 @@ export function StudioReviewPanel({
             const name = actorName(comment.actor);
             const earlier = comment.document_revision !== savedRevision;
             return (
-              <li key={comment.comment_id} className={cn("rounded-lg border border-hairline bg-raised/50 p-3", earlier && "opacity-70")}>
+              <li key={comment.comment_id} className={cn("rounded-lg border border-hairline p-3", !earlier && "bg-raised/50")}>
                 <p className="flex items-center gap-2 font-mono text-xs text-muted-ink">
                   <MapPin aria-hidden="true" className="size-3.5" />
                   {comment.frame == null

@@ -116,7 +116,7 @@ export function StudioHeader({
         </details>
         {primary && viewport !== "phone" ? <div className="shrink-0 whitespace-nowrap">{primary}</div> : null}
       </div>
-      <div className={`${BAR} gap-3 ${desktop ? "h-11" : "h-[52px]"}`}>
+      <div className={`${BAR} gap-3 ${desktop ? "h-11" : "h-[52px] overflow-x-auto [scrollbar-width:none]"}`}>
         {jobs}
         {extra}
         <span aria-hidden="true" className="flex-1" />

@@ -352,3 +352,10 @@ test('the style workshop fits the page in every state', async ({ app, browser })
   }
   expect(await browser.evaluate(errors)).toEqual([]);
 });
+
+test('the editor reflows to 320 pixels without a sideways scroll', async ({ app, browser }) => {
+  await browser.setViewport({ width: 320, height: 640 });
+  await app.open('/studio/demo/desk');
+  await expect.poll(() => browser.evaluate(() => document.querySelectorAll('.studio-canvas').length)).toBe(1);
+  expect(await browser.evaluate(overflow)).toBeLessThanOrEqual(0);
+});
