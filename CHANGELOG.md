@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-12-15 - Plan the dashboard visual parity restyle
+
+- Wrote the design and the implementation plan for restyling the dashboard with the block replicas of the Visual Parity repository. The operator chose to work on `design/dashboard-ui-v2`, so its behaviour fixes carry over. No product code changed.
+- Proposed one neutral dark theme with the copper accent, `app-shell-1` as the shell, Inter for text, and the removal of Cult UI and `motion`. Merged token values and contrast are in `docs/superpowers/specs/2026-12-15-dashboard-visual-parity-design.md`.
+- Checked the branch with its uncommitted audit fixes in place: 2,183 dashboard tests passed, oxlint reported 0 errors and 93 warnings, and `tsc -b` and the app build passed. The preview frame build and the Python suite were not run. The e2e MCP server did not connect.
+- Next steps: the operator answers the four decisions in the design and approves the plan, then Stage 2 (theme, primitives, shell and run detail). Push, merge, deploy and live checks keep their separate gates.
+
 ## 2026-12-11 - Rebuild dashboard surfaces and controls on Cult UI
 
 - Rebuilt the dashboard shell with a dedicated desktop rail, a shared graphite palette, and a Halo queue and run detail. Applied the same system to Studio documents, editor tools, approval and render states, the asset library, and remaining workspace routes.
