@@ -22,7 +22,7 @@ test('Story mode lists the beats of a draft', async ({ app, screen }) => {
   await expect(screen.getByRole('toolbar', /^(Story beats|Beat cerita)$/)).toBeVisible();
 });
 
-// The toolbar's Assist button only shows the panel; a suggestion needs a second press, and the
+// The Assist tab beside the Inspector only shows the panel; a suggestion needs a second press, and the
 // read-scope token would refuse that POST anyway.
 test('Assist opens for the shown beat without sending a request', async ({ app, agent, screen }) => {
   await app.open(DRAFT);

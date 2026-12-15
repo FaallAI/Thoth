@@ -18,9 +18,9 @@ test('Story reads Indonesian', async ({ app, screen }) => {
 test('Timeline reads Indonesian', async ({ app, browser, screen }) => {
   await app.open(DRAFT);
   await screen.getByRole('group', 'Mode editor').getByRole('button', 'Timeline').tap();
-  await expect(screen.getByRole('heading', 'Aset')).toBeVisible();
+  await expect(screen.getByRole('tab', 'Aset draf')).toBeVisible();
   await expect(screen.getByRole('button', 'Pratinjau Narasi · Utama')).toBeVisible();
-  const labels = await browser.evaluate(() => [...document.querySelectorAll('[aria-label="Asset library"] li button')].map((node) => node.textContent ?? ''));
+  const labels = await browser.evaluate(() => [...document.querySelectorAll('.studio-assets li button')].map((node) => node.textContent ?? ''));
   expect(labels).not.toContain('Add');
   expect(labels).not.toContain('Preview');
 });

@@ -84,7 +84,7 @@ test('1440 Timeline: this draft\'s assets list before other drafts\' uploads, ea
   await expect(screen.getByRole('region', 'Asset library')).toBeVisible();
   await expect(screen.getByRole('region', 'Asset library').getByText('Narration · Main', { visible: true })).toBeVisible();
   const rows = await browser.evaluate(() =>
-    [...document.querySelectorAll('[aria-label="Asset library"] li')].map((row) => ({
+    [...document.querySelectorAll('.studio-assets li')].map((row) => ({
       label: row.querySelector('span.font-medium')?.textContent ?? '',
       visual: Boolean(row.querySelector('svg, img, video')),
     })),
@@ -95,7 +95,7 @@ test('1440 Timeline: this draft\'s assets list before other drafts\' uploads, ea
   expect(uploads.lastIndexOf(false)).toBeLessThan(uploads.indexOf(true) === -1 ? rows.length : uploads.indexOf(true));
 });
 
-test('1024: one script button in the menu, and the side panel named Materials', async ({ app, browser, screen }) => {
+test('1024: one script button in the menu, and a panel button named Materials', async ({ app, browser, screen }) => {
   await browser.setViewport({ width: 1024, height: 820 });
   await app.open(DRAFT);
   await screen.getByLabel('Studio workspace menu').tap();
@@ -148,7 +148,7 @@ test('1440: the script panel opens from the narration chip', async ({ app, brows
   await app.open(DRAFT);
   await screen.getByText(/^Narrated · \d+ beats/).first().tap();
   await screen.getByRole('button', 'Open script').tap();
-  // The chip's menu closed itself, so Close script is one more tap away.
+  // The chip's menu closed itself, and the Script tab beside Materials is the open one.
   await expect(screen.getByRole('button', 'Safe zone')).toBeVisible();
   const lines = await browser.evaluate(() =>
     [...document.querySelectorAll('textarea')]
@@ -183,7 +183,7 @@ test('430 Timeline: the preview pane gives the player room, its clock whole', as
   await screen.getByRole('group', 'Editor mode').getByRole('button', 'Timeline').tap();
   await screen.getByRole('navigation', 'Studio panes').getByRole('button', 'Preview').tap();
   await expect(screen.getByRole('button', 'Play video')).toBeVisible();
-  const width = await browser.evaluate(() => document.querySelector('[aria-label="Studio preview"] > div')!.getBoundingClientRect().width);
+  const width = await browser.evaluate(() => document.querySelector('.studio-canvas')!.getBoundingClientRect().width);
   expect(width).toBeGreaterThan(220);
   await expect(screen.getByText(/^0:00 \/ \d+:\d\d$/, { visible: true })).toBeVisible();
   await app.screenshot('timeline-preview-430');
