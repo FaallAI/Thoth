@@ -1,13 +1,16 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
-import { Feather } from "lucide-react";
 
 import { authClient, AuthRequestError, type AuthClient } from "@/api/auth";
+import { LoadError, Skeleton } from "@/components/Feedback";
+import { Note } from "@/components/Note";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
 
+import { AuthCard } from "./AuthCard";
 import { sameSite } from "./VerifyPage";
 
 /** Every /login?error= code has fixed copy (spec 2026-10-19, section 2); others read as a failed sign-in. */
@@ -41,13 +44,15 @@ function PasswordForm({ client, next, onSignedIn }: { client: Pick<AuthClient, "
   }
 
   return (
-    <form className="grid gap-2" onSubmit={(event) => void submit(event)}>
-      {error && <p role="alert">{t(errorKey(error))}</p>}
-      <label htmlFor="sign-in-username">{t("signin.username")}</label>
-      <Input id="sign-in-username" autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} required />
-      <label htmlFor="sign-in-password">{t("signin.password")}</label>
-      <Input id="sign-in-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
-      <Button type="submit" disabled={busy}>{t("signin.submit")}</Button>
+    <form className="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
+      {error && <Note tone="error" role="alert">{t(errorKey(error))}</Note>}
+      <Field label={t("signin.username")}>
+        <Input autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} required />
+      </Field>
+      <Field label={t("signin.password")}>
+        <Input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+      </Field>
+      <Button type="submit" size="lg" loading={busy}>{t("signin.submit")}</Button>
     </form>
   );
 }
@@ -63,34 +68,39 @@ export function LoginPage({
   const [params] = useSearchParams();
   const next = params.get("next") ?? "/workflows";
   const error = params.get("error");
-  const [providers, setProviders] = useState<string[] | null>(null);
-  useEffect(() => {
-    client.providers().then(setProviders, () => setProviders([]));
-  }, [client]);
-  const links = (providers ?? []).filter((provider) => provider !== PASSWORD);
-  const password = client.password && providers?.includes(PASSWORD) ? { password: client.password } : null;
+  const [providers, setProviders] = useState<string[] | "failed" | null>(null);
+  const load = useCallback(() => void client.providers().then(setProviders, () => setProviders("failed")), [client]);
+  useEffect(load, [load]);
+  const offered = providers === "failed" ? [] : providers ?? [];
+  const links = offered.filter((provider) => provider !== PASSWORD);
+  const password = client.password && offered.includes(PASSWORD) ? { password: client.password } : null;
   return (
-    <main className="dashboard-login">
-      <div className="dashboard-login-card">
-        <p className="dashboard-brand"><Feather aria-hidden="true" /><span>Thoth</span></p>
-        <h1>{t("signin.title")}</h1>
-        {error && <p role="alert">{t(errorKey(error))}</p>}
-        {providers === null ? (
-          <p role="status">{t("common.loading")}</p>
-        ) : providers.length === 0 ? (
-          <p>{t("signin.error.not_configured")}</p>
-        ) : (
-          <>
-            {password && <PasswordForm client={password} next={next} onSignedIn={onSignedIn} />}
-            {links.map((provider) => (
-              <a key={provider} className={buttonVariants({ variant: "outline" })} href={`/auth/login/${provider}?next=${encodeURIComponent(next)}`}>
-                {LABELS[provider] ? t(LABELS[provider]) : provider}
-              </a>
-            ))}
-          </>
-        )}
-        {links.length > 0 && <p className="dashboard-login-note">{t("signin.note")}</p>}
-      </div>
-    </main>
+    <AuthCard title={t("signin.title")}>
+      {error && <Note tone="error" role="alert">{t(errorKey(error))}</Note>}
+      {providers === null ? (
+        <Skeleton rows={2} height={36} />
+      ) : providers === "failed" ? (
+        <LoadError message={t("signin.error.unavailable")} onRetry={() => { setProviders(null); load(); }} />
+      ) : providers.length === 0 ? (
+        <Note>{t("signin.error.not_configured")}</Note>
+      ) : (
+        <>
+          {password && <PasswordForm client={password} next={next} onSignedIn={onSignedIn} />}
+          {password && links.length > 0 && (
+            <div className="flex items-center gap-3 text-xs text-muted-ink before:h-px before:flex-1 before:bg-hairline after:h-px after:flex-1 after:bg-hairline"><span>{t("signin.or")}</span></div>
+          )}
+          {links.length > 0 && (
+            <div className="flex flex-col gap-2">
+              {links.map((provider) => (
+                <a key={provider} className={buttonVariants({ variant: "outline", size: "lg" })} href={`/auth/login/${provider}?next=${encodeURIComponent(next)}`}>
+                  {LABELS[provider] ? t(LABELS[provider]) : provider}
+                </a>
+              ))}
+              <p className="mt-1 text-center text-xs text-muted-ink">{t("signin.note")}</p>
+            </div>
+          )}
+        </>
+      )}
+    </AuthCard>
   );
 }

@@ -232,6 +232,7 @@ Bun.serve({
     const path = url.pathname;
     const from = new URL(request.headers.get('referer') ?? url.href);
     const state = from.searchParams.get('state');
+    if (path === '/auth/me' && state === 'unreachable') return new Response(null, { status: 503 });
     if (path === '/auth/me') return Response.json({ user_id: 'editor', display_name: 'Field editor', email: 'editor@example.com', platform_admin: true, scopes: ['read', 'write', 'admin'], workspace_id: 'demo',
       workspace: { name: 'Field newsroom' }, locale: request.headers.get('accept-language')?.startsWith('id') ? 'id' : 'en' });
     if (path === '/api/v1/projects') return Response.json({ items: [project] });

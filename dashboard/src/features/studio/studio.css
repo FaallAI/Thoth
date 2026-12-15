@@ -28,3 +28,7 @@
     animation-duration: 0.01ms;
   }
 }
+@media (prefers-reduced-motion: no-preference) {
+  #studio-region-inspector:not([hidden]) > * { animation: workspace-inspect 180ms ease-out; }
+  @keyframes workspace-inspect { from { opacity: .4; transform: translateX(8px); } to { opacity: 1; transform: translateX(0); } }
+}

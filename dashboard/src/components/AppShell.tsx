@@ -116,10 +116,10 @@ export function AppShell({
     return () => window.removeEventListener("keydown", onKey);
   }, [chrome, toggle]);
 
-  if (!chrome) return <div className="dashboard-shell min-h-dvh bg-bg">{children}</div>;
+  if (!chrome) return <div className="min-h-dvh text-[14px] bg-bg">{children}</div>;
   const sidebar = { items: NAV.filter((item) => !item.admin || me.platform_admin), me, switcher, onSignOut };
   return (
-    <div className="dashboard-shell flex h-dvh overflow-hidden bg-bg text-ink">
+    <div className="flex text-[14px] h-dvh overflow-hidden bg-bg text-ink">
       <a href="#workspace" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-raised focus:px-3 focus:py-2">
         {t("nav.skip")}
       </a>

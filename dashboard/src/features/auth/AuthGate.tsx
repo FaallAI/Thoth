@@ -1,7 +1,7 @@
-import { PlainButton } from "@/components/ui/plain";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router";
 
+import { LoadError } from "@/components/Feedback";
 import { authClient, type AuthClient, type Me } from "@/api/auth";
 import { authEvents } from "@/lib/auth-events";
 import { useLocale } from "@/lib/locale";
@@ -30,13 +30,12 @@ export function AuthGate({ client = authClient, children }: { client?: Pick<Auth
     return () => authEvents.removeEventListener("forbidden", recheck);
   }, [check]);
 
-  if (state === "loading") return <p role="status" className="dashboard-auth-status">{t("auth.checking")}</p>;
+  if (state === "loading") return <p role="status" className="grid min-h-dvh place-items-center bg-bg p-4 text-sm text-muted-ink">{t("auth.checking")}</p>;
   if (state === "unreachable") {
     return (
-      <div role="alert" className="dashboard-auth-status">
-        <p>{t("auth.unreachable")}</p>
-        <PlainButton type="button" onClick={() => void check()}>{t("common.retry")}</PlainButton>
-      </div>
+      <main className="grid min-h-dvh place-items-center bg-bg p-4">
+        <div className="w-full max-w-lg"><LoadError message={t("auth.unreachable")} onRetry={() => void check()} /></div>
+      </main>
     );
   }
   if (state === "signed_out") {
