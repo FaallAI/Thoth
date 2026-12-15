@@ -1,6 +1,11 @@
+import { Image, PanelBottom, Play } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
 import { PlainButton } from "@/components/ui/plain";
+import { useLocale } from "@/lib/locale";
+
+import { PanelHead } from "./PanelHead";
 import { formatSceneSeconds } from "./studio_time";
-import { ChevronDown, Image, PanelBottom, Play } from "lucide-react";
 
 /** The smallest scene strip shape both document versions share. */
 type SceneBoardDocument = {
@@ -22,16 +27,15 @@ type Props = {
 };
 
 export function SceneBoard({ document, selectedSceneId, onSelect, onMove, moveDisabled = false, onPreview, previewDisabled, onAdvanced }: Props) {
+  const { t } = useLocale();
   return (
-    <aside className="studio-scene-board min-h-0 min-w-0 overflow-auto border-t border-border bg-card p-3" aria-label="Scene board">
-      <div className="studio-tray-heading">
-        <h2>Scenes ({document.scenes.length})</h2>
-        <div>
-          {onMove ? <span>Reorder scenes by dragging</span> : null}
-          {onPreview ? <PlainButton type="button" onClick={onPreview} disabled={previewDisabled}>Preview changes <Play size={15} /></PlainButton> : null}
-        </div>
-      </div>
-      <ol className="flex gap-2 overflow-x-auto pb-1">
+    <aside className="studio-scene-board flex min-h-0 min-w-0 flex-col border-t border-hairline bg-surface" aria-label={t("studio.board.region")}>
+      <PanelHead title={`${t("studio.pane.scenes")} (${document.scenes.length})`}>
+        {onMove ? <span className="text-xs text-muted-ink max-md:hidden">{t("studio.board.drag")}</span> : null}
+        {onAdvanced ? <Button variant="ghost" size="sm" title={t("studio.board.advancedHint")} onClick={onAdvanced} icon={<PanelBottom aria-hidden="true" />}>{t("studio.board.advanced")}</Button> : null}
+        {onPreview ? <Button variant="outline" size="sm" onClick={onPreview} disabled={previewDisabled} icon={<Play aria-hidden="true" />}>{t("studio.board.preview")}</Button> : null}
+      </PanelHead>
+      <ol className="flex min-h-0 flex-1 gap-2 overflow-auto p-3 max-lg:flex-wrap">
         {document.scenes.map((scene, index) => {
           const clip = document.clips?.find((candidate) => candidate.clip_id === scene.clip_ids[0]);
           // The first usable heading in clip order, so a media clip first does not hide the text.
@@ -39,9 +43,9 @@ export function SceneBoard({ document, selectedSceneId, onSelect, onMove, moveDi
             .map((clipId) => document.clips?.find((candidate) => candidate.clip_id === clipId)?.heading?.trim())
             .find(Boolean);
           const selected = scene.scene_id === selectedSceneId;
-          const label = heading || `Scene ${index + 1}`;
+          const label = heading || t("studio.scene.name", { number: index + 1 });
           return (
-            <li key={scene.scene_id} className="studio-scene-item shrink-0"
+            <li key={scene.scene_id} className="studio-scene-item w-52 shrink-0"
               draggable={Boolean(onMove && !moveDisabled)}
               onDragStart={(event) => event.dataTransfer.setData("text/plain", scene.scene_id)}
               onDragOver={(event) => { if (onMove && !moveDisabled) event.preventDefault(); }}
@@ -54,26 +58,25 @@ export function SceneBoard({ document, selectedSceneId, onSelect, onMove, moveDi
                 type="button"
                 aria-pressed={selected}
                 onClick={() => onSelect(scene.scene_id)}
-                className={`w-full rounded-md border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                className={`grid w-full grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-x-3 rounded-lg border p-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-copper ${
                   selected
-                    ? "border-primary bg-primary/10 text-foreground"
-                    : "border-border bg-background/40 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+                    ? "border-copper bg-raised text-ink"
+                    : "border-hairline bg-well text-muted-ink hover:bg-raised"
                 }`}
               >
-                <span className="studio-scene-symbol" aria-hidden="true"><Image /></span>
-                <span className="studio-scene-number">{String(index + 1).padStart(2, "0")}</span>
-                <span className="block truncate text-sm font-medium text-foreground">
+                <span className="row-span-2 grid h-14 place-items-center rounded-md bg-raised text-muted-ink [&_svg]:size-4" aria-hidden="true"><Image /></span>
+                <span className="block truncate text-sm font-medium text-ink">
                   {label}
                 </span>
-                <span className="mt-1 flex items-center justify-between gap-2 text-xs">
-                  <span className="font-mono">{formatSceneSeconds(scene.duration_in_frames, document.canvas.fps)}s</span>
+                <span className="font-mono text-xs">
+                  {String(index + 1).padStart(2, "0")} · {formatSceneSeconds(scene.duration_in_frames, document.canvas.fps)}s
                 </span>
-                <span className="studio-scene-ownership sr-only">
+                <span className="sr-only">
                   {clip?.ownership === "user_edited" ? "Edited" : clip?.ownership?.replace("_", " ")}
                 </span>
               </PlainButton>
               {onMove && (
-                <span className="studio-scene-moves mt-1 flex gap-1">
+                <span className="mt-1 flex gap-1">
                   {([
                     ["earlier", -1, "←"],
                     ["later", 1, "→"],
@@ -83,10 +86,10 @@ export function SceneBoard({ document, selectedSceneId, onSelect, onMove, moveDi
                       <PlainButton
                         key={direction}
                         type="button"
-                        aria-label={`Move ${label} ${direction}`}
+                        aria-label={t(`studio.board.${direction}`, { label })}
                         disabled={moveDisabled || toIndex < 0 || toIndex >= document.scenes.length}
                         onClick={() => onMove(scene.scene_id, toIndex)}
-                        className="min-h-8 flex-1 rounded border border-border text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+                        className="h-7 flex-1 rounded-md border border-hairline text-xs text-muted-ink hover:bg-raised hover:text-ink focus-visible:outline-2 focus-visible:outline-copper disabled:opacity-40"
                       >
                         {arrow}
                       </PlainButton>
@@ -98,9 +101,6 @@ export function SceneBoard({ document, selectedSceneId, onSelect, onMove, moveDi
           );
         })}
       </ol>
-      {onAdvanced ? <PlainButton className="studio-advanced-affordance" type="button" onClick={onAdvanced}>
-        <PanelBottom size={16} /><strong>Advanced timeline</strong><span>Get finer control with a full timeline</span><ChevronDown size={15} />
-      </PlainButton> : null}
     </aside>
   );
 }

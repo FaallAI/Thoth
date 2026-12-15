@@ -102,7 +102,7 @@ export function StyleControl({
         </label>
         <PlainSelect
           id={id}
-          className="rounded-md border border-hairline bg-well px-2 py-1 text-xs text-ink focus-visible:outline-2 focus-visible:outline-copper disabled:opacity-40"
+          className="h-8 rounded-lg px-2 text-[13px] focus-visible:outline-2 focus-visible:outline-copper disabled:opacity-40"
           value={current}
           disabled={disabled || busy || !styles.length}
           onChange={(event) => {

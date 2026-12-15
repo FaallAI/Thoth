@@ -247,7 +247,7 @@ test("the library speaks Indonesian", async () => {
 
   expect(await screen.findByRole("button", { name: "Tambahkan Klip ke timeline" })).toBeDefined();
   expect(screen.getByRole("button", { name: "Pratinjau Klip" })).toBeDefined();
-  expect(screen.getByRole("heading", { name: "Aset" })).toBeDefined();
+  expect(screen.getByRole("region", { name: "Pustaka aset draft" })).toBeDefined();
 });
 
 // Found by the e2e audit: an older draft's own assets sat two "Load more" presses behind newer ones.

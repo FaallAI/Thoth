@@ -86,8 +86,8 @@ export function CaptionTextInspector({ document, selectedSceneId, onOperation, d
   };
 
   return (
-    <section aria-label={t("studio.caption.title")} className={`${compact ? "studio-caption-summary" : ""} border-l border-t border-border bg-card/60 p-4`}>
-      <h2 className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">{t("studio.caption.title")}</h2>
+    <section aria-label={t("studio.caption.title")} className={`${compact ? "studio-caption-summary" : "p-4"}`}>
+      <h2 className="text-sm font-semibold text-ink">{t("studio.caption.title")}</h2>
       {refusal ? (
         <p role="alert" className="mt-3 text-xs text-destructive">
           {refusal}

@@ -6,7 +6,7 @@ import { useLocale } from "@/lib/locale";
 import { ReplaceMediaDialog } from "./ReplaceMediaDialog";
 
 type Panel = "details" | "replace" | "adjust";
-/** The dialog's class in pen-studio.css. */
+/** The dialog's class in studio.css. */
 const PANEL_CLASS: Record<Panel, string> = { details: "media", replace: "replace", adjust: "adjust" };
 
 /**

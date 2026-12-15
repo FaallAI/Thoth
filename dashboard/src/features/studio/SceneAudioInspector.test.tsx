@@ -1,7 +1,9 @@
 /// <reference types="bun-types" />
 
 import { afterEach, expect, mock, test } from "bun:test";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+
+import { render } from "@/test-render";
 import type { EditDocumentOperation, EditDocumentV2, EditorAsset } from "@/api/control-plane";
 import { SceneAudioInspector } from "./SceneAudioInspector";
 import { typedTimelineDocument } from "./timeline-test-fixtures";

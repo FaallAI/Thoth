@@ -64,7 +64,7 @@ export function PreviewControls({ player, frame, durationInFrames, fps, playing,
   };
 
   return (
-    // Not a div: pen-studio.css dissolves any div holding the Player's own Play button.
+    // Not a div: studio.css dissolves any div holding the Player's own Play button.
     <footer className="studio-preview-bar">
       <span>
         {formatTimecode(frame, fps)} / {formatTimecode(durationInFrames, fps)}

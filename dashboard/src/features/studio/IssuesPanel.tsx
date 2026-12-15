@@ -85,7 +85,7 @@ export function IssuesBar({ document: doc, selectedIssueId, mode, dispatch, labe
         <div className={`absolute bottom-full z-30 overflow-auto rounded-t-[10px] border border-hairline bg-raised p-2 shadow-xl ${inline ? "right-0 max-h-56 w-96 max-w-[80vw]" : "left-0 max-h-[50vh] w-full max-w-md"}`}>
           {lanes.map(({ track, issues: laneIssues }) => (
             <section key={track.track_id} role="group" aria-label={laneName(t, track)} className="mb-2 last:mb-0">
-              <h3 className="px-2 py-1 font-mono text-[0.7rem] text-muted-ink">
+              <h3 className="px-2 py-1 font-mono text-xs text-muted-ink">
                 {laneName(t, track)} <span className="text-faint">{laneIssues.length}</span>
               </h3>
               <ul className="space-y-1">

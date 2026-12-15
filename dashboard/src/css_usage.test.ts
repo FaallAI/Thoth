@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-const SHEETS = ["pen-studio.css", "features/studio/studio.css"];
+const SHEETS = ["features/studio/studio.css"];
 
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

@@ -567,7 +567,7 @@ function RenderSurface({
     RUNNING_STATUSES.has(job.status)
       ? t("studio.render.heading.running", { revision: job.document_revision })
       : t(`studio.render.heading.${job.status as "completed" | "failed" | "cancelled"}`, { revision: job.document_revision });
-  const card = "rounded-[10px] bg-surface p-6";
+  const card = "rounded-xl border border-hairline bg-surface p-5";
   const check = (ok: boolean, label: string, detail: string | null, extra?: ReactNode) => (
     <li className="flex gap-3 border-b border-hairline py-3 last:border-0">
       {ok ? (
@@ -576,7 +576,7 @@ function RenderSurface({
         <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-status-failed" />
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p className="text-[15px] text-ink">{label}</p>
+        <p className="text-sm text-ink">{label}</p>
         {ok ? <p className="text-[13px] text-muted-ink">{t("studio.render.check.passed")}</p> : detail ? <p className="text-[13px] text-muted-ink">{detail}</p> : null}
         {extra}
       </div>
@@ -591,7 +591,7 @@ function RenderSurface({
     >
       <section aria-labelledby={readinessId} className={cn(card, "flex flex-col gap-4 self-start")}>
         <header>
-          <h2 id={readinessId} className="text-lg font-semibold">
+          <h2 id={readinessId} className="text-base font-semibold">
             {t("studio.render.readiness")}
           </h2>
           <p className="mt-1 text-sm text-muted-ink">{documentTitle ?? t("studio.render.readinessIntro", { revision: documentRevision })}</p>
@@ -603,7 +603,7 @@ function RenderSurface({
             t("studio.render.check.media"),
             null,
             importBlock ? (
-              <div role="status" aria-label="Source import" className="mt-1 flex flex-col gap-2 text-sm">
+              <div role="status" aria-label={t("studio.render.sourceImport")} className="mt-1 flex flex-col gap-2 text-sm">
                 <p className="text-status-failed">
                   {importBlock === "import_unresolved"
                     ? plural("studio.render.resolveCount", unresolved.length)
@@ -689,7 +689,7 @@ function RenderSurface({
           </a>
         ) : null}
         {!monitorOnly && confirmCreate ? (
-          <div role="group" aria-labelledby={confirmTitleId} className="flex flex-col gap-3 rounded-[10px] border border-hairline bg-raised p-4 text-sm">
+          <div role="group" aria-labelledby={confirmTitleId} className="flex flex-col gap-3 rounded-lg border border-hairline bg-raised p-4 text-sm">
             <h3 id={confirmTitleId} className="font-semibold">
               {t("studio.render.confirm.title")}
             </h3>
@@ -724,7 +724,7 @@ function RenderSurface({
         {selected ? (
           <div className="flex flex-col gap-4" aria-label={t("studio.render.current")}>
             <header className="flex flex-wrap items-center gap-3">
-              <h2 className="text-lg font-semibold">{heading(selected)}</h2>
+              <h2 className="text-base font-semibold">{heading(selected)}</h2>
               <span role="status">
                 <Badge tone={running ? "running" : selected.status === "failed" ? "failed" : selected.status === "completed" ? "done" : "neutral"} dot={running ? "live" : undefined}>
                   {statusLabel(selected.status)}
@@ -787,7 +787,7 @@ function RenderSurface({
               <div
                 role="group"
                 aria-label={t("studio.render.delete")}
-                className="flex flex-col gap-3 rounded-[10px] bg-status-failed/10 p-4 text-sm"
+                className="flex flex-col gap-3 rounded-lg bg-status-failed/10 p-4 text-sm"
               >
                 <p>{t("studio.render.cleanup.note")}</p>
                 <div className="flex gap-2">
@@ -807,7 +807,7 @@ function RenderSurface({
             ) : null}
           </div>
         ) : (
-          <div className="flex flex-col items-center gap-2 rounded-[10px] bg-surface px-6 py-12 text-center">
+          <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-hairline px-6 py-12 text-center">
             <Film aria-hidden="true" className="size-6 text-faint" />
             <p className="font-medium">{t("studio.render.noActive")}</p>
             <p className="text-sm text-muted-ink">{t(monitorOnly ? "studio.render.noActiveMonitorHint" : "studio.render.noActiveHint")}</p>
@@ -815,11 +815,11 @@ function RenderSurface({
         )}
 
         <section aria-labelledby={outputsId} className="flex flex-col gap-2">
-          <h3 id={outputsId} className="text-[13px] font-semibold tracking-[0.06em] text-muted-ink uppercase">
+          <h3 id={outputsId} className="text-sm font-semibold text-ink">
             {t("studio.render.outputs")}
           </h3>
           {!state.history.length ? <p className="text-sm text-muted-ink">{t("studio.render.noOutputs")}</p> : null}
-          <ol className="flex flex-col divide-y divide-hairline" aria-label={t("studio.render.history")}>
+          <ol className="flex flex-col divide-y divide-hairline overflow-hidden rounded-xl border border-hairline bg-surface empty:hidden" aria-label={t("studio.render.history")}>
             {state.history.map((entry) => {
               const output = entry.status === "completed" ? entry.output : null;
               return (
@@ -827,8 +827,8 @@ function RenderSurface({
                   <PlainButton
                     type="button"
                     className={cn(
-                      "flex w-full items-center gap-3 rounded-md px-2 py-3 text-left transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-copper",
-                      entry.render_job_id === state.selectedJobId && "bg-surface",
+                      "flex w-full items-center gap-3 px-3 py-3 text-left transition-colors hover:bg-raised/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-copper",
+                      entry.render_job_id === state.selectedJobId && "bg-raised/50",
                     )}
                     aria-label={t("studio.render.historyItem", { when: entry.created_at, status: statusLabel(entry.status) })}
                     aria-current={entry.render_job_id === state.selectedJobId}
@@ -842,7 +842,7 @@ function RenderSurface({
                       )}
                     </span>
                     <span className="flex min-w-0 flex-col">
-                      <span className="truncate text-[15px] text-ink">
+                      <span className="truncate text-sm text-ink">
                         {output
                           ? t("studio.render.rowOutput", { revision: entry.document_revision, width: output.width, height: output.height })
                           : t("studio.render.rowTitle", { revision: entry.document_revision, status: statusLabel(entry.status) })}

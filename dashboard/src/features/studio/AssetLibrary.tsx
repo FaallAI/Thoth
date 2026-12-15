@@ -48,7 +48,7 @@ function mergeById(current: EditorAsset[], page: EditorAsset[]): EditorAsset[] {
 }
 
 const action =
-  "rounded border border-border px-2 py-0.5 text-[0.7rem] transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40";
+  "rounded-md border border-hairline px-2 py-0.5 text-xs transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40";
 
 export function AssetLibrary({
   client,
@@ -149,10 +149,7 @@ export function AssetLibrary({
     .filter((row) => (filter === "all" || row.asset.kind === filter) && (!needle || row.name.toLowerCase().includes(needle)));
 
   return (
-    <section className="min-h-0 overflow-auto border-r border-border bg-card/60 p-3" aria-label="Asset library">
-      <h2 className="mb-2 font-mono text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-        {t("studio.assets.title")}
-      </h2>
+    <section className="studio-assets min-h-0 overflow-auto p-3" aria-label={t("studio.assets.region")}>
       {upload && onAdd ? (
         <div className="mb-2 space-y-1">
           <label className={`${action} inline-block cursor-pointer focus-within:ring-2 focus-within:ring-ring`}>
@@ -181,7 +178,7 @@ export function AssetLibrary({
           type="search"
           aria-label={t("studio.assets.search")}
           placeholder={t("studio.assets.search")}
-          className="w-full rounded border border-border bg-background/40 px-2 py-1 text-xs"
+          className="h-8 w-full rounded-lg px-2.5 text-sm"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
@@ -190,7 +187,7 @@ export function AssetLibrary({
             <PlainButton
               key={value}
               type="button"
-              className={`${action} ${filter === value ? "bg-accent" : ""}`}
+              className={`${action} ${filter === value ? "bg-raised text-ink" : "text-muted-ink"}`}
               aria-pressed={filter === value}
               onClick={() => setFilter(value)}
             >
@@ -216,7 +213,7 @@ export function AssetLibrary({
             {shown.map(({ asset, detail, name }) => (
               <li
                 key={asset.asset_id}
-                className={`flex gap-2 rounded border border-border bg-background/40 p-2 text-xs ${onAdd ? "cursor-grab" : ""}`}
+                className={`flex gap-2 rounded-lg border border-hairline bg-well p-2 text-xs ${onAdd ? "cursor-grab" : ""}`}
                 draggable={Boolean(onAdd)}
                 onDragStart={(event) => {
                   event.dataTransfer.setData(ASSET_DRAG_TYPE, asset.asset_id);

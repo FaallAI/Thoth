@@ -1,4 +1,4 @@
-import { PlainButton } from "@/components/ui/plain";
+import { Button } from "@/components/ui/button";
 // The narration's status in Studio's header (spec 2026-11-01, Studio shell v2, goal 2): it says
 // where the narration stands and what can be done next, instead of a button that looks dead.
 import type { MessageKey } from "@/lib/i18n";
@@ -34,9 +34,6 @@ type Props = {
 export function narrationAttention(state: NarrationState | null, viewport: StudioViewport): boolean {
   return viewport !== "full_desktop" && state?.status === "completed" && (state.stale_beats ?? []).length > 0;
 }
-
-const action =
-  "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] text-ink hover:bg-surface focus-visible:outline-2 focus-visible:outline-copper disabled:cursor-not-allowed disabled:opacity-40";
 
 /** How long one beat's re-voice may run before the loop gives up. */
 const REVOICE_WAIT_MS = 10 * 60 * 1000;
@@ -176,42 +173,42 @@ export function NarrationStatus({ client, projectId, documentId, state, variant,
       ) : null}
       {state?.status === "cancelled" ? <p className="px-2 text-xs text-muted-ink">{t("studio.narration.cancelled")}</p> : null}
       {summary === null ? (
-        <PlainButton type="button" className="self-start rounded-md bg-copper px-3 py-1.5 text-[13px] font-medium text-bg disabled:opacity-40" disabled={busy} onClick={create}>
+        <Button type="button" size="sm" className="self-start" disabled={busy} onClick={create}>
           {t("studio.narration.create")}
-        </PlainButton>
+        </Button>
       ) : null}
       {state?.status === "awaiting_approval" && !scriptOpen ? (
-        <PlainButton type="button" className={action} onClick={(event) => toggleScript(event, onOpenScript)}>
+        <Button type="button" variant="ghost" size="sm" className="w-full justify-start" onClick={(event) => toggleScript(event, onOpenScript)}>
           {t("studio.narration.readyToApprove")}
-        </PlainButton>
+        </Button>
       ) : null}
       {state?.status === "completed" ? (
         <>
           {stale.length && confirmingRevoice && state ? (
             <RevoiceConfirm state={state} beats={stale} busy={busy} onConfirm={revoiceChanged} onCancel={() => setConfirmingRevoice(false)} />
           ) : stale.length ? (
-            <PlainButton type="button" className={action} disabled={busy} onClick={() => setConfirmingRevoice(true)}>
+            <Button type="button" variant="ghost" size="sm" className="w-full justify-start" disabled={busy} onClick={() => setConfirmingRevoice(true)}>
               {t("studio.narration.revoiceChanged", { count: stale.length })}
-            </PlainButton>
+            </Button>
           ) : null}
           {confirming ? (
             <div className="flex flex-col gap-2 rounded-md bg-surface p-2 text-xs text-muted-ink">
               <p>{t("studio.narration.restartWarning")}</p>
-              <PlainButton type="button" className="self-start rounded-md bg-copper px-3 py-1 text-[13px] text-bg" disabled={busy} onClick={recreate}>
+              <Button type="button" size="sm" className="self-start" disabled={busy} onClick={recreate}>
                 {t("studio.narration.restartConfirm")}
-              </PlainButton>
+              </Button>
             </div>
           ) : (
-            <PlainButton type="button" className={action} disabled={busy} onClick={() => setConfirming(true)}>
+            <Button type="button" variant="ghost" size="sm" className="w-full justify-start" disabled={busy} onClick={() => setConfirming(true)}>
               {t("studio.narration.restartMenu")}
-            </PlainButton>
+            </Button>
           )}
         </>
       ) : null}
       {state && (scriptOpen || state.status !== "awaiting_approval") ? (
-        <PlainButton type="button" className={action} onClick={(event) => toggleScript(event, scriptOpen ? onCloseScript : onOpenScript)}>
+        <Button type="button" variant="ghost" size="sm" className="w-full justify-start" onClick={(event) => toggleScript(event, scriptOpen ? onCloseScript : onOpenScript)}>
           {t(scriptOpen ? "studio.narration.closeScript" : "studio.narration.openScript")}
-        </PlainButton>
+        </Button>
       ) : null}
       {problem ? (
         <p role="status" className="px-2 text-xs text-status-failed">
@@ -226,12 +223,12 @@ export function NarrationStatus({ client, projectId, documentId, state, variant,
   const label = summary ?? t("studio.narration.stopped");
   return (
     <details className="relative shrink-0">
-      <summary className="inline-flex h-9 cursor-pointer list-none items-center gap-2 rounded-md border border-hairline px-3 text-[13px] text-ink hover:bg-surface focus-visible:outline-2 focus-visible:outline-copper [&::-webkit-details-marker]:hidden">
+      <summary className="inline-flex h-8 cursor-pointer list-none items-center gap-2 rounded-lg border border-hairline px-3 text-[13px] text-ink hover:bg-surface focus-visible:outline-2 focus-visible:outline-copper [&::-webkit-details-marker]:hidden">
         <Mic aria-hidden="true" size={14} className={summary === null ? "text-status-failed" : stale.length ? "text-status-waiting" : "text-status-done"} />
         {label}
         {stale.length ? <span aria-hidden="true" className="size-1.5 rounded-full bg-status-waiting" /> : null}
       </summary>
-      <div className="absolute top-11 right-0 z-40 w-72 rounded-[10px] border border-hairline bg-raised p-2 shadow-xl">{block}</div>
+      <div className="absolute top-full right-0 mt-2 z-40 w-72 rounded-[10px] border border-hairline bg-popover p-2 shadow-xl">{block}</div>
     </details>
   );
 }

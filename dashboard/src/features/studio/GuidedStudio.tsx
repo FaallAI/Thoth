@@ -1,6 +1,7 @@
+import { Button } from "@/components/ui/button";
 import { PlainButton, PlainInput } from "@/components/ui/plain";
-import { useEffect, useId, useMemo, useReducer, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
-import { Redo2, Sparkles, Undo2 } from "lucide-react";
+import { useEffect, useId, useMemo, useReducer, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { PanelBottom, PanelLeft, PanelRight, Redo2, Sparkles, Undo2 } from "lucide-react";
 
 import type {
   AssetGlance,
@@ -62,11 +63,11 @@ import { MaterialsPanel } from "./story/MaterialsPanel";
 import { NarrationChecking, NarrationStatus, narrationAttention } from "./script/NarrationStatus";
 import { ScriptPanel } from "./script/ScriptPanel";
 import { LibraryPanel } from "./LibraryPanel";
+import { PanelHead, PanelTabs } from "./PanelHead";
 import { adoptNarratedRevision, isNarrationActive, useNarration } from "./script/useNarration";
 import { SafeZoneOverlay } from "./story/SafeZone";
 import { ROLE_BEAT, beatOfClip, computeBeats, type BeatId } from "./story/story_beats";
 import { BEAT_ROLE, addHook, addMaterialToBeat, addOutro, creditLine } from "./story/story_edits";
-import "./studio.css";
 
 // ponytail: assumes the deployed five-minute THOTH_EDITOR_PREVIEW_TTL_SECONDS; read `expires_at` if it drops.
 const PREVIEW_RENEW_MS = 180_000;
@@ -126,7 +127,7 @@ type Props = {
 };
 
 const toolbarButton =
-  "rounded-md border border-border px-3 py-1.5 text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40";
+  "inline-flex h-8 items-center rounded-lg border border-hairline px-3 text-sm font-medium transition-colors hover:bg-raised focus-visible:outline-2 focus-visible:outline-copper disabled:cursor-not-allowed disabled:opacity-40";
 
 function Editor({ client, projectId, documentId, documentTitle, projectName, workspaceControls, onBack, onResolveImports, document }: Props & { document: EditDocument }) {
   const { t } = useLocale();
@@ -152,12 +153,12 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
   }, [state.playing]);
   const [placedNotice, setPlacedNotice] = useState<string | null>(null);
   const collapsible = viewport === "compact_desktop";
-  const sceneRegionOpen = !collapsible || sceneBoardOpen;
-  const inspectorRegionOpen = !collapsible || inspectorOpen;
+  const sceneRegionOpen = sceneBoardOpen;
+  const inspectorRegionOpen = inspectorOpen;
   const sceneWidthId = useId();
   const inspectorWidthId = useId();
   const [sceneBoardWidth, setSceneBoardWidth] = useState(14);
-  const [inspectorWidth, setInspectorWidth] = useState(22.25);
+  const [inspectorWidth, setInspectorWidth] = useState(20);
   const selectedScene = state.draft.scenes.find((scene) => scene.scene_id === state.selectedSceneId);
   const timeline = isTimelineDocument(state.draft) ? state.draft : undefined;
   const clipAssetIds = (timeline?.clips ?? []).flatMap((clip) => ("asset_id" in clip && clip.asset_id ? [clip.asset_id] : []));
@@ -180,15 +181,10 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
   const [materialsRead, setMaterialsRead] = useState(false);
   const [commentFocusRequest, setCommentFocusRequest] = useState(0);
   const [assistOn, setAssistOn] = useState(false);
-  const toggleAssist = (event: MouseEvent<HTMLButtonElement>) => {
-    event.currentTarget.closest("details")?.removeAttribute("open");
-    setAssistOn((on) => !on);
-  };
   const [refusalsSeen, setRefusalsSeen] = useState(0);
   const selectedClip = sceneTextClip(state.draft, selectedScene);
   const [previewSources, setPreviewSources] = useState<PreviewSources>({});
   const upgradeReasonId = useId();
-  const modeGroupId = useId();
   // The Player lives in state, so replacing it re-binds the timeline listeners.
   const [attachedPlayer, setAttachedPlayer] = useState<PlayerTimelineRef | null>(null);
   const [playerFullscreen, setPlayerFullscreen] = useState(false);
@@ -225,7 +221,7 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
         "--inspector-width": `${inspectorWidth}rem`,
         gridTemplateRows: wideTimeline
           ? timelineRows(timelineHeight)
-          : stripLayout ? "minmax(0,1fr) 228px" : story && editing ? "minmax(0,1fr) auto" : undefined,
+          : stripLayout ? "minmax(0,1fr) 11.5rem" : story && editing ? "minmax(0,1fr) auto" : "minmax(0,1fr)",
         gridTemplateColumns: [
           editing && sceneRegionOpen && !stripLayout && (story ? "18rem" : "var(--scene-board-width)"),
           "minmax(0,1fr)",
@@ -771,9 +767,19 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
     conflict: "bg-status-failed",
     offline: "bg-status-idle",
   };
-  const banner = "flex flex-wrap items-center gap-3 border-b border-hairline px-4 py-2 text-sm";
+  const banner = "flex shrink-0 flex-wrap items-center gap-3 border-b border-hairline px-4 py-2 text-sm";
+  // Two icon buttons that share one outline: undo and redo, the left and the right panel.
+  const joined = "flex shrink-0 divide-x divide-hairline overflow-hidden rounded-lg border border-hairline";
   const iconButton =
-    "grid size-9 place-items-center rounded-md text-muted-ink hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-copper disabled:cursor-not-allowed disabled:opacity-40";
+    "grid h-[30px] w-8 place-items-center text-muted-ink hover:bg-raised hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-copper disabled:cursor-not-allowed disabled:opacity-40";
+  const modeGroup = "flex shrink-0 gap-0.5 rounded-lg bg-muted p-[3px]";
+  const modeButton =
+    "h-[26px] rounded-md border border-transparent px-2.5 text-[13px] font-medium text-muted-ink hover:text-ink focus-visible:outline-2 focus-visible:outline-copper disabled:text-faint aria-[pressed=true]:border-hairline aria-[pressed=true]:bg-ink/10 aria-[pressed=true]:text-ink";
+  const leftPanel = t(story ? "studio.editor.materialsPanel" : advanced ? "studio.editor.assetsPanel" : "studio.editor.scenePanel");
+  const LeftIcon = stripLayout ? PanelBottom : PanelLeft;
+  // Script and Assist are the second tabs of the two side panels (visual parity §13.2).
+  const script = Boolean(story && showScript && narration && narrationClient);
+  const assisting = Boolean(story && shownBeat && assistOn && askAssist);
 
   const issuesBar = (inline: boolean) =>
     timeline ? (
@@ -788,7 +794,7 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
     ) : null;
 
   return (
-    <section className={`studio-shell pen-studio studio-job-${job} ${advanced ? "studio-advanced" : "studio-simple"}${wideTimeline ? " studio-wide-timeline" : ""}${playerBar ? " studio-player-bar" : ""}${story ? " studio-story" : ""} flex min-h-0 min-w-0 flex-1 flex-col bg-background text-foreground`} aria-label="Guided Studio">
+    <section className={`studio-shell studio-job-${job} ${advanced ? "studio-advanced" : ""}${wideTimeline ? " studio-wide-timeline" : ""} flex min-h-0 min-w-0 flex-1 flex-col bg-background text-foreground`} aria-label={t("studio.region")}>
       <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       {/* DESIGN §13: back to the documents, the title, the destinations, and where saving stands. */}
       <StudioHeader
@@ -800,12 +806,12 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
         mode={
           <>
         {timeline ? (
-          <div role="group" aria-label={t("studio.editor.mode")} id={modeGroupId} className="flex rounded-md bg-well p-0.5">
+          <div role="group" aria-label={t("studio.editor.mode")} className={modeGroup}>
             {(["simple", "advanced"] as const).map((mode) => (
               <PlainButton
                 key={mode}
                 type="button"
-                className="rounded px-2.5 py-1 text-[13px] text-muted-ink aria-[pressed=true]:bg-raised aria-[pressed=true]:text-ink focus-visible:outline-2 focus-visible:outline-copper"
+                className={modeButton}
                 aria-pressed={state.mode === mode}
                 onClick={() => dispatch({ type: "set_editor_mode", mode })}
               >
@@ -815,21 +821,49 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
           </div>
         ) : null}
         {!compact && !timeline ? (
-          <div className="flex rounded-md bg-well p-0.5" role="group" aria-label={t("studio.editor.mode")}>
-            <PlainButton type="button" aria-pressed="true" className="rounded bg-raised px-2.5 py-1 text-[13px] text-ink">
+          <div className={modeGroup} role="group" aria-label={t("studio.editor.mode")}>
+            <PlainButton type="button" aria-pressed="true" className={modeButton}>
               {t("studio.editor.story")}
             </PlainButton>
             <PlainButton
               type="button"
               disabled
               title={t("studio.editor.advancedDisabled")}
-              className="rounded px-2.5 py-1 text-[13px] text-faint"
+              className={modeButton}
             >
               {t("studio.editor.timeline")}
             </PlainButton>
           </div>
         ) : null}
           </>
+        }
+        view={
+          compact || !editing ? null : (
+            <div role="group" aria-label={t("studio.editor.layout")} className={joined}>
+              <PlainButton
+                type="button"
+                className={`${iconButton} aria-expanded:bg-raised aria-expanded:text-ink`}
+                aria-label={leftPanel}
+                title={leftPanel}
+                aria-expanded={sceneBoardOpen}
+                aria-controls="studio-region-scenes"
+                onClick={() => setSceneBoardOpen((open) => !open)}
+              >
+                <LeftIcon aria-hidden="true" size={16} />
+              </PlainButton>
+              <PlainButton
+                type="button"
+                className={`${iconButton} aria-expanded:bg-raised aria-expanded:text-ink`}
+                aria-label={t("studio.editor.inspectorPanel")}
+                title={t("studio.editor.inspectorPanel")}
+                aria-expanded={inspectorOpen}
+                aria-controls="studio-region-inspector"
+                onClick={() => setInspectorOpen((open) => !open)}
+              >
+                <PanelRight aria-hidden="true" size={16} />
+              </PlainButton>
+            </div>
+          )
         }
         extra={
           <>
@@ -841,10 +875,11 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
         history={
           <>
         {viewport === "phone" ? null : (
-        <div className="flex items-center gap-0.5">
+        <div className={joined}>
           <PlainButton
             type="button"
             className={iconButton}
+            title={t("studio.editor.undo")}
             aria-label={t("studio.editor.undo")}
             disabled={undoDisabled}
             onClick={undo}
@@ -854,6 +889,7 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
           <PlainButton
             type="button"
             className={iconButton}
+            title={t("studio.editor.redo")}
             aria-label={t("studio.editor.redo")}
             disabled={redoDisabled}
             onClick={redo}
@@ -866,9 +902,9 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
         }
         save={
           <>
-          <span aria-hidden="true" className={`size-2 rounded-full ${saveDot[state.saveStatus]}`} />
+          <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${saveDot[state.saveStatus]}`} />
           {/* The document's own project, which the global project switcher may no longer show. */}
-          <span aria-live="polite">{t(`studio.editor.status.${state.saveStatus}`)}</span>
+          <span aria-live="polite" className="min-w-0 truncate">{t(`studio.editor.status.${state.saveStatus}`)}</span>
           <span aria-hidden="true" className="font-mono text-faint max-md:hidden">
             · {t("studio.editor.rev", { revision: base.revision })}
           </span>
@@ -876,13 +912,10 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
           </>
         }
         primary={
-        <PlainButton
-          type="button"
-          onClick={requestReview}
-          className="h-9 rounded-md border border-hairline px-3 text-[13px] text-ink hover:bg-surface focus-visible:outline-2 focus-visible:outline-copper"
-        >
+        // Review and Render have their own primary action.
+        <Button variant={editing ? "default" : "outline"} onClick={requestReview}>
           {t("studio.editor.requestReview")}
-        </PlainButton>
+        </Button>
         }
         narration={
           <>
@@ -925,31 +958,6 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
         menuAttention={narrationAttention(narration, viewport)}
         menu={
           <>
-            {story && timeline && narrationClient ? (
-              <div className="flex flex-wrap gap-2 border-b border-hairline pb-3">
-            {story && askAssist ? (
-              <PlainButton
-                type="button"
-                aria-haspopup="dialog"
-                aria-expanded={assistOn}
-                onClick={toggleAssist}
-                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-studio-ai/60 px-3 text-[13px] text-studio-ai focus-visible:outline-2 focus-visible:outline-copper"
-              >
-                <Sparkles aria-hidden="true" size={14} /> {t("studio.assist.toggle")}
-              </PlainButton>
-            ) : null}
-              </div>
-            ) : story && askAssist ? (
-              <PlainButton
-                type="button"
-                aria-haspopup="dialog"
-                aria-expanded={assistOn}
-                onClick={toggleAssist}
-                className="inline-flex h-9 items-center gap-1.5 self-start rounded-md border border-studio-ai/60 px-3 text-[13px] text-studio-ai focus-visible:outline-2 focus-visible:outline-copper"
-              >
-                <Sparkles aria-hidden="true" size={14} /> {t("studio.assist.toggle")}
-              </PlainButton>
-            ) : null}
             <span className="text-muted-ink">{t("studio.editor.project", { name: projectName ?? base.project_id })}</span>
             {workspaceControls ?? <p className="text-muted-ink">{t("studio.editor.noSwitch")}</p>}
             <PlainButton
@@ -1002,17 +1010,7 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
               </div>
             ) : null}
             {compact || !editing ? null : (
-              <div className="flex flex-col gap-2 text-xs text-muted-ink" aria-label={t("studio.editor.layout")}>
-                {collapsible ? (
-                  <div className="flex flex-wrap gap-2">
-                    <PlainButton type="button" className={toolbarButton} aria-expanded={sceneBoardOpen} aria-controls="studio-region-scenes" onClick={() => setSceneBoardOpen((open) => !open)}>
-                      {t(story ? "studio.editor.materialsPanel" : advanced ? "studio.editor.assetsPanel" : "studio.editor.scenePanel")}
-                    </PlainButton>
-                    <PlainButton type="button" className={toolbarButton} aria-expanded={inspectorOpen} aria-controls="studio-region-inspector" onClick={() => setInspectorOpen((open) => !open)}>
-                      {t("studio.editor.inspectorPanel")}
-                    </PlainButton>
-                  </div>
-                ) : null}
+              <div className="flex flex-col gap-2 text-xs text-muted-ink">
                 {sceneRegionOpen && !stripLayout && !story ? (
                   <>
                     <label htmlFor={sceneWidthId}>{t("studio.editor.sceneWidth")}</label>
@@ -1124,9 +1122,9 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
                     { id: "controls", label: t("studio.pane.inspector") },
                   ]
                 : [
-                    { id: "scenes", label: "Scenes" },
-                    { id: "preview", label: "Preview" },
-                    { id: "controls", label: "Controls" },
+                    { id: "scenes", label: t("studio.pane.scenes") },
+                    { id: "preview", label: t("studio.pane.preview") },
+                    { id: "controls", label: t("studio.pane.controls") },
                   ]
           }
           selected={editPane}
@@ -1137,30 +1135,43 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
       <div id="studio-panel-scenes" className="flex min-h-0 flex-1 flex-col">
         <div
           ref={workstation}
-          aria-label="Guided editing workstation"
+          aria-label={t("studio.workstation")}
           // Render shows nothing from the workstation, so it yields the space.
           hidden={job === "render"}
           style={workstationStyle}
-          className={`grid min-h-0 flex-1 ${compact ? "grid-cols-1 overflow-auto" : "overflow-hidden"}`}
+          className={`studio-workstation grid min-h-0 flex-1 ${compact ? "grid-cols-1 overflow-auto" : "overflow-hidden"}`}
         >
           <div
             id="studio-region-scenes"
-            className={stripLayout ? "col-span-2 col-start-1 row-start-2 min-w-0" : "contents"}
+            className={stripLayout ? "col-span-full col-start-1 row-start-2 min-w-0 [&>aside]:h-full" : "contents"}
             hidden={!editing || (compact ? editPane !== "scenes" : !sceneRegionOpen)}
           >
-            {story && timeline && showScript && narration && narrationClient ? (
+            {story && timeline ? (
+              <div className="flex min-h-0 min-w-0 flex-col bg-surface lg:border-r lg:border-hairline">
+              <PanelHead
+                title={
+                  narration && narrationClient ? (
+                    <PanelTabs
+                      label={t("studio.editor.leftTabs")}
+                      items={[{ id: "materials", label: t("studio.materials.title") }, { id: "script", label: t("studio.narration.script") }]}
+                      selected={script ? "script" : "materials"}
+                      onSelect={(tab) => setShowScript(tab === "script")}
+                    />
+                  ) : t("studio.materials.title")
+                }
+              />
+              {script && narration && narrationClient ? (
               // The panel scrolls its own beats, so its decision stays above the beat strip.
-              <div className="min-h-0 overflow-hidden">
+              <div className="min-h-0 flex-1 overflow-hidden">
                 <ScriptPanel
                   client={narrationClient}
                   projectId={projectId}
                   documentId={documentId}
                   state={narration}
                   onChange={setNarration}
-                  onClose={() => setShowScript(false)}
                 />
               </div>
-            ) : story && timeline ? (
+              ) : (
               <MaterialsPanel
                 materials={materials}
                 uploads={Object.values(state.assets)}
@@ -1171,27 +1182,21 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
                 onAddToOpenBeat={(itemId) => shownBeat && void dropMaterial(shownBeat.id, itemId)}
                 onShowUse={playFrom}
               />
+              )}
+              </div>
             ) : advanced ? (
               assetClient ? (
                 // One workstation cell: tabs switch it between the draft's assets and the workspace
                 // library, so each list gets the full height. Both stay mounted, keeping their state.
-                <div data-asset-column className="flex min-h-0 flex-col">
-                {client.listLibrary && client.addLibraryItemToProject ? (
-                  <div role="tablist" className="flex shrink-0 gap-1 border-r border-border bg-card/60 px-3 pt-2">
-                    {(["draft", "library"] as const).map((tab) => (
-                      <PlainButton
-                        key={tab}
-                        type="button"
-                        role="tab"
-                        aria-selected={assetTab === tab}
-                        className={`min-h-7 rounded px-2 py-0.5 text-xs ${assetTab === tab ? "bg-raised text-ink" : "text-muted-ink"}`}
-                        onClick={() => setAssetTab(tab)}
-                      >
-                        {t(tab === "draft" ? "library.tabDraft" : "library.title")}
-                      </PlainButton>
-                    ))}
-                  </div>
-                ) : null}
+                <div data-asset-column className="flex min-h-0 min-w-0 flex-col bg-surface lg:border-r lg:border-hairline">
+                <PanelHead title={client.listLibrary && client.addLibraryItemToProject ? (
+                  <PanelTabs
+                    label={t("studio.editor.assetsPanel")}
+                    items={[{ id: "draft", label: t("library.tabDraft") }, { id: "library", label: t("library.title") }]}
+                    selected={assetTab}
+                    onSelect={setAssetTab}
+                  />
+                ) : t("studio.assets.title")} />
                 <div className="flex min-h-0 flex-1 flex-col [&>section]:flex-1" hidden={assetTab !== "draft"}>
                 <AssetLibrary
                   client={assetClient}
@@ -1214,7 +1219,7 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
                 </div>
                 {/* The workspace asset library (spec 2026-11-13). */}
                 {client.listLibrary && client.addLibraryItemToProject ? (
-                  <div className="min-h-0 flex-1 overflow-hidden border-r border-border bg-card/60 p-3" hidden={assetTab !== "library"}>
+                  <div className="min-h-0 flex-1 overflow-hidden p-3" hidden={assetTab !== "library"}>
                   <LibraryPanel
                     client={{ listLibrary: client.listLibrary, addLibraryItemToProject: client.addLibraryItemToProject }}
                     projectId={projectId}
@@ -1254,43 +1259,34 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
           </div>
           <main
             hidden={!previewVisible}
-            className={`flex min-w-0 flex-col gap-3 bg-black/40 p-4 ${
+            className={`studio-stage flex min-w-0 flex-col bg-well ${
               // A compact column keeps the preview watchable above the review panel.
-              compact ? "min-h-[28rem] [&>section]:min-h-72" : "min-h-0"
-            } ${
-              stripLayout ? "col-start-1 row-start-1" : ""
+              compact ? "min-h-[28rem]" : "min-h-0"
+            } ${stripLayout ? "col-start-1 row-start-1" : ""} ${
+              reviewing && !compact ? "grid grid-cols-[minmax(0,1fr)_26rem] grid-rows-[minmax(0,1fr)_auto]" : ""
             }`}
           >
-            {reviewing ? (
-              <header className="studio-review-preview-header">
-                <div>
-                  <h2>{t("studio.review.preview.title")}</h2>
-                  <p>{t("studio.review.preview.reviewing", { revision: base.revision })}</p>
-                </div>
-                <span>{t("studio.review.preview.readOnly")}</span>
-              </header>
-            ) : null}
-            {story && !reviewing ? (
-              <div className="flex items-center justify-end gap-2">
-                {/* No style preset names a target platform yet, so TikTok's areas are shown. */}
-                {safeZone ? <span className="text-xs text-muted-ink">{t("studio.story.safeZonePlatform")}</span> : null}
-                <PlainButton
-                  type="button"
-                  aria-pressed={safeZone}
-                  onClick={() => setSafeZone((value) => !value)}
-                  className="rounded-md border border-hairline px-2.5 py-1 text-[13px] text-muted-ink aria-[pressed=true]:border-copper aria-[pressed=true]:text-ink focus-visible:outline-2 focus-visible:outline-copper"
-                >
-                  {t("studio.story.safeZone")}
-                </PlainButton>
-              </div>
-            ) : null}
             {/* On a compact Timeline pane the preview sits above the lanes at a fixed share of the
                 screen (operator, 2026-11-09); the one preview stays mounted either way. */}
             {/* The box keeps its height and clips what it holds; its preview fills exactly that (live check, 430). */}
-            <div className={compact && editPane === "timeline" ? "studio-phone-preview h-[40vh] min-h-56 shrink-0 overflow-hidden [&>*]:h-full [&>*]:min-h-0" : "contents"}>
+            <div className={compact && editPane === "timeline" ? "h-[40vh] min-h-56 shrink-0 overflow-hidden [&>*]:h-full [&>*]:min-h-0" : `flex min-w-0 flex-col ${compact && reviewing ? "h-[34rem] shrink-0" : compact ? "min-h-72 flex-1" : "min-h-0 flex-1"}`}>
+              {reviewing ? (
+                <PanelHead title={t("studio.review.preview.title")} meta={t("studio.review.preview.reviewing", { revision: base.revision })}>
+                  <span className="text-xs text-muted-ink max-sm:hidden">{t("studio.review.preview.readOnly")}</span>
+                </PanelHead>
+              ) : compact && editPane === "timeline" ? null : (
+                // No style preset names a target platform yet, so TikTok's areas are shown.
+                <PanelHead title={t("studio.pane.preview")} meta={story && safeZone ? t("studio.story.safeZonePlatform") : undefined}>
+                  {story ? (
+                    <Button variant="outline" size="sm" className="aria-pressed:border-copper" aria-pressed={safeZone} onClick={() => setSafeZone((value) => !value)}>
+                      {t("studio.story.safeZone")}
+                    </Button>
+                  ) : null}
+                </PanelHead>
+              )}
               <StudioPreview
-                // null sizes the canvas from its cell, which the wide Timeline's preview fills.
-                overlay={wideTimeline ? null : story && !reviewing ? (safeZone ? <SafeZoneOverlay /> : null) : undefined}
+                // null still sizes the canvas from its cell; only Story draws the platform's areas on it.
+                overlay={story && !reviewing && safeZone ? <SafeZoneOverlay /> : null}
                 // In fullscreen the bar is off screen, so the Player's own controls come back.
                 controls={!playerBar || playerFullscreen}
                 footer={
@@ -1382,7 +1378,7 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
             ) : null}
             {reviewClient ? (
               // Beside the one shared preview; other jobs hide it without unmounting unsent text.
-              <div hidden={!reviewing} className="studio-review-panel-region">
+              <div hidden={!reviewing} className={compact ? "border-t border-hairline" : "col-start-2 row-span-2 row-start-1 min-h-0 overflow-y-auto border-l border-hairline bg-surface"}>
                 <StudioReviewPanel
                   client={reviewClient}
                   projectId={projectId}
@@ -1399,10 +1395,10 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
               </div>
             ) : (
               <p role="status" hidden={!reviewing} className="text-sm text-muted-foreground">
-                Review is not available in this Studio session. Your draft is unaffected.
+                {t("studio.review.missing")}
               </p>
             )}
-            {reviewing ? <p className="studio-review-preview-footer">{t("studio.review.preview.footer")}</p> : null}
+            {reviewing ? <p className="border-t border-hairline bg-surface px-4 py-3 text-xs text-muted-ink">{t("studio.review.preview.footer")}</p> : null}
           </main>
           <div
             id="studio-region-inspector"
@@ -1422,9 +1418,25 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
             ) : (
               // One grid cell: the caption editor stacks under the copy inspector.
               <div
-                className={`studio-simple-inspector flex min-h-0 flex-col overflow-auto ${stripLayout ? "col-start-2 row-start-1" : ""}`}
+                className={`flex min-h-0 min-w-0 flex-col bg-surface lg:border-l lg:border-hairline ${stripLayout ? "col-start-2 row-start-1" : ""}`}
               >
-                {story && shownBeat && assistOn && askAssist ? (
+                <PanelHead
+                  title={
+                    story && askAssist ? (
+                      <PanelTabs
+                        label={t("studio.editor.rightTabs")}
+                        items={[
+                          { id: "inspector", label: t("studio.pane.inspector") },
+                          { id: "assist", label: <><Sparkles aria-hidden="true" className="size-3.5 text-studio-ai" /> {t("studio.assist.toggle")}</> },
+                        ]}
+                        selected={assistOn ? "assist" : "inspector"}
+                        onSelect={(tab) => setAssistOn(tab === "assist")}
+                      />
+                    ) : t("studio.pane.inspector")
+                  }
+                />
+                <div className="min-h-0 flex-1 overflow-y-auto">
+                {assisting && shownBeat && askAssist ? (
                   <AssistPanel
                     key={shownBeat.id}
                     request={askAssist}
@@ -1433,7 +1445,6 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
                     document={timeline!}
                     ready={saveStatus === "saved"}
                     dispatch={dispatch}
-                    onClose={() => setAssistOn(false)}
                   />
                 ) : story && timeline ? (
                   shownBeat ? (
@@ -1497,27 +1508,29 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
                       })
                     }
                   />
-                  {timeline ? <CaptionTextInspector document={timeline} selectedSceneId={state.selectedSceneId} disabled={upgrading} compact onOperation={(operation) => dispatch({ type: "commit_timeline_operation", operation })} /> : <section className="studio-caption-summary" aria-label="Captions"><h3>Captions</h3><p>No editable captions in this document.</p><PlainButton className="studio-style-trigger" type="button" disabled>Caption style unavailable</PlainButton></section>}
+                  {timeline ? <CaptionTextInspector document={timeline} selectedSceneId={state.selectedSceneId} disabled={upgrading} compact onOperation={(operation) => dispatch({ type: "commit_timeline_operation", operation })} /> : <section className="studio-caption-summary" aria-label={t("studio.caption.title")}><h3>{t("studio.caption.title")}</h3><p className="text-xs text-muted-ink">{t("studio.caption.noneEditable")}</p><PlainButton className="studio-style-trigger" type="button" disabled>{t("studio.caption.styleMissing")}</PlainButton></section>}
                 </Inspector>
                 {timeline && viewport !== "phone" ? (
                   <>
-                    <details className="studio-audio-settings"><summary>Scene audio</summary>
+                    <details className="studio-audio-settings"><summary>{t("studio.audio.settings")}</summary>
                     <SceneAudioInspector
                       document={timeline}
                       selectedSceneId={state.selectedSceneId}
                       assets={Object.values(state.assets)}
                       loadFailed={simpleAssetsFailed}
+                      nameOf={describeAsset ? (asset) => describeAsset(asset).label : undefined}
                       disabled={upgrading}
                       onOperation={commitSceneOperation}
                     />
                     </details>
                   </>
                 ) : null}
+                </div>
               </div>
             )}
           </div>
           {story && timeline && editing ? (
-            <div className="col-span-full border-t border-hairline bg-bg px-4 py-3">
+            <div className="col-span-full min-w-0 border-t border-hairline">
               <BeatStrip
                 beats={beats}
                 fps={timeline.canvas.fps}
@@ -1571,7 +1584,7 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
           </div>
         ) : (
           <p role="status" hidden={job !== "render"} className="px-4 py-3 text-sm text-muted-foreground">
-            Rendering is not available in this Studio session. Your draft is unaffected.
+            {t("studio.render.missing")}
           </p>
         )}
       </div>
@@ -1580,6 +1593,7 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
 }
 
 export function GuidedStudio(props: Props) {
+  const { t } = useLocale();
   const { client, projectId, documentId } = props;
   const [document, setDocument] = useState<EditDocument | null>(null);
   const [failed, setFailed] = useState(false);
@@ -1598,15 +1612,15 @@ export function GuidedStudio(props: Props) {
 
   if (failed) {
     return (
-      <section className="flex flex-1 flex-col items-center justify-center gap-3 p-6" aria-label="Guided Studio">
+      <section className="flex flex-1 flex-col items-center justify-center gap-3 p-6" aria-label={t("studio.region")}>
         <div role="alert" className="text-center text-sm">
-          <p>Could not load Studio. Check your connection and try again.</p>
+          <p>{t("studio.loadFailed")}</p>
         </div>
-        <PlainButton type="button" className={toolbarButton} onClick={() => setAttempt((value) => value + 1)}>Retry</PlainButton>
-        <PlainButton type="button" className={toolbarButton} onClick={props.onBack}>Back</PlainButton>
+        <PlainButton type="button" className={toolbarButton} onClick={() => setAttempt((value) => value + 1)}>{t("studio.editor.retry")}</PlainButton>
+        <PlainButton type="button" className={toolbarButton} onClick={props.onBack}>{t("studio.editor.backLabel")}</PlainButton>
       </section>
     );
   }
-  if (!document) return <p className="p-6 text-sm text-muted-foreground">Loading Studio…</p>;
+  if (!document) return <p className="p-6 text-sm text-muted-foreground">{t("studio.loading")}</p>;
   return <Editor key={document.revision} {...props} document={document} />;
 }

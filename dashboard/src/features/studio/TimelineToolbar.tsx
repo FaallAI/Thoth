@@ -75,7 +75,7 @@ export function TimelineToolbar({
   const { t } = useLocale();
 
   return (
-    <div className="flex flex-wrap items-center gap-3 border-y border-hairline bg-surface px-3 py-1.5">
+    <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-hairline bg-surface px-3 py-1">
       <PlainButton
         type="button"
         className={`${icon} rounded-full bg-raised`}
@@ -84,7 +84,7 @@ export function TimelineToolbar({
       >
         {playing ? <Pause aria-hidden="true" size={14} /> : <Play aria-hidden="true" size={14} />}
       </PlainButton>
-      <span className="font-mono text-sm tabular-nums text-ink">
+      <span className="font-mono text-xs tabular-nums text-ink">
         {formatTimecode(playheadFrame, fps)} / {formatTimecode(durationInFrames, fps)}
       </span>
 

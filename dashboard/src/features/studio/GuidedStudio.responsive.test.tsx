@@ -139,10 +139,8 @@ test("offers the three destinations at every width and compact Edit panes only b
   resize(1024);
   expect(screen.queryByRole("navigation", { name: "Studio panes" }) === null).toBe(true);
   expect(screen.getByRole("navigation", { name: "Studio jobs" })).toBeDefined();
-  // Studio shell v2 (spec 2026-11-01): from 1024 up the jobs sit in the header's single row.
-  const header = screen.getByRole("banner");
-  expect(screen.getByRole("navigation", { name: "Studio jobs" }).parentElement === header).toBe(true);
-  expect(header.className.includes("flex-nowrap") && header.className.includes("h-14")).toBe(true);
+  // Visual parity §13.2: the jobs lead the header's second bar.
+  expect(screen.getByRole("navigation", { name: "Studio jobs" }).parentElement === screen.getByRole("banner").lastElementChild).toBe(true);
   expect(screen.queryByRole("tablist") === null).toBe(true);
   // Simple mode's scene strip sits under the preview: it collapses but has no width.
   expect(screen.queryByLabelText("Assets width") === null).toBe(true);
@@ -233,7 +231,7 @@ test("Timeline on a phone edits by menu only, with the preview above the lanes a
   // Live check at 430 (2026-11-09): the player overflowed its share and covered the Timeline
   // toolbar. The box keeps its height, clips what it holds, and its preview fills exactly that.
   const box = preview.parentElement!;
-  for (const name of ["shrink-0", "overflow-hidden", "[&>*]:h-full", "studio-phone-preview"]) expect(box.className).toContain(name);
+  for (const name of ["shrink-0", "overflow-hidden", "[&>*]:h-full"]) expect(box.className).toContain(name);
   expect(screen.queryByRole("button", { name: /^Trim start of/ }) === null).toBe(true);
   expect(screen.queryByRole("group", { name: "Clip actions" }) === null).toBe(true);
   // Final review, Important 3: lane toggles edit the draft too, so a view hides them.
@@ -411,7 +409,7 @@ test("edits caption text on a tablet through the shared draft and keeps it on a 
   expect(saved).toHaveBeenCalledTimes(1);
   expect(saved.mock.calls[0]![2].operations.map((operation) => operation.kind)).toEqual(["set_caption_cue_text"]);
 });
-test("collapses a compact-desktop side region from a trigger that keeps focus", async () => {
+test("collapses a side region at every desktop width from a trigger that keeps focus", async () => {
   await renderStudio(1024);
   const trigger = screen.getByRole("button", { name: "Scene board panel" });
   expect(trigger.getAttribute("aria-expanded")).toBe("true");
@@ -422,7 +420,9 @@ test("collapses a compact-desktop side region from a trigger that keeps focus", 
   expect(window.document.activeElement === trigger).toBe(true);
 
   resize(1440);
-  expect(screen.queryByRole("button", { name: "Scene board panel" }) === null).toBe(true);
+  // The panel stays folded on a wider window; the same button brings it back.
+  expect(isHidden(screen.getByLabelText("Scene board"))).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Scene board panel" }));
   expect(isHidden(screen.getByLabelText("Scene board"))).toBe(false);
 });
 

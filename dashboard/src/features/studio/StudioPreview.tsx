@@ -106,7 +106,7 @@ export function StudioPreview({
 
   const preview = currentDocument ? (
     <div
-      className="min-h-0 flex-1 overflow-auto rounded border border-border bg-black p-4"
+      className={embedded ? "studio-canvas min-h-0 flex-1 overflow-hidden" : "min-h-0 flex-1 overflow-auto rounded border border-border bg-black p-4"}
       // With an overlay the canvas box is sized from this box's own width and height.
       style={overlay === undefined ? undefined : { containerType: "size" }}
     >
@@ -170,7 +170,7 @@ export function StudioPreview({
     );
   }
 
-  if (embedded) return <section className="flex min-h-0 flex-1 flex-col" aria-label="Studio preview">{preview}{footer ?? <p className="studio-preview-hint">{currentDocument ? <span>{canvasRatio(currentDocument.canvas)} · {currentDocument.canvas.width}×{currentDocument.canvas.height}<span aria-hidden="true" className="studio-preview-tip"> · </span></span> : null}<span className="studio-preview-tip">{t("studio.preview.hint")}</span></p>}</section>;
+  if (embedded) return <section className="studio-preview flex min-h-0 min-w-0 flex-1 flex-col" aria-label={t("studio.preview.region")}>{preview}{footer ?? <p className="studio-preview-hint">{currentDocument ? <span>{canvasRatio(currentDocument.canvas)} · {currentDocument.canvas.width}×{currentDocument.canvas.height}<span aria-hidden="true" className="studio-preview-tip"> · </span></span> : null}<span className="studio-preview-tip">{t("studio.preview.hint")}</span></p>}</section>;
 
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-4 p-4" aria-label="Studio preview">

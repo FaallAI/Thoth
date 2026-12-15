@@ -6,6 +6,7 @@ import type { EditDocumentOperation, EditDocumentV2 } from "@/api/control-plane"
 import { useLocale } from "@/lib/locale";
 import { setPositionPreset, type PositionPreset } from "./story/story_edits";
 import { slipClip, slipRange } from "./timeline_edits";
+import { PanelHead } from "./PanelHead";
 import { clipLabel } from "./TimelineClip";
 import { issueSentence } from "./IssuesPanel";
 import { formatTimecode, parseTimecode, sourceSpan, timelineIssues, trackName } from "./timeline_domain";
@@ -30,7 +31,7 @@ type Props = {
 
 const field = "flex items-center justify-between gap-2 text-xs text-muted-ink";
 const input =
-  "w-28 rounded-md border border-hairline bg-well px-2 py-1 font-mono text-xs text-ink focus-visible:outline-2 focus-visible:outline-copper disabled:cursor-not-allowed disabled:opacity-40";
+  "h-7 w-28 rounded-md px-2 font-mono text-xs text-ink focus-visible:outline-2 focus-visible:outline-copper disabled:cursor-not-allowed disabled:opacity-40";
 const button =
   "rounded-md border border-hairline px-2 py-1 text-xs text-ink transition-colors hover:bg-raised focus-visible:outline-2 focus-visible:outline-copper disabled:opacity-40";
 
@@ -414,8 +415,8 @@ function EffectsFields({
 /** One titled group of fields, like the TIMING, TRANSFORM and AUDIO blocks of the design. */
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section role="group" aria-label={title} className="space-y-2 border-t border-hairline pt-3">
-      <h3 className="font-mono text-[0.7rem] uppercase tracking-[0.16em] text-faint">{title}</h3>
+    <section role="group" aria-label={title} className="-mx-4 space-y-2 border-t border-hairline px-4 pt-4">
+      <h3 className="text-sm font-semibold text-ink">{title}</h3>
       {children}
     </section>
   );
@@ -701,7 +702,7 @@ export function TimelineInspector({
   if (rail && !clip && !track) {
     return (
       <aside
-        className="flex min-h-0 flex-col items-center border-l border-hairline bg-surface pt-4 text-faint"
+        className="flex min-h-0 flex-col items-center bg-surface pt-3 text-faint lg:border-l lg:border-hairline"
         aria-label={t("studio.timeline.inspector")}
       >
         <PanelRight aria-hidden="true" size={16} />
@@ -711,18 +712,14 @@ export function TimelineInspector({
   }
 
   return (
-    <aside
-      className="min-h-0 space-y-3 overflow-auto border-l border-hairline bg-surface p-4"
-      aria-label={t("studio.timeline.inspector")}
-    >
+    <aside className="flex min-h-0 min-w-0 flex-col bg-surface lg:border-l lg:border-hairline" aria-label={t("studio.timeline.inspector")}>
+      <PanelHead title={clip ? (labelOf?.(clip) ?? clipLabel(t, clip)) : track ? trackName(t, document, track) : t("studio.pane.inspector")} />
+      <div className="min-h-0 flex-1 space-y-4 overflow-auto p-4">
       {clip ? (
         <>
-          <header>
-            <h2 className="truncate text-sm font-semibold text-ink">{labelOf?.(clip) ?? clipLabel(t, clip)}</h2>
-            {track ? (
-              <p className="text-xs text-muted-ink">{t("studio.timeline.track", { track: trackName(t, document, track) })}</p>
-            ) : null}
-          </header>
+          {track ? (
+            <p className="text-xs text-muted-ink">{t("studio.timeline.track", { track: trackName(t, document, track) })}</p>
+          ) : null}
 
           <Section title={t("studio.timeline.section.timing")}>
             <TimeField
@@ -995,9 +992,6 @@ export function TimelineInspector({
         </>
       ) : track ? (
         <>
-          <header>
-            <h2 className="truncate text-sm font-semibold text-ink">{trackName(t, document, track)}</h2>
-          </header>
           <Section title={t("studio.timeline.section.track")}>
             {checkbox(ids.hidden, t("studio.timeline.hidden"), track.hidden === true, track.locked === true, (hidden) =>
               emit({ kind: "set_track_visibility", track_id: track.track_id, hidden }),
@@ -1020,8 +1014,9 @@ export function TimelineInspector({
           </Section>
         </>
       ) : (
-        <p className="text-xs text-muted-ink">{t("studio.timeline.selectSomething")}</p>
+        <p className="text-sm text-muted-ink">{t("studio.timeline.selectSomething")}</p>
       )}
+      </div>
     </aside>
   );
 }

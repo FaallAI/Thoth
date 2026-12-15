@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { formatDay } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
 import { cn } from "@/lib/utils";
+import { PanelHead } from "./PanelHead";
 import type { EditorSaveStatus } from "./editor_state";
 import {
   REVIEW_TEXT_LIMIT,
@@ -206,17 +207,13 @@ export function StudioReviewPanel({
       .slice(0, 2)
       .map((word) => word[0]?.toUpperCase())
       .join("");
-  const sectionHeading = "text-[13px] font-semibold tracking-[0.06em] text-muted-ink uppercase";
+  const sectionHeading = "text-sm font-semibold text-ink";
 
   return (
-    <section className="studio-review-panel flex flex-col gap-5 bg-surface p-5 text-ink" aria-label={t("studio.review.title")}>
-      <header className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold">{t("studio.review.title")}</h2>
-          <p className="mt-1 text-sm text-muted-ink">{t("studio.review.appliesTo", { revision: savedRevision })}</p>
-        </div>
-        <span className="rounded-full bg-raised px-2.5 py-1 font-mono text-[12.5px] text-muted-ink">rev {savedRevision}</span>
-      </header>
+    <section className="studio-review-panel bg-surface text-ink" aria-label={t("studio.review.title")}>
+      <PanelHead title={t("studio.review.title")} meta={`rev ${savedRevision}`} />
+      <div className="flex flex-col gap-5 p-4">
+      <p className="text-xs text-muted-ink">{t("studio.review.appliesTo", { revision: savedRevision })}</p>
       <p className="text-sm font-medium">
         {current
           ? t("studio.review.current", { decision: decisionLabel(current.decision), revision: current.document_revision })
@@ -289,8 +286,8 @@ export function StudioReviewPanel({
             const name = actorName(comment.actor);
             const earlier = comment.document_revision !== savedRevision;
             return (
-              <li key={comment.comment_id} className={cn("rounded-[10px] border border-hairline bg-raised p-3", earlier && "opacity-70")}>
-                <p className="flex items-center gap-2 font-mono text-[12.5px] text-muted-ink">
+              <li key={comment.comment_id} className={cn("rounded-lg border border-hairline bg-raised/50 p-3", earlier && "opacity-70")}>
+                <p className="flex items-center gap-2 font-mono text-xs text-muted-ink">
                   <MapPin aria-hidden="true" className="size-3.5" />
                   {comment.frame == null
                     ? t("studio.review.wholeVideo")
@@ -303,7 +300,7 @@ export function StudioReviewPanel({
                 <div className="mt-2 flex gap-2.5">
                   <span
                     aria-hidden="true"
-                    className="flex size-7 shrink-0 items-center justify-center rounded-full bg-well text-[11px] font-semibold text-muted-ink"
+                    className="flex size-7 shrink-0 items-center justify-center rounded-full bg-well text-xs font-semibold text-muted-ink"
                   >
                     {initials(name)}
                   </span>
@@ -326,7 +323,7 @@ export function StudioReviewPanel({
         ) : null}
       </div>
 
-      <div className="flex flex-col gap-2 rounded-[10px] border border-hairline bg-raised p-3">
+      <div className="flex flex-col gap-2 rounded-lg border border-hairline bg-raised/50 p-3">
         <label htmlFor={commentId} className="text-sm font-medium">
           {t("studio.review.comment")}
         </label>
@@ -340,7 +337,7 @@ export function StudioReviewPanel({
           onChange={(event) => dispatch({ type: "comment_edited", text: event.target.value })}
         />
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <label className="flex items-center gap-2 font-mono text-[12.5px] text-muted-ink">
+          <label className="flex items-center gap-2 font-mono text-xs text-muted-ink">
             <PlainInput
               type="checkbox"
               className="size-4 accent-[var(--copper)]"
@@ -391,7 +388,7 @@ export function StudioReviewPanel({
           <div
             role="group"
             aria-labelledby={confirmTitleId}
-            className="flex flex-col gap-2 rounded-[10px] border border-hairline bg-raised p-3 text-sm"
+            className="flex flex-col gap-2 rounded-lg border border-hairline bg-raised/50 p-3 text-sm"
           >
             <p id={confirmTitleId} className="font-medium">
               {t(`studio.review.confirm.${state.confirming}`, { revision: savedRevision })}
@@ -436,6 +433,7 @@ export function StudioReviewPanel({
             {t("studio.review.olderDecisions")}
           </Button>
         ) : null}
+      </div>
       </div>
     </section>
   );

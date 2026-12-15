@@ -1,9 +1,9 @@
-import { PlainButton } from "@/components/ui/plain";
-// Studio's top bar (spec 2026-11-01, Studio shell v2): one 56 px row from 1024 up; whatever does
-// not fit lives in the overflow menu, so nothing wraps or stacks.
+// Studio's head (visual parity §13.2): one bar for the document and where saving stands, one for its
+// jobs and views. Whatever does not fit lives in the overflow menu, so neither bar wraps.
 import { useId, type ReactNode } from "react";
 import { ArrowLeft, Ellipsis } from "lucide-react";
 
+import { Button, buttonVariants } from "@/components/ui/button";
 import { useLocale } from "@/lib/locale";
 
 import type { StudioViewport } from "./studio_viewport";
@@ -15,6 +15,8 @@ type Props = {
   backDisabled: boolean;
   jobs: ReactNode;
   mode?: ReactNode;
+  /** The buttons that show and hide the side panels. */
+  view?: ReactNode;
   history?: ReactNode;
   save: ReactNode;
   /** Request review: the one primary action. */
@@ -24,9 +26,11 @@ type Props = {
   menu: ReactNode;
   /** A beat needs re-voice: the menu button carries an amber dot. */
   menuAttention?: boolean;
-  /** Anything else the header must keep, after the title (a compact-screen note). */
+  /** Anything else the header must keep, after the jobs (a compact-screen note). */
   extra?: ReactNode;
 };
+
+const BAR = "flex min-w-0 items-center border-b border-hairline bg-surface px-3";
 
 export function StudioHeader({
   title,
@@ -35,6 +39,7 @@ export function StudioHeader({
   backDisabled,
   jobs,
   mode,
+  view,
   history,
   save,
   primary,
@@ -45,67 +50,58 @@ export function StudioHeader({
 }: Props) {
   const { t } = useLocale();
   const backDescriptionId = useId();
-  const oneRow = viewport === "compact_desktop" || viewport === "full_desktop";
+  const desktop = viewport === "compact_desktop" || viewport === "full_desktop";
   const inlineNarration = viewport === "full_desktop";
   return (
-    <header
-      className={`studio-topbar relative flex items-center gap-x-3 border-b border-hairline bg-bg px-4 ${
-        oneRow ? "h-14 flex-nowrap" : "min-h-14 flex-wrap gap-y-1 py-1"
-      }`}
-    >
-      <PlainButton
-        type="button"
-        className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm text-muted-ink hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-copper disabled:cursor-not-allowed disabled:opacity-40"
-        onClick={onBack}
-        disabled={backDisabled}
-        aria-label={t("studio.editor.backLabel")}
-        aria-describedby={backDisabled ? backDescriptionId : undefined}
-      >
-        <ArrowLeft aria-hidden="true" size={16} />
-        {viewport === "compact_desktop" ? null : t("studio.editor.back")}
-      </PlainButton>
-      <span id={backDescriptionId} className="sr-only">
-        {t("studio.editor.backDisabled")}
-      </span>
-      <span aria-hidden="true" className="h-5 w-px shrink-0 bg-hairline" />
-      <span className={`min-w-0 truncate text-[15px] font-semibold text-ink ${oneRow ? "max-w-[16rem] flex-initial" : "flex-1"}`} title={title}>
-        {title}
-      </span>
-      {oneRow ? (
-        <>
-          {jobs}
-          {mode}
-          {extra}
-          <span aria-hidden="true" className="flex-1" />
-        </>
-      ) : (
-        // Below 1024 the title keeps the first row; jobs and mode take the second.
-        <div className="order-last flex min-w-0 basis-full items-center gap-2">
-          {jobs}
-          {mode}
-          {extra}
-        </div>
-      )}
-      {inlineNarration ? narration : null}
-      {history}
-      <div className="flex min-w-0 shrink-0 items-center gap-2 text-[13px] whitespace-nowrap text-muted-ink">{save}</div>
-      {primary && viewport !== "phone" ? <div className="shrink-0 whitespace-nowrap">{primary}</div> : null}
-      <details className="relative shrink-0">
-        <summary
-          aria-label={t("studio.editor.menu")}
-          className="relative grid size-9 cursor-pointer list-none place-items-center rounded-md border border-hairline text-muted-ink hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-copper [&::-webkit-details-marker]:hidden"
+    <header className="studio-topbar relative z-30 shrink-0">
+      <div className={`${BAR} h-12 gap-2`}>
+        <Button
+          variant="ghost"
+          className="text-muted-ink"
+          onClick={onBack}
+          disabled={backDisabled}
+          aria-label={t("studio.editor.backLabel")}
+          aria-describedby={backDisabled ? backDescriptionId : undefined}
         >
-          <Ellipsis aria-hidden="true" size={16} />
-          {menuAttention ? (
-            <span data-testid="menu-attention" aria-hidden="true" className="absolute top-1 right-1 size-2 rounded-full bg-status-waiting" />
-          ) : null}
-        </summary>
-        <div className="absolute top-11 right-0 z-40 flex w-[min(20rem,calc(100vw-2rem))] flex-col gap-3 rounded-lg border border-hairline bg-popover p-4 text-sm shadow-xl">
-          {inlineNarration ? null : narration}
-          {menu}
-          {viewport === "phone" ? primary : null}
-        </div>
-      </details>
+          <ArrowLeft aria-hidden="true" />
+          {inlineNarration ? t("studio.editor.back") : null}
+        </Button>
+        <span id={backDescriptionId} className="sr-only">
+          {t("studio.editor.backDisabled")}
+        </span>
+        <span aria-hidden="true" className="h-5 w-px shrink-0 bg-hairline" />
+        <span className={`ml-1 min-w-0 truncate text-sm font-semibold text-ink ${desktop ? "max-w-[28rem] flex-initial" : "flex-1"}`} title={title}>
+          {title}
+        </span>
+        <div className={`flex items-center gap-2 text-xs whitespace-nowrap text-muted-ink ${desktop ? "shrink-0" : "min-w-0 max-w-[45%] truncate"}`}>{save}</div>
+        {desktop ? <span aria-hidden="true" className="flex-1" /> : null}
+        {history}
+        {inlineNarration ? narration : null}
+        <details className="relative shrink-0">
+          <summary
+            aria-label={t("studio.editor.menu")}
+            className={buttonVariants({ variant: "outline", size: "icon", className: "relative cursor-pointer list-none focus-visible:outline-2 focus-visible:outline-copper [&::-webkit-details-marker]:hidden" })}
+          >
+            <Ellipsis aria-hidden="true" />
+            {menuAttention ? (
+              <span data-testid="menu-attention" aria-hidden="true" className="absolute top-1 right-1 size-2 rounded-full bg-status-waiting" />
+            ) : null}
+          </summary>
+          <div className="absolute top-full right-0 z-40 mt-2 flex w-[min(20rem,calc(100vw-2rem))] flex-col gap-3 rounded-lg border border-hairline bg-popover p-4 text-sm shadow-xl">
+            {inlineNarration ? null : narration}
+            {menu}
+            {viewport === "phone" ? primary : null}
+          </div>
+        </details>
+        {primary && viewport !== "phone" ? <div className="shrink-0 whitespace-nowrap">{primary}</div> : null}
+      </div>
+      <div className={`${BAR} gap-3 ${desktop ? "h-11" : "h-[52px]"}`}>
+        {jobs}
+        {extra}
+        <span aria-hidden="true" className="flex-1" />
+        {mode}
+        {view}
+      </div>
     </header>
   );
 }

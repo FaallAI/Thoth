@@ -1,6 +1,8 @@
 import { PlainButton, PlainInput, PlainSelect } from "@/components/ui/plain";
 import { useId, useState } from "react";
 
+import { useLocale } from "@/lib/locale";
+
 import type { EditDocumentOperation, EditDocumentV2, EditorAsset } from "@/api/control-plane";
 import { applyTimelineOperation, compatibleTrackIds } from "./timeline_domain";
 
@@ -13,6 +15,8 @@ type SceneAudioInspectorProps = {
   loadFailed?: boolean;
   onOperation: (operation: EditDocumentOperation) => void;
   disabled: boolean;
+  /** An asset's human name; absent, its id. */
+  nameOf?: (asset: EditorAsset) => string;
 };
 
 const fieldClass =
@@ -31,7 +35,9 @@ export function SceneAudioInspector({
   loadFailed = false,
   onOperation,
   disabled,
+  nameOf,
 }: SceneAudioInspectorProps) {
+  const { t } = useLocale();
   const id = useId();
   const [refusal, setRefusal] = useState<string>();
   const [assetId, setAssetId] = useState<string>();
@@ -55,6 +61,11 @@ export function SceneAudioInspector({
   const lane = trackId && lanes.includes(trackId) ? trackId : lanes[0];
   const label = (laneId: string) => document.tracks.find((track) => track.track_id === laneId)?.label ?? laneId;
 
+  const name = (id: string) => {
+    const known = assets.find((entry) => entry.asset_id === id);
+    return (known && nameOf?.(known)) ?? id;
+  };
+
   // A refused operation would be dropped silently by the draft, so say why here instead.
   const emit = (operation: EditDocumentOperation, resolved: Record<string, EditorAsset> = {}) => {
     try {
@@ -68,8 +79,7 @@ export function SceneAudioInspector({
   };
 
   return (
-    <section aria-label="Audio" className="border-l border-t border-border bg-card/60 p-4">
-      <h2 className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Audio</h2>
+    <section aria-label={t("studio.audio.title")}>
       {refusal ? (
         <p role="alert" className="mt-3 text-xs text-destructive">
           {refusal}
@@ -82,16 +92,16 @@ export function SceneAudioInspector({
           return (
             <fieldset key={clip.clip_id} className="mt-4 space-y-2 text-sm">
               <legend className="font-medium">
-                {`${track?.label ?? "Audio"} ${seconds(clip.from_frame, clip.duration_in_frames)}`}
+                {`${track?.label ?? t("studio.audio.title")} ${seconds(clip.from_frame, clip.duration_in_frames)}`}
               </legend>
               {locked ? (
                 <p className="text-xs text-muted-foreground">
-                  This audio is locked. Unlock it on a desktop timeline to edit.
+                  {t("studio.audio.lockedClip")}
                 </p>
               ) : null}
-              <p className="truncate text-xs text-muted-foreground">{clip.asset_id}</p>
+              <p className="truncate text-xs text-muted-foreground">{name(clip.asset_id)}</p>
               <label htmlFor={`${id}-${clip.clip_id}`} className="block text-xs text-muted-foreground">
-                Volume
+                {t("studio.audio.volume")}
               </label>
               <PlainInput
                 id={`${id}-${clip.clip_id}`}
@@ -126,29 +136,29 @@ export function SceneAudioInspector({
                       })
                     }
                   />
-                  {`Mute ${track.label} lane`}
+                  {t("studio.audio.mute", { track: track.label })}
                 </label>
               ) : null}
             </fieldset>
           );
         })
       ) : (
-        <p className="mt-4 text-sm text-muted-foreground">No audio in this scene.</p>
+        <p className="mt-4 text-sm text-muted-foreground">{t("studio.audio.none")}</p>
       )}
       {!scene ? null : loadFailed && !asset ? (
         <p className="mt-3 text-xs text-muted-foreground">
-          Project audio could not be loaded. Reopen Studio to try again.
+          {t("studio.audio.loadFailed")}
         </p>
       ) : !asset ? (
-        <p className="mt-3 text-xs text-muted-foreground">No ready audio in this project yet.</p>
+        <p className="mt-3 text-xs text-muted-foreground">{t("studio.audio.noneReady")}</p>
       ) : !lane ? (
         <p className="mt-3 text-xs text-muted-foreground">
-          No unlocked audio lane. Unlock one on a desktop timeline to add audio.
+          {t("studio.audio.noLane")}
         </p>
       ) : (
         <div className="mt-4 space-y-2 text-sm">
           <label htmlFor={`${id}-asset`} className="block text-xs text-muted-foreground">
-            Audio asset
+            {t("studio.audio.asset")}
           </label>
           <PlainSelect
             id={`${id}-asset`}
@@ -160,13 +170,13 @@ export function SceneAudioInspector({
             {ready.map((entry) => (
               <option key={entry.asset_id} value={entry.asset_id}>
                 {entry.duration_in_frames
-                  ? `${entry.asset_id} · ${(entry.duration_in_frames / fps).toFixed(1)}s`
-                  : entry.asset_id}
+                  ? `${name(entry.asset_id)} · ${(entry.duration_in_frames / fps).toFixed(1)}s`
+                  : name(entry.asset_id)}
               </option>
             ))}
           </PlainSelect>
           <label htmlFor={`${id}-lane`} className="block text-xs text-muted-foreground">
-            Audio lane
+            {t("studio.audio.lane")}
           </label>
           <PlainSelect
             id={`${id}-lane`}
@@ -183,7 +193,7 @@ export function SceneAudioInspector({
           </PlainSelect>
           <PlainButton
             type="button"
-            className="rounded-md border border-border px-3 py-1.5 text-sm disabled:opacity-50"
+            className="h-8 rounded-lg border border-hairline px-3 text-sm font-medium hover:bg-raised disabled:opacity-50"
             disabled={disabled}
             onClick={() =>
               emit(
@@ -206,7 +216,7 @@ export function SceneAudioInspector({
               )
             }
           >
-            Add audio to scene
+            {t("studio.audio.add")}
           </PlainButton>
         </div>
       )}

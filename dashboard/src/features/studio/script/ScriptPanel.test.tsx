@@ -65,13 +65,10 @@ test("the decision stays in view: the beats scroll, the buttons sit below them",
   expect(beats.contains(screen.getByRole("button", { name: "Approve and voice" }))).toBe(false);
 });
 
-test("a finished script closes from its header and recreates from below its beats", () => {
-  const onClose = mock(() => {});
+test("a finished script recreates from below its beats", () => {
   const completed: NarrationState = { ...awaiting, status: "completed" };
-  render(<ScriptPanel client={client() as never} projectId="p" documentId="edoc_1" state={completed} onChange={() => {}} onClose={onClose} />);
+  render(<ScriptPanel client={client() as never} projectId="p" documentId="edoc_1" state={completed} onChange={() => {}} />);
 
-  fireEvent.click(screen.getByRole("button", { name: "Close script" }));
-  expect(onClose).toHaveBeenCalledTimes(1);
   expect(screen.getByTestId("script-beats").contains(screen.getByRole("button", { name: "Recreate narration" }))).toBe(false);
 });
 
@@ -87,7 +84,7 @@ test("a completed script is editable and a stale beat can be re-voiced", async (
   const completed: NarrationState = { ...awaiting, status: "completed", stale_beats: ["main"] };
   render(<ScriptPanel client={api as never} projectId="p" documentId="edoc_1" state={completed} onChange={() => {}} />);
 
-  expect(screen.getByText("1 beats out of date")).toBeTruthy();
+  expect(screen.getByText("1 beat out of date")).toBeTruthy();
   fireEvent.change(screen.getByRole("textbox", { name: "Hook" }), { target: { value: "Baru" } });
   await act(async () => fireEvent.click(screen.getAllByRole("button", { name: "Save line" })[0]!));
   expect(api.editNarrationBeat).toHaveBeenCalledWith("p", "edoc_1", "hook", "Baru");

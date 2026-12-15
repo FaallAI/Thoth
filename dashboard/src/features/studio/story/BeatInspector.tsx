@@ -69,10 +69,10 @@ const headingPreset = (slot: string): HeadingPlace =>
   slot === "title_top" ? "top" : slot === "title_lower" ? "lower" : slot === "card" ? "card" : "middle";
 const MOTIONS: Motion[] = ["none", "slow_zoom", "pan"];
 const section = "flex flex-col gap-2 border-t border-hairline pt-3";
-const heading = "text-xs font-medium tracking-wide text-muted-ink uppercase";
+const heading = "text-sm font-semibold text-ink";
 const choice =
   "rounded-md border border-hairline px-2.5 py-1 text-[13px] text-muted-ink aria-[pressed=true]:border-copper aria-[pressed=true]:text-ink focus-visible:outline-2 focus-visible:outline-copper";
-const field = "h-9 w-24 rounded-md border border-hairline bg-well px-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-copper";
+const field = "h-8 w-24 rounded-lg px-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-copper";
 
 type VideoOf = Extract<Clip, { kind: "video" }>;
 const newOperationId = () => `op_${crypto.randomUUID()}`;
@@ -317,7 +317,7 @@ export function BeatInspector({
   return (
     <div className="flex flex-col gap-3 p-4" key={beat.id}>
       <header className="flex flex-col gap-1">
-        <h2 className="text-[17px] font-semibold text-ink">{t(`studio.story.beat.${beat.id}`)}</h2>
+        <h2 className="text-base font-semibold text-ink">{t(`studio.story.beat.${beat.id}`)}</h2>
         <p className="font-mono text-xs text-muted-ink">{header}</p>
       </header>
 

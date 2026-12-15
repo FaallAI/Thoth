@@ -38,7 +38,6 @@ export function LibraryPanel({
   const shown = items.filter((asset) => kind === "all" || asset.kind === kind);
   return (
     <section aria-label={t("library.title")} className="flex h-full min-h-0 flex-col gap-2">
-      <h2 className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">{t("library.title")}</h2>
       {items.length === 0 ? (
         <p className="text-xs text-muted-ink">
           {t("library.panelEmpty")}{" "}
@@ -55,7 +54,7 @@ export function LibraryPanel({
                 key={entry.kind}
                 type="button"
                 aria-pressed={kind === entry.kind}
-                className={`shrink-0 rounded px-2 py-0.5 text-xs ${kind === entry.kind ? "bg-raised text-ink" : "text-muted-ink"}`}
+                className={`shrink-0 rounded-md px-2 py-1 text-xs ${kind === entry.kind ? "bg-raised text-ink" : "text-muted-ink"}`}
                 onClick={() => setKind(entry.kind)}
               >
                 {t(entry.label)}

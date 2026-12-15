@@ -717,7 +717,7 @@ export function Timeline({
   };
 
   return (
-    <section id={sectionId} className="flex min-h-0 flex-col" aria-label="Timeline">
+    <section id={sectionId} className="studio-timeline flex min-h-0 flex-col bg-surface" aria-label={t("studio.pane.timeline")}>
       <TimelineToolbar
         zoom={state.zoom}
         snapping={state.snapping}
@@ -776,7 +776,7 @@ export function Timeline({
                 <span
                   key={tick.frame}
                   aria-hidden="true"
-                  className="absolute bottom-0 top-0 border-l border-hairline pl-1 pt-1 font-mono text-[0.7rem] text-faint"
+                  className="absolute bottom-0 top-0 border-l border-hairline pl-1 pt-1 font-mono text-xs text-faint"
                   style={{ left: `${framesToPixels(tick.frame, state.zoom)}px` }}
                 >
                   {tick.label}
