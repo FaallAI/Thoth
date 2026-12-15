@@ -143,7 +143,7 @@ function RunRow({
           )}
         </td>
       )}
-      <td className="py-3 pr-4 max-md:hidden">{stages.length > 0 && <SegmentedStageBar stages={stages} className="flex w-full [&>span]:w-auto [&>span]:flex-1" />}</td>
+      <td className="py-3 pr-4 max-lg:hidden">{stages.length > 0 && <SegmentedStageBar stages={stages} className="flex w-full [&>span]:w-auto [&>span]:flex-1" />}</td>
       <td className="py-3 pr-4 text-sm whitespace-nowrap text-ink max-md:hidden">{day(run.created_at)}</td>
       <td className="py-3 pr-3 font-mono text-[13px] text-ink max-md:hidden">
         {run.status === "awaiting_approval" ? "–" : formatClock(seconds)}
@@ -418,13 +418,13 @@ export function RunsPage({
           <table className="w-full table-fixed border-collapse text-left">
             <thead>
               <tr className="border-b border-hairline text-[13px] text-muted-ink">
-                <th className="w-24 py-3 pr-4 pl-3 font-medium">{t("runs.col.status")}</th>
+                <th className="w-36 py-3 pr-4 pl-3 font-medium">{t("runs.col.status")}</th>
                 <th className="py-3 pr-4 font-medium">{t("runs.col.post")}</th>
                 <th className="w-9 py-3 pr-4 font-medium max-md:hidden">
                   <span className="sr-only">{t("runs.col.platform")}</span>
                 </th>
                 {allProjects && <th className="w-32 py-3 pr-4 font-medium max-lg:hidden">{t("runs.col.project")}</th>}
-                <th className="w-28 py-3 pr-4 font-medium max-md:hidden xl:w-36">{t("runs.col.stage")}</th>
+                <th className="w-28 py-3 pr-4 font-medium max-lg:hidden xl:w-36">{t("runs.col.stage")}</th>
                 <th className="w-32 py-3 pr-4 font-medium max-md:hidden">{t("runs.col.started")}</th>
                 <th className="w-24 py-3 pr-3 font-medium max-md:hidden">{t("runs.col.duration")}</th>
               </tr>

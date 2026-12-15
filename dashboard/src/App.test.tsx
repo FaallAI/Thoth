@@ -202,7 +202,7 @@ test("the Studio draft list keeps the ordinary page layout; only the editor goes
   render(<App />);
   await screen.findByRole("link", { name: "Heading" });
   const main = globalThis.document.getElementById("workspace")!;
-  expect(main.className).not.toContain("dashboard-page-studio");
+  expect(main.className).toContain("md:px-6");
 });
 
 test("signed out, every page goes to the login page with next", async () => {

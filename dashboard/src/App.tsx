@@ -111,23 +111,28 @@ function Shell() {
     <ActivityProvider client={controlPlaneClient}>
     <AppShell
       me={me}
+      title={ownHeading ? undefined : t(page.title)}
       switcher={switcher}
       palette={palette}
       activity={<><RunTray projects={projects} /><InboxBell /></>}
       chrome={!inStudio}
       onSignOut={(forget) => void authClient.logout(forget).finally(() => window.location.assign("/login"))}
     >
-      <main id="workspace" tabIndex={-1} className={`dashboard-main min-w-0 flex-1 ${inStudio ? "dashboard-page-studio" : ""}`}>
+      <main
+        id="workspace"
+        tabIndex={-1}
+        className={inStudio
+          ? "flex h-dvh min-h-[560px] min-w-0 lg:min-h-0 lg:overflow-y-auto"
+          : "min-h-0 min-w-0 flex-1 overflow-y-auto px-4 pt-2 pb-4 md:px-6 md:pb-6"}
+      >
+        {/* The project in view and the page's own actions; a page with neither has no such row. */}
         {!ownHeading && (
-          <header className="workspace-heading mb-6 flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <h1 className="text-2xl leading-tight font-semibold text-ink">{t(page.title)}</h1>
-              {page.project && (project || projectId === ALL_PROJECTS) && (
-                <p className="mt-1 text-sm text-muted-ink">{project ? t("project.current", { name: project.name }) : t("project.all")}</p>
-              )}
-            </div>
-            <div id="dashboard-page-actions" className="pen-page-actions" />
-          </header>
+          <div className="mb-4 hidden flex-wrap items-center justify-between gap-2 has-[:is(a,button,p)]:flex">
+            {page.project && (project || projectId === ALL_PROJECTS) && (
+              <p className="text-sm text-muted-ink">{project ? t("project.current", { name: project.name }) : t("project.all")}</p>
+            )}
+            <div id="dashboard-page-actions" className="ml-auto flex flex-wrap items-center justify-end gap-2" />
+          </div>
         )}
         <Routes>
           <Route path="/" element={<Navigate to="/workflows" replace />} />

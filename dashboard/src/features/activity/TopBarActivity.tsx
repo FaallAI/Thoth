@@ -27,7 +27,7 @@ export function RunTray({ projects }: { projects: Project[] }) {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger render={<Button variant="outline" size="sm" aria-label={summary} />}>
-        <span aria-hidden="true" className={cn("size-1.5 rounded-full", running > 0 ? "animate-pulse bg-status-running" : "bg-status-waiting")} />
+        <span aria-hidden="true" className={cn("size-1.5 rounded-full", running > 0 ? "animate-pulse bg-status-running" : "bg-status-waiting max-lg:bg-status-idle")} />
         <span className="max-lg:hidden">{summary}</span>
         <span aria-hidden="true" className="flex items-center gap-1.5 tabular-nums lg:hidden">
           {running}

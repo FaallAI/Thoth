@@ -96,7 +96,7 @@ export function ProjectSwitcher({
       {!compact && <Label htmlFor="project" className="text-xs text-muted-foreground">{t("project.label")}</Label>}
       <Select open={menuOpen} onOpenChange={setMenuOpen} items={[...(allLabel ? [{ value: ALL_PROJECTS, label: allLabel }] : []), ...projects.map((project) => ({ value: project.project_id, label: project.name }))]} value={projectId ?? null} onValueChange={(v) => v && onSelect(String(v))}>
         <SelectTrigger
-          id="project"
+          id={compact ? undefined : "project"}
           aria-label={t("project.label")}
           className={compact
             ? "w-full min-w-0 gap-2 overflow-hidden border-transparent bg-transparent p-1.5 font-semibold hover:bg-raised data-[size=default]:h-9 group-data-[rail=true]:size-8 group-data-[rail=true]:p-1 group-data-[rail=true]:data-[size=default]:h-8"
