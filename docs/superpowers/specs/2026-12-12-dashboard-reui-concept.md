@@ -1,6 +1,6 @@
 # CLIPPER ReUI dashboard concept
 
-The editable source is `design/clipper-reui.pen`. Open page 01 for the queue and page 02 for the editor. The PNGs under `design/previews/clipper-reui/` show the same artboards with synthetic content. The two sample media files are shared with the earlier concept under `design/clipper-review-desk-assets/`.
+The editable source is `design/clipper-reui.pen`. Open page 01 for the queue and page 02 for the editor. The PNGs under `design/previews/clipper-reui/` (not kept in the repository) show the same artboards with synthetic content. The two sample media files are shared with the earlier concept under `design/clipper-review-desk-assets/`.
 
 ## Layout and component references
 

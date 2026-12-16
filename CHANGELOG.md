@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-12-16 - Workshop composer, run clips and the live audit
+
+- PR #183 merged as `9ea34a9e`. CI on master passed, the stack smoke and template release parity included.
+- **Deployed yt-dlp 2026.12.12 (PR #177):** stage1 api and worker run `thoth-local:9ea34a9e`. GHCR downloads kept failing, so the image was built locally on `eca0a7a2` with the wheel and hash from `uv.lock`. It is the only one of 127 packages that differs, the Python source is the same, and there is no migration. No run was started and no link was fetched with the new version. `rollback-thoth-to-eca0a7a2.sh` restores the old image.
+- **Live audit with real data:** 13 pages at 1440, 1024, 768 and 390, the Timeline at 1440 and 390, read scope, English, judged from screenshots. Three Studio checks also ran in Indonesian. No sideways scroll, text under 12 px, broken picture or missing translation. The e2e MCP server did not connect in the session, so the pages were opened by a temporary e2e test. The server's start script now points at a folder that has its config and answers again.
+- Not covered by the audit: source accounts and token management (they refuse a read token), Studio previews of stored media, and the workshop's prompt box on live data.
+- **Found and fixed:** a run's main video and footage were thumbnails with the browser's own controls, which ran into each other and into the platform mark. They are now pictures with a play mark that open the video larger, through the `MediaPreview` the Assets page uses.
+- **Workshop:** its prompt box is now the composer of Generate with prompt, shared in `PromptComposer.tsx`. Four examples ask for the parts a model writes there: captions, heading, transition and background. Ctrl+Enter only estimates; starting a run still takes Continue.
+- **Live tests:** 16 of 49 failed, none from a fault in the dashboard. They named one old draft, expected a single main clip or measured the layout before the redesign. They now pass on any narrated draft. Two limits were lowered to the new layout: a phone's Assets search is at least 160 px wide (was 300) beside Upload, and the Timeline library shows at least four whole rows (was eight).
+- The dashboard's policy blocks the silent `data:` sound the Remotion player loads, which logs console errors in Studio. It was so before the redesign; its effect on Safari was not checked.
+- Links to the deleted concept pictures in older documents are now plain text.
+- Verified: 2,262 dashboard tests, `tsc -b`, oxlint with 0 errors, both builds, 232 of 232 offline and 49 of 49 live browser tests.
+- Next steps: push, pull request, merge and the web deploy of this branch each need their own approval. The operator tries a run with the new yt-dlp.
+
 ## 2026-12-16 - Deploy record: design/dashboard-ui-v2 5a6c5ae3 (web only)
 
 - Pushed `design/dashboard-ui-v2` to `5a6c5ae3` and opened PR #183. CI passed: offline quality gates, image publish, CodeQL and dependency review.
