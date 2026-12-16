@@ -397,6 +397,52 @@ test('the template library fits the page, filters from the keyboard and keeps it
   expect(await browser.evaluate(errors)).toEqual([]);
 });
 
+test('a template is drafted from a prompt without leaving the keyboard or the screen', async ({ app, browser }) => {
+  const dialog = '[role="dialog"] ';
+  const text = (selector: string) => browser.evaluate((value) => document.querySelector(value)?.textContent ?? '', selector);
+  const open = async (path: string) => {
+    await app.open(path);
+    await expect.poll(() => browser.evaluate(() => document.querySelectorAll('main li[aria-label]').length)).toBe(4);
+    await browser.evaluate(() => document.querySelector<HTMLElement>('main section section button:has(.lucide-wand-sparkles)')!.click());
+    // The composer has the focus, so a person can type at once.
+    await expect.poll(() => browser.evaluate(() => document.activeElement?.tagName)).toBe('TEXTAREA');
+  };
+  // Parts past the dialog's edge, the dialog past the screen, and pickers that cut their chosen word.
+  const broken = () => browser.evaluate(() => {
+    const box = document.querySelector('[role="dialog"]')!.getBoundingClientRect();
+    const parts = Array.from(document.querySelectorAll('[role="dialog"] :is(button, select, textarea, dd, [data-caption-style])'), (item) => item.getBoundingClientRect());
+    const cut = Array.from(document.querySelectorAll<HTMLSelectElement>('[role="dialog"] select')).filter((select) => {
+      const style = getComputedStyle(select);
+      const pen = document.createElement('canvas').getContext('2d')!;
+      pen.font = style.font;
+      return pen.measureText(select.selectedOptions[0]!.text).width > select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    });
+    return parts.filter((part) => part.left < box.left || part.right > box.right + 1).length + cut.length + (box.left < 0 || box.right > innerWidth || box.top < 0 || box.bottom > innerHeight ? 1 : 0);
+  });
+
+  await open('/templates');
+  await browser.evaluate(settle);
+  expect(await broken()).toBe(0);
+  await app.screenshot('generate-start');
+  await browser.evaluate((value) => document.querySelector<HTMLElement>(value)!.focus(), dialog + 'form button[type="button"]');
+  await browser.keyboard.press('Enter');
+  await expect.poll(() => browser.evaluate(() => (document.activeElement as HTMLTextAreaElement).value?.length ?? 0)).toBeGreaterThan(40);
+  await browser.keyboard.press('Control+Enter');
+  await expect.poll(() => browser.evaluate((value) => document.querySelectorAll(value).length, dialog + 'dl dt')).toBe(9);
+  expect(await text(dialog + 'form section dd')).toContain(await browser.evaluate(() => document.documentElement.lang === 'id' ? 'Caption kinetik' : 'Kinetic captions'));
+  await browser.evaluate(settle);
+  expect(await broken()).toBe(0);
+  await app.screenshot('generate-draft');
+
+  await open('/templates?state=slow');
+  await browser.keyboard.type('Calm');
+  await browser.keyboard.press('Control+Enter');
+  await expect.poll(() => text(dialog + '[role="status"]')).toContain('Explainer A');
+  await browser.evaluate(settle);
+  expect(await broken()).toBe(0);
+  expect(await browser.evaluate(errors)).toEqual([]);
+});
+
 test('the style workshop fits the page in every state', async ({ app, browser }) => {
   for (const state of ['', '&state=empty', '&state=running', '&state=capped', '&state=failed', '&state=nomodel']) {
     await app.open('/templates/workshop?template=mine' + state);

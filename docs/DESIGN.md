@@ -441,6 +441,7 @@ Studio turns a Content Set, or later an auto-draft, into a video.
 - **Header, two bars:** the document (back, title, save state, undo, style, narration, menu, main action), then the jobs and the Story or Timeline switch. Below 1024 px each bar is 52 px high.
 - **Side panels are tabs:** Materials and Script on the left; Inspector and Assist on the right; Draft assets and Library in Timeline. Both sides fold at every desktop width.
 - **The Templates page is one library frame** (`LibraryFrame.tsx`) for templates, skills and the gallery: a filter rail, search, the list, its count. A style's picture is drawn from its settings (`StylePreview.tsx`); it is not a render.
+- **Generate with prompt is one composer** (`GenerateDialog.tsx`): examples fill it and never send it; the draft then lists what it changed from its starting style.
 - **The Timeline Inspector is one grid:** a label column, then one or two fields that belong together, in sections that fold (`InspectorFields.tsx`). With nothing selected it sums up the draft.
 - **One copper action per job:** Request review in Edit, the decision in Review, the render in Render.
 - **Escape** closes an open header menu and gives the focus back to its button.

@@ -253,6 +253,83 @@ test("the generator previews the style it starts from, then the draft", async ()
   expect(within(preview()).getByRole("heading", { name: "Berita Malam" })).toBeTruthy();
 });
 
+async function openGenerator(api = client()) {
+  await open(api);
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Generate with prompt" })); });
+  return { api, composer: screen.getByLabelText("Describe the style") as HTMLTextAreaElement };
+}
+
+test("an example fills the composer without sending it, and never replaces the person's own words", async () => {
+  const { api, composer } = await openGenerator();
+  const example = (name: RegExp) => act(async () => { fireEvent.click(screen.getByRole("button", { name })); });
+
+  await example(/^Calm night bulletin/);
+  const calm = composer.value;
+  expect(calm.length).toBeGreaterThan(40);
+  await example(/^Fast breaking news/);
+  expect(composer.value).not.toContain(calm);
+
+  fireEvent.change(composer, { target: { value: "My own words." } });
+  await example(/^Calm night bulletin/);
+  expect(composer.value).toBe(`My own words.\n\n${calm}`);
+  expect(api.generateTemplate).not.toHaveBeenCalled();
+});
+
+test("a draft says what it changed from the style it started from", async () => {
+  const drafted = template("tpl_e", "Berita Malam", "prompt");
+  drafted.captions = { style: "kinetic", words_per_caption: 4 };
+  drafted.cuts.max_shot_seconds = 1.8;
+  drafted.beats = { ...drafted.beats, hook: { ...drafted.beats.hook!, dim: 0.3 } };
+  const { composer } = await openGenerator(client({ generateTemplate: mock(async () => ({ template: drafted, summary: {} })) }));
+  expect(screen.queryByRole("button", { name: "Edit and save" })).toBeNull();
+  fireEvent.change(composer, { target: { value: "Cepat" } });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Generate" })); });
+
+  const changes = screen.getByRole("region", { name: "Changed from Style A" });
+  expect(within(changes).getAllByRole("term").map((term) => term.textContent)).toEqual(["Caption style", "Longest shot", "Look per beat", "Narration starter"]);
+  expect(within(changes).getAllByRole("definition").map((value) => value.textContent)).toEqual(["Boxed captions to Kinetic captions", "2.4 s to 1.8 s", "Hook", "Rewritten"]);
+  expect(within(screen.getByRole("region", { name: "Preview" })).getByText("Draft, not saved")).toBeTruthy();
+  // Another try starts from the same style and keeps the words.
+  expect(composer.value).toBe("Cepat");
+  expect(screen.getByRole("button", { name: "Generate again" })).toBeTruthy();
+
+  // Picking another start does not rewrite what this draft was made from.
+  fireEvent.change(screen.getByLabelText("Start from"), { target: { value: "tpl_aaaaaaaaaaaaaaaaaaaaaaaa" } });
+  expect(screen.getByRole("region", { name: "Changed from Style A" })).toBeTruthy();
+});
+
+test("Ctrl+Enter sends the prompt once, and a failure keeps it", async () => {
+  let refuse = (_error: Error) => {};
+  const { api, composer } = await openGenerator(client({ generateTemplate: mock(() => new Promise((_, reject) => { refuse = reject; })) }));
+  const send = () => act(async () => { fireEvent.keyDown(composer, { key: "Enter", ctrlKey: true }); });
+  await send();
+  expect(api.generateTemplate).not.toHaveBeenCalled();
+
+  fireEvent.change(composer, { target: { value: "Tenang" } });
+  await act(async () => { fireEvent.keyDown(composer, { key: "Enter" }); });
+  expect(api.generateTemplate).not.toHaveBeenCalled();
+  await send();
+  await send();
+  expect(api.generateTemplate).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole("status").textContent).toBe("Drafting from Style A…");
+
+  await act(async () => { refuse(new Error("down")); });
+  expect(screen.getByRole("alert").textContent).toContain("could not be generated");
+  expect(composer.value).toBe("Tenang");
+  expect(screen.getByRole("button", { name: /^Calm night bulletin/ })).toBeTruthy();
+});
+
+test("the generator still works when the templates could not be loaded", async () => {
+  const { api, composer } = await openGenerator(client({
+    listTemplates: mock(async () => { throw new Error("down"); }), generateTemplate: mock(() => new Promise(() => {})),
+  }));
+  expect(screen.queryByLabelText("Start from")).toBeNull();
+  fireEvent.change(composer, { target: { value: "Tenang" } });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Generate" })); });
+  expect(api.generateTemplate).toHaveBeenCalledWith("project_001", "Tenang", "style_a");
+  expect(screen.getByRole("status").textContent).toBe("Generating…");
+});
+
 test("the editor's preview follows the fields", async () => {
   await open();
   await act(async () => { fireEvent.click(within(card("Radio Malam")).getByRole("button", { name: "Edit" })); });

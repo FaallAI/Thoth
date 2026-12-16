@@ -13,7 +13,6 @@ import {
   type GalleryKind,
   type GalleryPublishRequest,
   type SkillTarget,
-  type StyleGenerateResult,
   type StyleTemplateBody,
   type StyleTemplateView,
   type TemplatesClient,
@@ -35,6 +34,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { MessageKey, PluralKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
 
+import { GenerateDialog } from "./GenerateDialog";
 import { LibraryFrame, NoMatch, type RailItem } from "./LibraryFrame";
 import { SLOT_TONE, SlotList } from "./SlotReview";
 import { StylePreviewPane, StyleThumb } from "./StylePreview";
@@ -402,73 +402,6 @@ function TemplateEditor({ client, template, create, onClose, onSaved }: {
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>{t("common.cancel")}</Button>
           <Button type="submit" disabled={busy}>{t("templates.save")}</Button>
-        </DialogFooter>
-      </form>
-    </FormDialog>
-  );
-}
-
-function GenerateDialog({ client, projects, projectId, templates, onClose, onUse }: {
-  client: TemplatesClient;
-  projects: Props["projects"];
-  projectId: string | null;
-  templates: StyleTemplateView[];
-  onClose: () => void;
-  onUse: (template: StyleTemplateView) => void;
-}) {
-  const { t } = useLocale();
-  const [project, setProject] = useState(
-    projects.some((entry) => entry.project_id === projectId) ? projectId! : projects[0]?.project_id ?? "",
-  );
-  const [base, setBase] = useState("style_a");
-  const [prompt, setPrompt] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<MessageKey | null>(null);
-  const [result, setResult] = useState<StyleGenerateResult | null>(null);
-
-  async function generate() {
-    setBusy(true);
-    setError(null);
-    try {
-      setResult(await client.generateTemplate(project, prompt.trim(), base));
-    } catch (failure) {
-      setError(codeOf(failure) === "style_generate_not_configured" ? "templates.generate.notConfigured" : "templates.generate.failed");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const generated = result?.template as StyleTemplateView | undefined;
-  const previewed = generated ?? templates.find((entry) => entry.template_id === base);
-  return (
-    <FormDialog open onOpenChange={(open) => !open && onClose()} title={t("templates.generate.title")} description={t("templates.generate.description")} className="md:max-w-3xl">
-      <form className="flex min-w-0 flex-col gap-4" onSubmit={(event) => { event.preventDefault(); void generate(); }}>
-        <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_17rem]">
-          <div className="flex min-w-0 flex-col gap-4">
-            {projects.length === 0 ? <p className="text-sm text-status-waiting">{t("templates.generate.noProject")}</p> : (
-              <Field label={t("templates.generate.project")}>
-                <NativeSelect value={project} onChange={(event) => setProject(event.target.value)}>
-                  {projects.map((entry) => <option key={entry.project_id} value={entry.project_id}>{entry.name}</option>)}
-                </NativeSelect>
-              </Field>
-            )}
-            <Field label={t("templates.generate.base")}>
-              <NativeSelect value={base} onChange={(event) => setBase(event.target.value)}>
-                {templates.map((entry) => <option key={entry.template_id} value={entry.template_id}>{entry.name}</option>)}
-              </NativeSelect>
-            </Field>
-            <Field label={t("templates.generate.prompt")}>
-              <Textarea className="min-h-40" maxLength={2_000} value={prompt} onChange={(event) => setPrompt(event.target.value)} />
-            </Field>
-            {error && <Notice>{t(error)}</Notice>}
-          </div>
-          {previewed && <StylePreviewPane body={bodyOf(previewed)} />}
-        </div>
-        <DialogFooter>
-          {generated && <Button type="button" variant="outline" onClick={() => onUse(generated)}>{t("templates.generate.save")}</Button>}
-          <Button type="submit" disabled={busy || projects.length === 0 || !prompt.trim()}>
-            {busy ? t("templates.generate.busy") : t("templates.generate.run")}
-          </Button>
         </DialogFooter>
       </form>
     </FormDialog>

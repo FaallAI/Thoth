@@ -49,8 +49,8 @@ export function StyleThumb({ look, className }: { look: Look; className?: string
   );
 }
 
-/** The side of a style's form: what the fields add up to. */
-export function StylePreviewPane({ body }: { body: StyleTemplateBody }) {
+/** The side of a style's form: what the fields add up to. The note says which style this is. */
+export function StylePreviewPane({ body, note }: { body: Look & Pick<StyleTemplateBody, "description" | "cuts" | "narration">; note?: string }) {
   const { t, number } = useLocale();
   const facts: [MessageKey, string][] = [
     ["templates.field.captionStyle", t(`templates.caption.${body.captions.style}` as MessageKey)],
@@ -61,6 +61,7 @@ export function StylePreviewPane({ body }: { body: StyleTemplateBody }) {
     <section aria-label={t("templates.preview")} className="flex min-w-0 flex-col gap-4 self-start rounded-xl border border-hairline bg-well p-3 md:sticky md:top-0">
       <StyleThumb look={body} className="aspect-[4/3] w-full" />
       <div className="flex flex-col gap-1 px-1 [overflow-wrap:anywhere]">
+        {note && <p className="text-xs text-muted-ink">{note}</p>}
         <h3 className="font-semibold text-ink">{body.name || t("templates.field.name")}</h3>
         {body.description && <p className="text-muted-ink">{body.description}</p>}
       </div>

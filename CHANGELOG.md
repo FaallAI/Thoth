@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-12-16 - Rebuild Generate with prompt as a composer
+
+- The operator found the Generate dialog lacking. It was a plain form: two selects, a text box and a preview. It now follows `ai-chat-3` (paid, rebuilt by hand from its public preview) and `c-input-group-18` (free, its structure used on the dashboard's own input group).
+- Four example prompts sit over one composer. An example fills the composer and sends nothing. It replaces another example, but is added below words the person typed. The examples ask only for what a template can hold.
+- The starting style, the project and Generate are the composer's toolbar. The composer has the focus when the dialog opens, and Ctrl+Enter sends it.
+- A finished draft lists what it changed from its starting style (captions, shots, voice, beats, narration), worked out in the browser from the two templates. Edit and save becomes the one copper action and Generate turns into Generate again. Each try starts from the chosen style, because the API has no follow-up on a draft.
+- While the model works the dialog says which style it drafts from. A failure keeps the words. If the template list could not be loaded, the style picker and the preview are left out.
+- No existing test changed. No API call changed. The offline fixture server now answers the generate request with a made-up draft.
+- Verified: 2,259 dashboard tests, `tsc -b`, oxlint with 0 errors, the app and preview frame build, and 232 of 232 offline browser tests. Contrast and control names were checked on the open dialog. No real model was called, so how well the examples work with one is not known.
+- Next steps: the operator looks at the dialog. Push, pull request, merge, deploy and the live audit each need their own approval.
+
 ## 2026-12-16 - Rebuild the Templates page as a library
 
 - The operator asked for ReUI blocks on the Templates page, with visual parity where a block is paid. All five that fit are paid, so they were rebuilt by hand from their public previews: `dialog-5` (the library frame), `settings-13` (skill tiles), `card-5` (gallery tiles) and `dialog-11` (a form beside its preview). `empty-state-10` gave the empty state its two actions.

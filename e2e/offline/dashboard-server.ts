@@ -181,6 +181,9 @@ const styles = [
   } }),
   style('shared', 'Evening bulletin', 'gallery', 'boxed', { creator_credit: 'Field newsroom' }),
 ];
+const draft = style('draft', 'Night harbor bulletin', 'prompt', 'kinetic', { description: 'Low, even and unhurried.', cuts: { max_shot_seconds: 2.5, min_shot_seconds: 1, planned: true },
+  beats: { ...styles[0]!.beats, hook: { use: true, background: 'none', dim: .4 }, outro: { use: false, background: 'none', dim: 0 } },
+  narration: { starter: 'Open with what happened, then who it affects.', delivery: { stability: .6, guide: 'Low and even.' } } });
 const skill = (skill_id: string, name: string, over = {}) => ({ skill_id, slug: skill_id, name, description: 'Keeps the first sentence under twelve words.', instructions: 'Keep it short.', enabled: true, origin: 'custom', revision: 1, targets: ['narration_script', 'planner'], created_at: updated, updated_at: updated, ...over });
 const skills = [skill('short-hook', 'Short hook'), skill('numbers', 'Say numbers the way people say them', { enabled: false, targets: ['narration_script'], creator_credit: 'Field newsroom' })];
 const gallery = [
@@ -235,6 +238,11 @@ Bun.serve({
     const state = from.searchParams.get('state');
     const studio = studioResponse(request.method, path, state);
     if (studio) return studio;
+    // A made-up draft; `slow` never answers, `error` refuses.
+    if (request.method === 'POST' && path === '/api/v1/styles/generate') {
+      if (state === 'slow') return new Promise<Response>(() => {});
+      return state === 'error' ? Response.json({ detail: { code: 'style_generate_unavailable' } }, { status: 503 }) : Response.json({ template: draft, summary: draft });
+    }
     if (request.method !== 'GET') return new Response(null, { status: 405 });
     const styleId = path.match(/^\/api\/v1\/styles\/(\w+)$/)?.[1];
     if (styleId && styleId !== 'harness') return Response.json(styles.find((item) => item.template_id === styleId) ?? null);
