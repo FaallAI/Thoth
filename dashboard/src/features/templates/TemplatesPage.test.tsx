@@ -2,6 +2,7 @@
 
 import { afterEach, expect, mock, test } from "bun:test";
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 import type {
   GalleryItem,
@@ -94,6 +95,18 @@ function card(name: string) {
   return screen.getByRole("listitem", { name });
 }
 
+/** Opens a card's menu and picks one of its actions. */
+async function pick(name: string, action: string) {
+  await userEvent.click(within(card(name)).getByRole("button", { name: `More actions for ${name}` }));
+  await userEvent.click(await screen.findByRole("menuitem", { name: action }));
+}
+
+async function filter(name: RegExp) {
+  await act(async () => { fireEvent.click(screen.getByRole("radio", { name })); });
+}
+
+const names = () => screen.queryAllByRole("listitem").map((item) => item.getAttribute("aria-label"));
+
 test("lists built-in and workspace templates; a built-in one is only duplicated", async () => {
   const api = await open();
 
@@ -149,7 +162,7 @@ test("edits a workspace template as a new revision", async () => {
 
 test("archives a workspace template after a confirmation", async () => {
   const api = await open();
-  await act(async () => { fireEvent.click(within(card("Radio Malam")).getByRole("button", { name: "Archive" })); });
+  await pick("Radio Malam", "Archive");
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Archive template" })); });
 
   expect(api.archiveTemplate).toHaveBeenCalledWith("tpl_aaaaaaaaaaaaaaaaaaaaaaaa");
@@ -183,7 +196,90 @@ test("without a project the prompt generator asks for one first", async () => {
   expect(api.generateTemplate).not.toHaveBeenCalled();
 });
 
+test("the rail filters templates by where they came from, and search narrows them further", async () => {
+  await open(client({ listTemplates: mock(async () => [
+    template("style_a", "Style A", "built_in"), template("style_b", "Style B", "built_in"), template("tpl_1", "Radio Malam", "custom"),
+  ]) }));
+  expect(names()).toEqual(["Style A", "Style B", "Radio Malam"]);
+  expect(screen.getByText("3 templates")).toBeTruthy();
+
+  await filter(/^Built-in/);
+  expect(names()).toEqual(["Style A", "Style B"]);
+  const search = screen.getByRole("searchbox", { name: "Search templates" });
+  fireEvent.change(search, { target: { value: "style b" } });
+  expect(names()).toEqual(["Style B"]);
+  expect(screen.getByText("1 of 3 shown")).toBeTruthy();
+
+  fireEvent.change(search, { target: { value: "radio" } });
+  expect(names()).toEqual([]);
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Clear filters" })); });
+  expect(names()).toEqual(["Style A", "Style B", "Radio Malam"]);
+});
+
+test("a template's picture is drawn from its own settings", async () => {
+  const kinetic = template("style_b", "Style B", "built_in");
+  kinetic.captions = { style: "kinetic", words_per_caption: 1 };
+  await open(client({ listTemplates: mock(async () => [template("style_a", "Style A", "built_in"), kinetic]) }));
+
+  const picture = (name: string) => card(name).querySelector("[data-caption-style]")!;
+  expect(picture("Style A").getAttribute("data-caption-style")).toBe("boxed");
+  expect(picture("Style A").textContent).toBe("Style A");
+  expect(picture("Style B").getAttribute("data-caption-style")).toBe("kinetic");
+  expect(picture("Style B").textContent).toBe("Style");
+  expect(within(card("Style B")).getByText("Kinetic captions")).toBeTruthy();
+  expect(within(card("Style B")).getByText("Shots up to 2.4 s")).toBeTruthy();
+});
+
+test("a template's code slots are folded, with their states in view", async () => {
+  const coded = template("tpl_1", "Radio Malam", "custom");
+  const slot = { source: "x", sha256: "abcdef0123456789", gate_errors: [], probe: null };
+  coded.slots = { caption: { ...slot, status: "draft" }, heading: { ...slot, status: "failed" } } as never;
+  await open(client({ listTemplates: mock(async () => [coded, template("style_a", "Style A", "built_in")]) }));
+
+  const fold = card("Radio Malam").querySelector("details")!;
+  expect(fold.open).toBe(false);
+  expect(fold.querySelector("summary")!.textContent).toBe("Code slotsDraft 1Failed 1");
+  expect(card("Style A").querySelector("details")).toBeNull();
+});
+
+test("the generator previews the style it starts from, then the draft", async () => {
+  await open();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Generate with prompt" })); });
+  const preview = () => screen.getByRole("region", { name: "Preview" });
+  expect(within(preview()).getByRole("heading", { name: "Style A" })).toBeTruthy();
+
+  fireEvent.change(screen.getByLabelText("Describe the style"), { target: { value: "Tenang" } });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Generate" })); });
+  expect(within(preview()).getByRole("heading", { name: "Berita Malam" })).toBeTruthy();
+});
+
+test("the editor's preview follows the fields", async () => {
+  await open();
+  await act(async () => { fireEvent.click(within(card("Radio Malam")).getByRole("button", { name: "Edit" })); });
+  fireEvent.change(screen.getByLabelText("Template name"), { target: { value: "Radio Pagi" } });
+  fireEvent.change(screen.getByLabelText("Caption style"), { target: { value: "kinetic" } });
+  const preview = screen.getByRole("region", { name: "Preview" });
+  expect(within(preview).getByRole("heading", { name: "Radio Pagi" })).toBeTruthy();
+  expect(within(preview).getByText("Kinetic captions")).toBeTruthy();
+});
+
 // --- skills ----------------------------------------------------------------------------------
+
+test("the rail filters skills by the step that reads them", async () => {
+  await open(client({ listSkills: mock(async () => [skill("skl_1", "Calm News", ["narration_script"]), skill("skl_2", "Wide Shots", ["planner"])]) }));
+  await tab("Skills");
+  await filter(/^Planner/);
+  expect(names()).toEqual(["Wide Shots"]);
+  expect(screen.getByText("1 of 2 shown")).toBeTruthy();
+});
+
+test("with no skills the page offers each way to add one once", async () => {
+  await open();
+  await tab("Skills");
+  expect(screen.getByText("No skills yet")).toBeTruthy();
+  expect(screen.getAllByRole("button", { name: "New skill" })).toHaveLength(1);
+  expect(screen.getAllByRole("button", { name: "Import SKILL.md" })).toHaveLength(1);
+});
 
 const SKILL_MD = "---\nname: Calm News\ntargets: [narration_script, planner]\n---\nWrite firm, short sentences.\n";
 
@@ -228,12 +324,12 @@ test("exports a skill as SKILL.md and deletes it", async () => {
   await tab("Skills");
 
   expect(within(card("Calm News")).getByText("by @kreator")).toBeTruthy();
-  await act(async () => { fireEvent.click(within(card("Calm News")).getByRole("button", { name: "Export" })); });
+  await pick("Calm News", "Export");
   expect(api.getSkill).toHaveBeenCalledWith("skl_1");
   expect((screen.getByLabelText("SKILL.md") as HTMLTextAreaElement).value).toContain("name: Calm News");
 
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Close" })); });
-  await act(async () => { fireEvent.click(within(card("Calm News")).getByRole("button", { name: "Delete" })); });
+  await pick("Calm News", "Delete");
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Delete skill" })); });
   expect(api.deleteSkill).toHaveBeenCalledWith("skl_1");
   expect(screen.queryByRole("listitem", { name: "Calm News" })).toBeNull();
@@ -265,6 +361,17 @@ test("installs a published item and names its creator", async () => {
 
   expect(api.installGalleryItem).toHaveBeenCalledWith(ITEM.gallery_id);
   expect(within(card("Calm News")).getByText("Installed")).toBeTruthy();
+});
+
+test("search narrows the gallery by name, description and creator", async () => {
+  const other = { ...ITEM, gallery_id: "gal_b", name: "Night Desk", description: "Slow cuts", creator_credit: "@lain" };
+  await open(client({ listGallery: mock(async () => [ITEM, other]) }));
+  await tab("Gallery");
+  const search = screen.getByRole("searchbox", { name: "Search the gallery" });
+  for (const [query, found] of [["steady", "Calm News"], ["@lain", "Night Desk"]] as const) {
+    fireEvent.change(search, { target: { value: query } });
+    expect(names()).toEqual([found]);
+  }
 });
 
 test("a creator approves or declines a pending publish request", async () => {
@@ -319,10 +426,10 @@ test("publish refusal shows the style_has_code copy", async () => {
 test("the workshop opens from a Workshop button and from each editable template", async () => {
   const onOpenWorkshop = mock((_id?: string) => {});
   await open(client(), { onOpenWorkshop });
-  expect(within(card("Style A")).queryByRole("button", { name: "Edit with a prompt" })).toBeNull();
+  expect(within(card("Style A")).queryByRole("button", { name: /More actions/ })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Workshop" }));
   expect(onOpenWorkshop).toHaveBeenLastCalledWith();
-  fireEvent.click(within(card("Radio Malam")).getByRole("button", { name: "Edit with a prompt" }));
+  await pick("Radio Malam", "Edit with a prompt");
   expect(onOpenWorkshop).toHaveBeenLastCalledWith("tpl_aaaaaaaaaaaaaaaaaaaaaaaa");
 });
 

@@ -184,8 +184,9 @@ const styles = [
 const skill = (skill_id: string, name: string, over = {}) => ({ skill_id, slug: skill_id, name, description: 'Keeps the first sentence under twelve words.', instructions: 'Keep it short.', enabled: true, origin: 'custom', revision: 1, targets: ['narration_script', 'planner'], created_at: updated, updated_at: updated, ...over });
 const skills = [skill('short-hook', 'Short hook'), skill('numbers', 'Say numbers the way people say them', { enabled: false, targets: ['narration_script'], creator_credit: 'Field newsroom' })];
 const gallery = [
-  { gallery_id: 'g1', kind: 'style_template', name: 'Evening bulletin', description: 'Calm cuts and a boxed caption.', creator_credit: 'Field newsroom', payload: {}, published_at: updated, slug: 'evening', version: 1 },
-  { gallery_id: 'g2', kind: 'skill', name: 'Short hook', description: 'Keeps the first sentence under twelve words.', creator_credit: 'Field newsroom', payload: {}, published_at: updated, slug: 'hook', version: 2 },
+  { gallery_id: 'g1', kind: 'style_template', name: 'Evening bulletin', description: 'Calm cuts and a boxed caption.', creator_credit: 'Field newsroom', payload: styles[3], published_at: updated, slug: 'evening', version: 1 },
+  { gallery_id: 'g3', kind: 'style_template', name: 'Night ferry', description: 'One word at a time, over a darker picture.', creator_credit: 'Coast desk', payload: style('ferry', 'Night ferry', 'custom', 'kinetic'), published_at: updated, slug: 'ferry', version: 1 },
+  { gallery_id: 'g2', kind: 'skill', name: 'Short hook', description: 'Keeps the first sentence under twelve words.', creator_credit: 'Field newsroom', payload: { targets: ['narration_script', 'planner'] }, published_at: updated, slug: 'hook', version: 2 },
 ];
 const requests = [{ request_id: 'r1', kind: 'style_template', status: 'pending', source_workspace_id: 'demo', source_item_id: 'mine', source_revision: 1, proposed_credit: 'Field newsroom', note: 'Other desks asked for it.', requested_by: 'admin', created_at: updated }];
 const candidates = [{ kind: 'style_template', item_id: 'mine', name: 'Harbor desk', description: '', revision: 1, source_workspace_id: 'demo' }];

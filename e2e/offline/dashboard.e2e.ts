@@ -342,6 +342,61 @@ test('the editor menu and its side tabs work from the keyboard', async ({ app, b
   expect(await browser.evaluate(errors)).toEqual([]);
 });
 
+test('the template library fits the page, filters from the keyboard and keeps its menus on screen', async ({ app, browser }) => {
+  const names = () => browser.evaluate(() => Array.from(document.querySelectorAll('main section li[aria-label]'), (item) => item.getAttribute('aria-label')!));
+  // Cards past the library's edge, and words drawn under 12 pixels.
+  const broken = () => browser.evaluate(() => {
+    const frame = document.querySelector('main section section')!.getBoundingClientRect();
+    const cards = Array.from(document.querySelectorAll('main section li[aria-label]'), (item) => item.getBoundingClientRect());
+    const small = Array.from(document.querySelectorAll<HTMLElement>('main [data-caption-style] p'), (item) => parseFloat(getComputedStyle(item).fontSize));
+    return cards.filter((box) => box.left < frame.left || box.right > frame.right + 1).length + small.filter((size) => size < 12).length;
+  });
+  const tab = (index: number) => browser.evaluate((at) => document.querySelectorAll<HTMLElement>('main [role="tab"]')[at]!.click(), index);
+
+  for (const state of ['', '?state=long', '?state=empty', '?state=error']) {
+    await app.open('/templates' + state);
+    for (const index of [0, 1, 2]) {
+      await tab(index);
+      await expect.poll(() => browser.evaluate(() => document.querySelectorAll('main [role="status"][aria-label]').length)).toBe(0);
+      await browser.evaluate(settle);
+      expect(await browser.evaluate(overflow)).toBeLessThanOrEqual(0);
+      if (state === '' || state === '?state=long') expect(await broken()).toBe(0);
+    }
+  }
+
+  await app.open('/templates');
+  await expect.poll(names).toEqual(['Explainer A', 'Kinetic news', 'Harbor desk', 'Evening bulletin']);
+  await browser.evaluate(() => document.querySelector<HTMLElement>('main [role="radio"][aria-checked="true"]')!.focus());
+  await browser.keyboard.press('ArrowDown');
+  await expect.poll(names).toEqual(['Explainer A', 'Kinetic news']);
+  await browser.keyboard.press('ArrowDown');
+  await expect.poll(names).toEqual(['Harbor desk']);
+
+  await browser.evaluate(() => document.querySelector<HTMLElement>('main li summary')!.focus());
+  await browser.keyboard.press('Enter');
+  expect(await browser.evaluate(() => document.querySelector<HTMLDetailsElement>('main li details')!.open)).toBe(true);
+  await browser.evaluate(() => document.querySelector<HTMLElement>('main li [aria-haspopup="menu"]')!.focus());
+  await browser.keyboard.press('Enter');
+  await expect.poll(() => browser.evaluate(() => {
+    const box = document.querySelector('[role="menu"]')?.getBoundingClientRect();
+    return box !== undefined && box.width > 0 && box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight;
+  })).toBe(true);
+  await browser.evaluate(settle);
+  await app.screenshot('template-library');
+  await browser.keyboard.press('Escape');
+
+  // The editor's pickers show their whole word on a phone too.
+  await browser.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('main li button')).find((button) => button.textContent === 'Edit')!.click());
+  await expect.poll(() => browser.evaluate(() => document.querySelectorAll('[role="dialog"] fieldset select').length)).toBe(6);
+  expect(await browser.evaluate(() => Array.from(document.querySelectorAll<HTMLSelectElement>('[role="dialog"] fieldset select')).filter((select) => {
+    const style = getComputedStyle(select);
+    const pen = document.createElement('canvas').getContext('2d')!;
+    pen.font = style.font;
+    return pen.measureText(select.selectedOptions[0]!.text).width > select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  }).length)).toBe(0);
+  expect(await browser.evaluate(errors)).toEqual([]);
+});
+
 test('the style workshop fits the page in every state', async ({ app, browser }) => {
   for (const state of ['', '&state=empty', '&state=running', '&state=capped', '&state=failed', '&state=nomodel']) {
     await app.open('/templates/workshop?template=mine' + state);

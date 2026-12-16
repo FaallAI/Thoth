@@ -39,7 +39,7 @@ const PAGES: { path: string; title: MessageKey; about?: MessageKey; project?: bo
   { path: "/studio", title: "nav.studio", project: true },
   { path: "/assets", title: "nav.assets", about: "library.subtitle" },
   { path: "/templates/workshop", title: "workshop.title", about: "workshop.about", parent: { to: "/templates", label: "nav.templates" } },
-  { path: "/templates", title: "nav.templates", about: "templates.subtitle" },
+  { path: "/templates", title: "nav.templates", about: "templates.about" },
   { path: "/inbox", title: "nav.inbox", about: "page.about.inbox", narrow: true },
   { path: "/usage", title: "nav.usage", about: "page.about.usage" },
   { path: "/billing", title: "nav.billing", about: "page.about.billing", narrow: true },

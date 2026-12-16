@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-12-16 - Rebuild the Templates page as a library
+
+- The operator asked for ReUI blocks on the Templates page, with visual parity where a block is paid. All five that fit are paid, so they were rebuilt by hand from their public previews: `dialog-5` (the library frame), `settings-13` (skill tiles), `card-5` (gallery tiles) and `dialog-11` (a form beside its preview). `empty-state-10` gave the empty state its two actions.
+- Templates, Skills and Gallery share one frame: a filter rail (origin, the step that reads a skill, kind), search, the list, and its count. The rail becomes a row of chips when the frame is narrow.
+- A template's picture is drawn from its own caption style, words per caption, main background and dim. It is not a render, and the API has none to show. The generator and the editor show the same preview beside the form.
+- Edit stays on the card; Edit with a prompt, Duplicate, Archive, Export and Delete moved to a menu. A built-in style keeps Duplicate on its card. Code slots fold, with their states in view. The editor's six beats are rows of one table.
+- Each tab now has its own description; the page's line covers all three. An empty skill list offers Import and New skill once.
+- Tests changed for this: Archive, Export, Delete and Edit with a prompt are picked from the card's menu. No API call changed.
+- Verified: 2,255 dashboard tests, `tsc -b`, oxlint with 0 errors, the app and preview frame build, and 224 of 224 offline browser tests. Text contrast and control names were checked on the three tabs, both style dialogs and the workshop. Not checked with the live API's data, and the live and write e2e suites were not run.
+- Next steps: the operator looks at the page. Push, pull request, merge, deploy and the live audit each need their own approval.
+
 ## 2026-12-16 - Rebuild the Timeline inspector
 
 - The operator found the Timeline's Inspector empty without a selection and untidy with one: every field sat on a line of its own. Fields now share one grid with their partner (start and end as time and frame, X and Y, the crop's sides, fade in and out), with the unit inside the field. Sections fold away. Moves and marks are icon buttons in pairs.

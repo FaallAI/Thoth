@@ -17,7 +17,7 @@ type Props = {
 };
 
 /** A probed slot waits for the person's approval. */
-const TONE: Record<string, BadgeTone> = { probed: "waiting", approved: "done", failed: "failed" };
+export const SLOT_TONE: Record<string, BadgeTone> = { probed: "waiting", approved: "done", failed: "failed" };
 
 const ERRORS: Record<string, MessageKey> = {
   style_probe_unavailable: "templates.slots.error.unavailable",
@@ -29,18 +29,19 @@ const ERRORS: Record<string, MessageKey> = {
   style_package_too_large: "templates.slots.error.packageTooLarge",
 };
 
-export function SlotReview({ template, client, canWrite, onChanged }: Props) {
+export function SlotReview(props: Props) {
   const { t } = useLocale();
-  const slots = Object.entries(template.slots ?? {});
-  if (slots.length === 0) return null;
+  if (Object.keys(props.template.slots ?? {}).length === 0) return null;
+  return <Panel title={t("templates.slots")}><SlotList {...props} /></Panel>;
+}
+
+export function SlotList({ template, client, canWrite, onChanged }: Props) {
   return (
-    <Panel title={t("templates.slots")}>
-      <div className="divide-y divide-hairline">
-      {slots.map(([slot, module]) => (
+    <div className="divide-y divide-hairline">
+      {Object.entries(template.slots ?? {}).map(([slot, module]) => (
         <Slot key={slot} id={template.template_id} slot={slot} module={module} client={client} canWrite={canWrite} onChanged={onChanged} />
       ))}
-      </div>
-    </Panel>
+    </div>
   );
 }
 
@@ -68,7 +69,7 @@ function Slot({ id, slot, module, client, canWrite, onChanged }: {
     <div className="flex flex-col gap-2 p-4">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm font-medium text-ink">{slot}</span>
-        <Badge tone={TONE[module.status] ?? "neutral"}>{t(`templates.slots.status.${module.status}` as MessageKey)}</Badge>
+        <Badge tone={SLOT_TONE[module.status] ?? "neutral"}>{t(`templates.slots.status.${module.status}` as MessageKey)}</Badge>
         <code className="flex-1 text-xs text-muted-ink">{module.sha256.slice(0, 12)}</code>
         {canWrite && (
           <Button variant="outline" disabled={busy !== null} onClick={() => void run("probe")}>
