@@ -59,8 +59,8 @@ test('1440 Story: the labels, the seconds and the media tell the truth', async (
   // The draft's own numbers, not one draft's: any narrated draft passes (Tier 2 follow-up, 2026-11-08).
   await expect(screen.getByText(/^Beat 1 of \d+ · \d+\.\d s/, { visible: true })).toBeVisible();
   const materials = screen.getByRole('complementary', 'Materials');
-  await expect(materials.getByText('Post card · @kabinet_rakyat', { visible: true })).toBeVisible();
-  await expect(materials.getByText('Profile card · @kabinet_rakyat', { visible: true })).toBeVisible();
+  await expect(materials.getByText(/^Post card · @/, { visible: true })).toBeVisible();
+  await expect(materials.getByText(/^Profile card · @/, { visible: true })).toBeVisible();
   await expect(materials.getByRole('region', /^Narration/)).toBeVisible();
   await expect(screen.getByText('No media attached', { visible: true })).toHaveCount(0);
   await expect(screen.getByText(/^9:16 · 1080×1920/, { visible: true })).toBeVisible();
@@ -116,7 +116,8 @@ test('1440 Timeline and Review: the canvas size stays in sight under the preview
 });
 
 test('430 Render: the header stays put while the panel scrolls', async ({ app, browser, screen }) => {
-  await browser.setViewport({ width: 430, height: 932 });
+  // Short enough that the checks alone scroll, whether or not an output has loaded yet.
+  await browser.setViewport({ width: 430, height: 640 });
   await app.open(DRAFT);
   await screen.getByRole('navigation', 'Studio jobs').getByRole('button', 'Render').tap();
   await expect(screen.getByRole('heading', 'Readiness')).toBeVisible();

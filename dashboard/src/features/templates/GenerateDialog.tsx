@@ -1,7 +1,7 @@
 // Prompt to template: examples over one composer, then what the draft changed from its start.
 // Every try starts from the chosen style; the API keeps no conversation and saves nothing.
 import { ArrowRight, ArrowUp, Lightbulb, MessagesSquare, Moon, Zap } from "lucide-react";
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState } from "react";
 
 import { TemplatesRequestError, type StyleTemplateView, type TemplatesClient } from "@/api/templates-skills";
 import { FormDialog } from "@/components/FormDialog";
@@ -9,13 +9,12 @@ import { Note } from "@/components/Note";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { NativeSelect } from "@/components/ui/field";
-import { InputGroup, InputGroupAddon, InputGroupTextarea } from "@/components/ui/input-group";
-import { Kbd } from "@/components/ui/kbd";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
 import { cn } from "@/lib/utils";
 
+import { PromptComposer, PromptExamples, PromptSetting } from "./PromptComposer";
 import { StylePreviewPane } from "./StylePreview";
 
 const PROMPT_LIMIT = 2_000;
@@ -40,7 +39,6 @@ export function GenerateDialog({ client, projects, projectId, templates, onClose
 }) {
   const { t } = useLocale();
   const composer = useRef<HTMLTextAreaElement>(null);
-  const promptId = useId();
   const [project, setProject] = useState(
     projects.some((entry) => entry.project_id === projectId) ? projectId! : projects[0]?.project_id ?? "",
   );
@@ -70,9 +68,6 @@ export function GenerateDialog({ client, projects, projectId, templates, onClose
   const examples = EXAMPLES.map(({ id, icon }) => ({
     id, icon, title: t(`templates.generate.example.${id}`), text: t(`templates.generate.example.${id}.prompt`),
   }));
-  /** An example replaces another example; the person's own words stay above it. */
-  const withExample = (text: string) =>
-    !prompt.trim() || examples.some((example) => example.text === prompt) ? text : `${prompt.trimEnd()}\n\n${text}`;
   const drafting = from ? t("templates.generate.drafting", { name: from.name }) : t("templates.generate.busy");
   const previewed = draft?.template ?? from;
 
@@ -88,69 +83,43 @@ export function GenerateDialog({ client, projects, projectId, templates, onClose
                 {EXAMPLES.map(({ id }) => <Skeleton key={id} className="h-11 rounded-lg" />)}
               </div>
             ) : draft ? <Changes {...draft} /> : (
-              <div className="flex flex-col gap-2">
-                <p className={caption}>{t("templates.generate.examples")}</p>
-                {examples.map(({ id, icon, title, text }) => (
-                  <Button
-                    key={id}
-                    type="button"
-                    variant="outline"
-                    className="h-11 w-full min-w-0 justify-start gap-3 px-3.5 font-normal [&_svg]:text-muted-ink"
-                    icon={icon}
-                    disabled={withExample(text).length > PROMPT_LIMIT}
-                    onClick={() => { setPrompt(withExample(text)); composer.current?.focus(); }}
-                  >
-                    <span className="shrink-0 font-medium">{title}</span>
-                    <span className="min-w-0 truncate text-muted-ink">{text}</span>
-                  </Button>
-                ))}
-              </div>
+              <PromptExamples examples={examples} prompt={prompt} limit={PROMPT_LIMIT} onPick={(text) => { setPrompt(text); composer.current?.focus(); }} />
             )}
             <div className="flex flex-col gap-2">
               {error && <Note tone="error" role="alert">{t(error)}</Note>}
               {projects.length === 0 && <Note tone="warning">{t("templates.generate.noProject")}</Note>}
-              <label htmlFor={promptId} className={caption}>{t("templates.generate.prompt")}</label>
-              {/* The group fades when anything in it is disabled; here that is only the send button. */}
-              <InputGroup className="rounded-xl bg-well has-disabled:[&:not(:has([popover]_:disabled))]:opacity-100">
-                <InputGroupTextarea
-                  ref={composer}
-                  id={promptId}
-                  className="max-h-60 min-h-28 px-3.5 pt-3"
-                  placeholder={t("templates.generate.placeholder")}
-                  maxLength={PROMPT_LIMIT}
-                  readOnly={busy}
-                  value={prompt}
-                  onChange={(event) => setPrompt(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey)) return;
-                    event.preventDefault();
-                    void generate();
-                  }}
-                />
-                <InputGroupAddon align="block-end" className="flex-wrap gap-x-4 px-3 pb-3 font-normal">
+              <PromptComposer
+                ref={composer}
+                label={t("templates.generate.prompt")}
+                placeholder={t("templates.generate.placeholder")}
+                limit={PROMPT_LIMIT}
+                value={prompt}
+                onChange={setPrompt}
+                onSend={() => void generate()}
+                sendHint={t("templates.generate.send")}
+                readOnly={busy}
+                settings={<>
                   {templates.length > 0 && (
-                    <Picker label={t("templates.generate.base")}>
+                    <PromptSetting label={t("templates.generate.base")}>
                       <NativeSelect className="flex-1" aria-label={t("templates.generate.base")} value={base} onChange={(event) => setBase(event.target.value)}>
                         {templates.map((entry) => <option key={entry.template_id} value={entry.template_id}>{entry.name}</option>)}
                       </NativeSelect>
-                    </Picker>
+                    </PromptSetting>
                   )}
                   {projects.length > 0 && (
-                    <Picker label={t("templates.generate.project")}>
+                    <PromptSetting label={t("templates.generate.project")}>
                       <NativeSelect className="flex-1" aria-label={t("templates.generate.project")} value={project} onChange={(event) => setProject(event.target.value)}>
                         {projects.map((entry) => <option key={entry.project_id} value={entry.project_id}>{entry.name}</option>)}
                       </NativeSelect>
-                    </Picker>
+                    </PromptSetting>
                   )}
-                  <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-                    <span className="max-sm:hidden pointer-coarse:hidden"><Kbd>Ctrl</Kbd> <Kbd>Enter</Kbd> {t("templates.generate.send")}</span>
-                    <span className="ml-auto tabular-nums">{prompt.length}/{PROMPT_LIMIT}</span>
-                    <Button type="submit" variant={draft ? "outline" : "default"} icon={<ArrowUp aria-hidden="true" />} loading={busy} disabled={!ready}>
-                      {t(busy ? "templates.generate.busy" : draft ? "templates.generate.again" : "templates.generate.run")}
-                    </Button>
-                  </div>
-                </InputGroupAddon>
-              </InputGroup>
+                </>}
+                action={
+                  <Button type="submit" variant={draft ? "outline" : "default"} icon={<ArrowUp aria-hidden="true" />} loading={busy} disabled={!ready}>
+                    {t(busy ? "templates.generate.busy" : draft ? "templates.generate.again" : "templates.generate.run")}
+                  </Button>
+                }
+              />
             </div>
           </div>
           {previewed && <StylePreviewPane body={previewed} note={t(draft ? "templates.generate.unsaved" : "templates.generate.start")} />}
@@ -163,16 +132,6 @@ export function GenerateDialog({ client, projects, projectId, templates, onClose
         )}
       </form>
     </FormDialog>
-  );
-}
-
-/** One setting in the composer's toolbar: its word beside its select, full width on a phone. */
-function Picker({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex w-full min-w-0 items-center gap-2 text-ink sm:w-auto sm:flex-1 sm:basis-60">
-      <span aria-hidden="true" className="w-20 shrink-0 text-xs text-muted-ink">{label}</span>
-      {children}
-    </div>
   );
 }
 

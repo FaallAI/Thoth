@@ -11,7 +11,7 @@ const TILE =
   "grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-hairline bg-raised text-ink transition-colors hover:border-input focus-visible:outline-2 focus-visible:outline-copper pointer-coarse:size-11 [&_svg]:size-4";
 
 /** The small square before a name: sound plays in place, a clip or a picture opens larger. */
-export function MediaPreview({ kind, name, label, url, load }: {
+export function MediaPreview({ kind, name, label, url, load, className }: {
   kind: "audio" | "video" | "image";
   name: string;
   /** The button's name, where "Play" or "Preview" with the name does not fit. */
@@ -20,6 +20,8 @@ export function MediaPreview({ kind, name, label, url, load }: {
   url?: string;
   /** Asks for a short-lived address on each press; undefined means the answer came too late to use. */
   load?: () => Promise<string | undefined>;
+  /** Another size for the square. */
+  className?: string;
 }) {
   const { t } = useLocale();
   const [failed, setFailed] = useState<{ url?: string }>();
@@ -33,7 +35,7 @@ export function MediaPreview({ kind, name, label, url, load }: {
   const unavailable = t("library.previewUnavailable");
 
   if (broken && !load) {
-    return <span role="img" aria-label={unavailable} title={unavailable} className={cn(TILE, "text-muted-ink hover:border-hairline")}><EyeOff aria-hidden="true" /></span>;
+    return <span role="img" aria-label={unavailable} title={unavailable} className={cn(TILE, "text-muted-ink hover:border-hairline", className)}><EyeOff aria-hidden="true" /></span>;
   }
 
   const press = async () => {
@@ -58,7 +60,7 @@ export function MediaPreview({ kind, name, label, url, load }: {
   const Icon = broken ? EyeOff : sound ? (playing ? Pause : Play) : kind === "video" ? Film : ImageIcon;
   return (
     <>
-      <PlainButton type="button" className={TILE} title={broken ? unavailable : action} aria-label={action} onClick={() => void press()}>
+      <PlainButton type="button" className={cn(TILE, className)} title={broken ? unavailable : action} aria-label={action} onClick={() => void press()}>
         {!drawn ? <Icon aria-hidden="true" />
           : kind === "image"
             ? <img src={url} alt="" loading="lazy" onError={onError} className="size-full object-cover" />

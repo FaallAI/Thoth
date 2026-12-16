@@ -451,6 +451,21 @@ test('the style workshop fits the page in every state', async ({ app, browser })
     expect(await browser.evaluate(overflow)).toBeLessThanOrEqual(0);
     await app.screenshot('workshop' + (state.split('=')[1] ?? ''));
   }
+  // A new style starts from the examples; nothing in the box or its toolbar may be cut.
+  await app.open('/templates/workshop');
+  await expect.poll(() => browser.evaluate(() => document.querySelectorAll('main form button[type="button"]').length)).toBe(4);
+  await browser.evaluate(() => document.querySelector<HTMLElement>('main form button[type="button"]')!.focus());
+  await browser.keyboard.press('Enter');
+  await expect.poll(() => browser.evaluate(() => (document.activeElement as HTMLTextAreaElement).value?.length ?? 0)).toBeGreaterThan(40);
+  await browser.keyboard.press('Control+Enter');
+  await expect.poll(() => browser.evaluate(() => document.querySelectorAll('main input[type="number"]').length)).toBe(1);
+  await browser.evaluate(settle);
+  expect(await browser.evaluate(overflow)).toBeLessThanOrEqual(0);
+  expect(await browser.evaluate(() => {
+    const box = document.querySelector('main form [data-slot="input-group"]')!.getBoundingClientRect();
+    return [...document.querySelectorAll('main form [data-slot="input-group"] *')].map((node) => node.getBoundingClientRect()).filter((part) => part.width > 0 && (part.left < box.left - 1 || part.right > box.right + 1)).length;
+  })).toBe(0);
+  await app.screenshot('workshop-estimate');
   expect(await browser.evaluate(errors)).toEqual([]);
 });
 

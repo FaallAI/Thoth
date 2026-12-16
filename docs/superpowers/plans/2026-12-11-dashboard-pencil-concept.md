@@ -44,7 +44,7 @@ The first fold must show what needs a decision on Runs and which draft is ready 
 
 ## Revised direction · Motion Workspace
 
-The previous Motion Workspace, Workspace Administration, and original Review Desk pages remain in [the Pencil review document](../../../design/clipper-review-desk.pen). They contain the first desktop and phone concepts and the previous administration designs. The [Motion Workspace PNG previews](../../../design/previews/clipper-motion-workspace/) use synthetic data and show fixed frames.
+The previous Motion Workspace, Workspace Administration, and original Review Desk pages remain in [the Pencil review document](../../../design/clipper-review-desk.pen). They contain the first desktop and phone concepts and the previous administration designs. The Motion Workspace PNG previews (not kept in the repository; export them again from the Pencil file) use synthetic data and show fixed frames.
 
 The typographic system uses Space Grotesk for titles, Instrument Sans for controls and body text, and IBM Plex Mono for duration, quota and metadata. Deep blue surfaces anchor the workspace. Cyan and mint guide focus. State colors are paired with text. Media has a different role on each page: source context for Runs, a portrait draft cover for Studio and a file-type illustration for an empty Asset Library.
 
@@ -94,7 +94,7 @@ The [Cult UI MCP setup](https://www.cult-ui.com/docs/mcp-server) uses the shadcn
 
 ### Verification and next gate
 
-- The 23 [design PNGs](../../../design/previews/clipper-hig/) capture desktop compositions at 1440 px, phone compositions at 390 px, and the 320 px Indonesian specimen. The Pencil file includes clear glass over media and a time-based running-stage fill. The sheet and focus sequence is storyboarded for implementation.
+- The 23 design PNGs (not kept in the repository; export them again from the Pencil file) capture desktop compositions at 1440 px, phone compositions at 390 px, and the 320 px Indonesian specimen. The Pencil file includes clear glass over media and a time-based running-stage fill. The sheet and focus sequence is storyboarded for implementation.
 - The next gate is operator visual review in Pencil. Verify route actions, desktop and phone reflow, keyboard focus, larger text, reduced motion and opacity, and real media when the concept is implemented. Push, merge, deployment and live backend actions follow their existing authorization gates.
 
 ### Glass material revision
@@ -120,6 +120,6 @@ The [Cult UI MCP setup](https://www.cult-ui.com/docs/mcp-server) uses the shadcn
 ### Detailed surfaces and next review
 
 - The [detailed interaction specification](../specs/2026-12-12-dashboard-hig-detail.md) captures the page and component contracts behind the HIG canvases. It follows the real editor modes, viewport flags, source import, saved revision gates, and optional Studio capabilities.
-- The Pencil document includes 25 detail artboards across three dedicated pages. Review Studio Editing and Studio Delivery first, then Workspace Details. Their exports are in `design/previews/clipper-hig-detail/`.
+- The Pencil document includes 25 detail artboards across three dedicated pages. Review Studio Editing and Studio Delivery first, then Workspace Details. Their exports are in `design/previews/clipper-hig-detail/` (not kept in the repository).
 - After review, scope the implementation into the shared shell, Studio Editing, Studio Delivery and the remaining workspace views. Retain the separate gates for provider, checkout, live validation, push, merge and deployment.
 
