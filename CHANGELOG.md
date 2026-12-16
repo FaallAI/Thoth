@@ -9,6 +9,7 @@ All notable changes to this project will be documented in this changelog.
 - The starting style, the project and Generate are the composer's toolbar. The composer has the focus when the dialog opens, and Ctrl+Enter sends it.
 - A finished draft lists what it changed from its starting style (captions, shots, voice, beats, narration), worked out in the browser from the two templates. Edit and save becomes the one copper action and Generate turns into Generate again. Each try starts from the chosen style, because the API has no follow-up on a draft.
 - While the model works the dialog says which style it drafts from. A failure keeps the words. If the template list could not be loaded, the style picker and the preview are left out.
+- Fixed before the push: removing Cult UI (6ee9b36f) had left `dashboard/components.json` as broken JSON. No build or test reads it, but the shadcn command does. It is back to the version on master.
 - No existing test changed. No API call changed. The offline fixture server now answers the generate request with a made-up draft.
 - Verified: 2,259 dashboard tests, `tsc -b`, oxlint with 0 errors, the app and preview frame build, and 232 of 232 offline browser tests. Contrast and control names were checked on the open dialog. No real model was called, so how well the examples work with one is not known.
 - Next steps: the operator looks at the dialog. Push, pull request, merge, deploy and the live audit each need their own approval.
