@@ -426,3 +426,21 @@ test("the list shows loading rows until the first page is in", async () => {
   expect(await screen.findByText("asset_video")).toBeDefined();
   expect(screen.queryByRole("status", { name: /Loading/ })).toBeNull();
 });
+
+test("a failed next page keeps the rows already loaded, and Retry asks for that page", async () => {
+  let calls = 0;
+  const list = mock(async () => {
+    calls += 1;
+    if (calls === 1) return page({ next_cursor: "page_2" });
+    if (calls === 2) throw new Error("503");
+    return page({ assets: [asset({ asset_id: "asset_later" })], next_cursor: null });
+  });
+  mount(list);
+  fireEvent.click(await screen.findByRole("button", { name: "Load more assets" }));
+  const retry = await screen.findByRole("button", { name: "Retry loading assets" });
+  expect(screen.getByText("asset_video")).toBeDefined();
+  fireEvent.click(retry);
+  expect(await screen.findByText("asset_later")).toBeDefined();
+  expect(screen.getByText("asset_video")).toBeDefined();
+  expect(JSON.stringify(list.mock.calls[2])).toContain("page_2");
+});
