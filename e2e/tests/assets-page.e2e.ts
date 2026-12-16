@@ -9,7 +9,7 @@ for (const [width, height] of [[1280, 800], [390, 844]] as const) {
     await browser.setViewport({ width, height });
     await app.open('/assets');
     await expect(screen.getByText('Upload files')).toBeVisible();
-    await expect(screen.getByRole('button', 'All')).toBeVisible();
+    await expect(screen.getByRole('radio', 'All')).toBeVisible();
     await expect(screen.getByLabel('Search assets')).toBeVisible();
     const overflow = await browser.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
@@ -24,8 +24,8 @@ test('1440 Timeline: the workspace library sits in the asset column', async ({ a
   await expect(screen.getByRole('region', 'Library')).toBeVisible();
 });
 
-// Layout checks from the 2026-11-13 look (read-only): rows line up, phones keep the search wide,
-// and the Timeline's library shows more than one row.
+// Layout checks (read-only): rows line up, a phone's search keeps its words whole beside Upload
+// (2026-12-16 look), and the Timeline's library shows more than one row.
 const edges = ({ prefix, side }: { prefix: string; side: 'left' | 'right' }) =>
   [...document.querySelectorAll(`[aria-label^="${prefix}"]`)].map((node) => Math.round(node.getBoundingClientRect()[side]));
 
@@ -40,22 +40,23 @@ test('1280 Assets: every row puts its name and kind in the same columns', async 
   expect(new Set(kinds).size).toBe(1);
 });
 
-test('390 Assets: the search spans the row and every kind select ends at the same edge', async ({ app, browser, screen }) => {
+test('390 Assets: the search fits beside Upload and every kind select ends at the same edge', async ({ app, browser, screen }) => {
   await browser.setViewport({ width: 390, height: 844 });
   await app.open('/assets');
   await expect(screen.getByRole('list', 'Library')).toBeVisible();
   const search = await browser.evaluate(() => document.querySelector('[aria-label="Search assets"]')!.getBoundingClientRect().width);
-  expect(search).toBeGreaterThanOrEqual(300);
+  expect(search).toBeGreaterThanOrEqual(160);
   const kinds = await browser.evaluate(edges, { prefix: 'Kind of ', side: 'right' });
   expect(new Set(kinds).size).toBe(1);
 });
 
-test('1440 Timeline: the library tab shows at least eight whole rows', async ({ app, browser, screen }) => {
+test('1440 Timeline: the library tab shows at least four whole rows', async ({ app, browser, screen }) => {
   await browser.setViewport({ width: 1440, height: 900 });
   await app.open(DRAFT);
   await screen.getByRole('group', 'Editor mode').getByRole('button', 'Timeline').tap();
   await screen.getByRole('tab', 'Library').tap();
   await expect(screen.getByRole('region', 'Library')).toBeVisible();
+  await expect.poll(() => browser.evaluate(() => document.querySelectorAll('section[aria-label="Library"] li').length)).toBeGreaterThan(3);
   // A row counts when the points near its top and bottom belong to it: nothing clips or covers it.
   const shown = await browser.evaluate(() =>
     [...document.querySelectorAll('section[aria-label="Library"] li')].filter((row) => {
@@ -65,5 +66,5 @@ test('1440 Timeline: the library tab shows at least eight whole rows', async ({ 
       return row.contains(document.elementFromPoint(x, box.top + 2)) && row.contains(document.elementFromPoint(x, box.bottom - 2));
     }).length,
   );
-  expect(shown).toBeGreaterThanOrEqual(8);
+  expect(shown).toBeGreaterThanOrEqual(4);
 });

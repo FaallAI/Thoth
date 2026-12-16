@@ -19,7 +19,7 @@ test('1440 Timeline: a clip\'s menu lists the editing entries', async ({ app, br
   await browser.setViewport({ width: 1440, height: 900 });
   await app.open(DRAFT);
   await screen.getByRole('group', 'Editor mode').getByRole('button', 'Timeline').tap();
-  await screen.getByRole('button', 'Main Video clip').secondaryTap();
+  await screen.getByRole('button', 'Main Video clip').first().secondaryTap();
   for (const name of ['Split at playhead', 'Delete', 'Ripple delete', 'Replace media…', 'Show in Story']) {
     await expect(screen.getByRole('menuitem', name)).toBeVisible();
   }
