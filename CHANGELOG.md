@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-12-16 - Deploy record: design/dashboard-ui-v2 5a6c5ae3 (web only)
+
+- Pushed `design/dashboard-ui-v2` to `5a6c5ae3` and opened PR #183. CI passed: offline quality gates, image publish, CodeQL and dependency review.
+- **Image:** stage1 web runs CI's `thoth-web@sha256:22601bdd`. Only dashboard files differ from what ran before, so api and worker stay `thoth-local:eca0a7a2` and the renderer stays `thoth-renderer-local:a2757983`. No migration.
+- **Checked:** web is healthy on 8088 and 8089, and the status codes and security headers match those before the deploy. No page was opened in a browser, and no model was called.
+- **Rollback:** `rollback-web-to-a2757983.sh` restores the old web image alone.
+- Stage1 runs dashboard code that is not on master until PR #183 merges.
+- Next steps: the operator tries the dashboard with real data. Merge and the live audit each need their own approval.
+
 ## 2026-12-16 - Rebuild Generate with prompt as a composer
 
 - The operator found the Generate dialog lacking. It was a plain form: two selects, a text box and a preview. It now follows `ai-chat-3` (paid, rebuilt by hand from its public preview) and `c-input-group-18` (free, its structure used on the dashboard's own input group).
