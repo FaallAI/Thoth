@@ -1,7 +1,7 @@
 /// <reference types="bun-types" />
 
 import { afterEach, expect, mock, test } from "bun:test";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 
@@ -58,6 +58,30 @@ test("a failed checkout says so and stays on the page", async () => {
   inLocale(<BillingPage client={{ get: mock(async () => view), checkout }} navigate={() => {}} />);
   await userEvent.setup().click(await screen.findByRole("button", { name: "Choose Pro" }));
   expect(await screen.findByText("Checkout is not available right now. Try again later.")).toBeDefined();
+});
+
+test("a failed load can be retried", async () => {
+  const get = mock(async () => view);
+  get.mockImplementationOnce(async () => { throw new Error("down"); });
+  inLocale(<BillingPage client={{ get, checkout: applied }} navigate={() => {}} />);
+  await userEvent.setup().click(await screen.findByRole("button", { name: "Try again" }));
+  expect(await screen.findByText("2 / 3")).toBeDefined();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("an invoice shows its date, amount and state, and a link only while it can be paid", async () => {
+  const invoice = { plan_id: "pro", amount_idr: 99000, paid_at: null };
+  const invoices = [
+    { ...invoice, invoice_id: "i2", status: "pending", created_at: "2026-10-21T00:00:00Z", invoice_url: "https://checkout.x/2" },
+    { ...invoice, invoice_id: "i1", status: "expired", created_at: "2026-10-20T00:00:00Z", invoice_url: null },
+  ];
+  inLocale(<BillingPage client={{ get: mock(async () => ({ ...view, invoices })), checkout: applied }} navigate={() => {}} />);
+  const [, open, expired] = within(await screen.findByRole("table", { name: "Invoices" })).getAllByRole("row");
+  expect(within(open!).getByText("Unpaid")).toBeDefined();
+  expect(within(open!).getByText("Rp99.000")).toBeDefined();
+  expect(within(open!).getByRole("link", { name: "Pay" }).getAttribute("href")).toBe("https://checkout.x/2");
+  expect(within(expired!).getByText("Expired")).toBeDefined();
+  expect(within(expired!).queryByRole("link")).toBeNull();
 });
 
 test("the current plan has no Choose button", async () => {

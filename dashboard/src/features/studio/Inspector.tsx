@@ -1,3 +1,6 @@
+import { Badge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
+import { PlainButton, PlainInput, PlainTextarea, PlainSelect } from "@/components/ui/plain";
 import { useId, useState, type ReactNode } from "react";
 
 import { useLocale } from "@/lib/locale";
@@ -30,7 +33,7 @@ type Props = {
 };
 
 const fieldClass =
-  "mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "mt-1 w-full rounded-md border border-input bg-ink/5 px-2.5 py-1.5 text-sm text-ink focus-visible:outline-2 focus-visible:outline-copper";
 
 export function Inspector({
   scene,
@@ -54,15 +57,32 @@ export function Inspector({
   const headingInvalid = Boolean(clip && !clip.heading.trim());
 
   return (
-    <aside className={`studio-copy-inspector min-h-0 overflow-auto border-l border-border bg-card/60 p-4 ${sceneIndex === undefined ? "" : "studio-copy-designed"}`} aria-label="Inspector">
-      {sceneIndex === undefined ? <h2 className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-        Inspector
-      </h2> : <div className="studio-inspector-heading"><div><span>Scene {String(sceneIndex + 1).padStart(2, "0")} / {String(sceneCount).padStart(2, "0")}</span><h2 className="line-clamp-2 break-words" title={clip?.heading || undefined}>{clip?.heading || `Scene ${sceneIndex + 1}`}</h2>{clip ? <button type="button" className="mt-1 text-xs text-copper hover:underline focus-visible:outline-2 focus-visible:outline-copper" onClick={() => document.getElementById(headingId)?.focus()}>{t("studio.inspector.editHeading")}</button> : null}</div><small>{scene ? formatSceneSeconds(scene.duration_in_frames, fps) : "—"}s</small></div>}
+    <aside className="studio-copy-inspector p-4" aria-label={t("studio.pane.inspector")}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          {sceneIndex === undefined ? null : (
+            <p className="text-xs text-muted-ink">
+              {t("studio.scene.position", { number: String(sceneIndex + 1).padStart(2, "0"), count: String(sceneCount).padStart(2, "0") })}
+            </p>
+          )}
+          <h2 className="line-clamp-2 text-sm font-semibold break-words text-ink" title={clip?.heading || undefined}>
+            {clip?.heading || (sceneIndex === undefined ? t("studio.pane.inspector") : t("studio.scene.name", { number: sceneIndex + 1 }))}
+          </h2>
+          {clip && sceneIndex !== undefined ? (
+            <PlainButton type="button" className="mt-1 text-xs text-copper hover:underline focus-visible:outline-2 focus-visible:outline-copper" onClick={() => document.getElementById(headingId)?.focus()}>
+              {t("studio.inspector.editHeading")}
+            </PlainButton>
+          ) : null}
+        </div>
+        {scene ? <Badge tone="neutral" className="shrink-0 font-mono">{formatSceneSeconds(scene.duration_in_frames, fps)}s</Badge> : null}
+      </div>
       {scene ? (
-        <div className="mt-4 space-y-5">
-          <div>
-            <label htmlFor={headingId} className="text-sm font-medium">{t("studio.scene.heading")}</label>
-            <input
+        <div className="mt-4 space-y-4">
+          {clip ? (
+          <>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={headingId} className="text-xs font-medium text-muted-ink">{t("studio.scene.heading")}</Label>
+            <PlainInput
               id={headingId}
               className={fieldClass}
               value={clip?.heading ?? ""}
@@ -80,8 +100,8 @@ export function Inspector({
             )}
           </div>
           <div>
-            <label htmlFor={bodyId} className="text-sm font-medium">{t("studio.scene.body")}</label>
-            <textarea
+            <Label htmlFor={bodyId} className="text-xs font-medium text-muted-ink">{t("studio.scene.body")}</Label>
+            <PlainTextarea
               id={bodyId}
               className={`${fieldClass} min-h-28 resize-y`}
               value={clip?.body ?? ""}
@@ -90,14 +110,16 @@ export function Inspector({
               onChange={(event) => { if (clip) onTextChange(clip.clip_id, "body", event.target.value); }}
             />
           </div>
+          </>
+          ) : <p className="text-xs text-muted-ink">{t("studio.scene.noText")}</p>}
           {textLocked ? <p className="text-xs text-muted-foreground">{t("studio.editor.textLocked")}</p> : null}
           {children}
           {textOnly ? null : (
             <details className="studio-scene-settings" open={sceneIndex === undefined ? true : undefined}>
             <summary>{t("studio.scene.settings")}</summary>
             <div>
-              <label htmlFor={ownershipId} className="text-sm font-medium">{t("studio.scene.ownership")}</label>
-              <select
+              <Label htmlFor={ownershipId} className="text-xs font-medium text-muted-ink">{t("studio.scene.ownership")}</Label>
+              <PlainSelect
                 id={ownershipId}
                 className={fieldClass}
                 value={clip?.ownership ?? "ai_managed"}
@@ -107,7 +129,7 @@ export function Inspector({
                 <option value="ai_managed">{t("studio.scene.ownership.ai_managed")}</option>
                 <option value="user_edited">{t("studio.scene.ownership.user_edited")}</option>
                 <option value="locked">{t("studio.scene.ownership.locked")}</option>
-              </select>
+              </PlainSelect>
             </div>
             <DurationField
               key={scene.scene_id}
@@ -163,8 +185,8 @@ function DurationField({
 
   return (
     <div>
-      <label htmlFor={inputId} className="text-sm font-medium">{t("studio.scene.duration")}</label>
-      <input
+      <label htmlFor={inputId} className="text-xs font-medium text-muted-ink">{t("studio.scene.duration")}</label>
+      <PlainInput
         id={inputId}
         type="text"
         inputMode="decimal"

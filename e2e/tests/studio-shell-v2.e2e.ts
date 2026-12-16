@@ -40,13 +40,15 @@ test('1440 Timeline: every tool and the clip inspector fields stay, named in wor
   await expect(screen.getByText(/asset_|clip_/, { visible: true })).toHaveCount(0);
 });
 
-test('1024: the menu holds the narration, the script and Assist', async ({ app, browser, screen }) => {
+test('1024: the menu holds the narration and the script; Assist is a tab beside the Inspector', async ({ app, browser, screen }) => {
   await browser.setViewport({ width: 1024, height: 820 });
   await app.open(DRAFT);
   await screen.getByLabel('Studio workspace menu').tap();
-  for (const name of ['Recreate narration…', 'Open script', 'Assist']) {
+  for (const name of ['Recreate narration…', 'Open script']) {
     await expect(screen.getByRole('button', name)).toBeVisible();
   }
+  await browser.keyboard.press('Escape');
+  await expect(screen.getByRole('tab', 'Assist')).toBeVisible();
 });
 
 test('430 Story: panes and beat chips', async ({ app, browser, screen }) => {
@@ -95,13 +97,13 @@ test('1440: the Style control asks before applying, and Cancel changes nothing',
   await app.open(DRAFT);
   await expect(screen.getByRole('option', 'Style A')).toHaveCount(1);
   // Read once the draft has loaded: right after open, the revision is not on the page yet.
-  const before = await browser.evaluate(() => document.body.innerText.match(/Saved revision \d+/)?.[0] ?? '');
+  const before = await browser.evaluate(() => document.body.innerText.match(/rev \d+/)?.[0] ?? '');
   await screen.getByLabel('Style').selectOption('Style A');
   await expect(screen.getByText('Apply Style A?')).toBeVisible();
   await expect(screen.getByText(/replaces every edit you made by hand/)).toBeVisible();
   await screen.getByRole('button', 'Cancel').tap();
   await expect(screen.getByText('Apply Style A?')).toHaveCount(0);
-  const after = await browser.evaluate(() => document.body.innerText.match(/Saved revision \d+/)?.[0] ?? '');
+  const after = await browser.evaluate(() => document.body.innerText.match(/rev \d+/)?.[0] ?? '');
   expect(after).toBe(before);
 });
 
@@ -129,8 +131,8 @@ const box = (browser: any, selector: string) =>
 
 test('1440 Timeline: the timeline spans the window under the preview', async ({ app, browser, screen }) => {
   await openWideTimeline({ app, browser, screen });
-  const timeline = await box(browser, 'section[aria-label="Timeline"]');
-  const preview = await box(browser, 'section[aria-label="Studio preview"]');
+  const timeline = await box(browser, '.studio-timeline');
+  const preview = await box(browser, '.studio-preview');
   expect(timeline.width).toBeGreaterThanOrEqual(1438);
   expect(timeline.top).toBeGreaterThanOrEqual(preview.bottom);
   await app.screenshot('wide-timeline-1440');
@@ -138,28 +140,28 @@ test('1440 Timeline: the timeline spans the window under the preview', async ({ 
 
 test('1440 Timeline: the divider resizes, is remembered, and resets', async ({ app, browser, screen }) => {
   await openWideTimeline({ app, browser, screen });
-  const before = await box(browser, 'section[aria-label="Timeline"]');
+  const before = await box(browser, '.studio-timeline');
   const divider = await screen.getByRole('separator', 'Resize timeline').boundingBox();
   const y = divider.y + divider.height / 2;
   await browser.mouse.move(700, y);
   await browser.mouse.down();
   await browser.mouse.move(700, y - 100);
   await browser.mouse.up();
-  const taller = await box(browser, 'section[aria-label="Timeline"]');
+  const taller = await box(browser, '.studio-timeline');
   expect(Math.abs(taller.height - before.height - 100)).toBeLessThanOrEqual(2);
   await openWideTimeline({ app, browser, screen });
-  const again = await box(browser, 'section[aria-label="Timeline"]');
+  const again = await box(browser, '.studio-timeline');
   expect(Math.abs(again.height - taller.height)).toBeLessThanOrEqual(2);
   await screen.getByRole('separator', 'Resize timeline').doubleTap();
   await expect
-    .poll(async () => Math.round((await box(browser, 'section[aria-label="Timeline"]')).height), { timeout: 3000 })
+    .poll(async () => Math.round((await box(browser, '.studio-timeline')).height), { timeout: 3000 })
     .toBe(392);
 });
 
 test('1440 Timeline: the player bar sits under the video', async ({ app, browser, screen }) => {
   await openWideTimeline({ app, browser, screen });
   const play = await screen.getByRole('button', 'Play video').boundingBox();
-  const video = await box(browser, 'section[aria-label="Studio preview"] > div:first-child');
+  const video = await box(browser, '.studio-canvas');
   expect(play.y).toBeGreaterThanOrEqual(video.bottom);
   // One row: the controls stay beside each other, as approved on the mock-up.
   const fullscreen = await screen.getByRole('button', 'Enter Fullscreen').boundingBox();
@@ -220,7 +222,7 @@ test('1280 Timeline: a long library list never squeezes Assets', async ({ app, b
   await expect(screen.getByRole('tab', 'Library')).toBeVisible({ timeout: 20000 });
   // The column shows one list at a time (2026-11-13), so the draft's assets keep nearly all of it.
   const share = await browser.evaluate(() => {
-    const assets = document.querySelector('[aria-label="Asset library"]')!;
+    const assets = document.querySelector('.studio-assets')!;
     const column = assets.closest('[data-asset-column]')!;
     return assets.getBoundingClientRect().height / column.getBoundingClientRect().height;
   });
@@ -234,7 +236,7 @@ for (const mode of ['Story', 'Review'] as const) {
     if (mode === 'Review') await screen.getByRole('navigation', 'Studio jobs').getByRole('button', 'Review').tap();
     const play = await screen.getByRole('button', 'Play video').boundingBox();
     const fullscreen = await screen.getByRole('button', 'Enter Fullscreen').boundingBox();
-    const video = await box(browser, 'section[aria-label="Studio preview"] > div:first-child');
+    const video = await box(browser, '.studio-canvas');
     expect(play.y).toBeGreaterThanOrEqual(video.bottom);
     expect(Math.abs(fullscreen.y - play.y)).toBeLessThanOrEqual(4);
     await app.screenshot(`bar-${mode}`);

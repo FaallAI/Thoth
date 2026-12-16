@@ -1,13 +1,18 @@
 // The style workshop: describe a style to a model, watch it work, review its slots (spec 5.7).
+import { ArrowLeft, Film } from "lucide-react";
 import { useCallback, useEffect, useState, type ComponentType } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 
 import type { StyleHarnessRun, StyleTemplateView, TemplatesClient } from "@/api/templates-skills";
 import { templatesClient } from "@/api/templates-skills";
+import { EmptyState, LoadError } from "@/components/Feedback";
+import { Panel } from "@/components/Panel";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/locale";
 import type { MessageKey } from "@/lib/i18n";
 import { SlotReview } from "./SlotReview";
-import { WorkshopChat } from "./WorkshopChat";
+import { RUN_TONE, WorkshopChat } from "./WorkshopChat";
 import { WorkshopPreview } from "./WorkshopPreview";
 
 type Client = Pick<TemplatesClient, "getTemplate" | "listHarnessRuns" | "getHarnessRun"> & Parameters<typeof WorkshopChat>[0]["client"] & Parameters<typeof SlotReview>[0]["client"];
@@ -36,6 +41,8 @@ export function StyleWorkshop({ client = templatesClient, canWrite, templateId, 
   const [run, setRun] = useState<StyleHarnessRun | null>(null);
   const [history, setHistory] = useState<StyleHarnessRun[]>([]);
   const [template, setTemplate] = useState<StyleTemplateView | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const styleId = templateId ?? run?.template_id ?? null;
   const runId = run?.run_id;
   const status = run?.status;
@@ -53,12 +60,13 @@ export function StyleWorkshop({ client = templatesClient, canWrite, templateId, 
   // Open on the style's last run, so a run that is still working is followed after a reload.
   useEffect(() => {
     if (!templateId) return;
+    setLoadFailed(false);
     void client.listHarnessRuns(templateId).then((runs) => {
       setHistory(runs);
       const latest = runs[0];
       if (latest) setRun((current) => current ?? latest);
-    }, () => {});
-  }, [client, templateId]);
+    }, () => setLoadFailed(true));
+  }, [client, templateId, attempt]);
 
   useEffect(() => {
     if (runId === undefined || status !== "running") return;
@@ -73,47 +81,54 @@ export function StyleWorkshop({ client = templatesClient, canWrite, templateId, 
   // The style as it stands: on open, whenever a run saves a revision and when a run ends.
   useEffect(() => {
     if (!styleId) return;
-    void client.getTemplate(styleId).then(setTemplate, () => {});
-  }, [client, styleId, revision, status === "running"]);
+    void client.getTemplate(styleId).then(setTemplate, () => setLoadFailed(true));
+  }, [client, styleId, revision, status === "running", attempt]);
   useEffect(() => {
     if (status && status !== "running") refreshHistory();
   }, [status, refreshHistory]);
 
+  const hasPreview = run?.preview && Object.keys(run.preview).length > 0;
   return (
-    <section className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold text-ink">
-          {template && templateId ? t("workshop.titleEdit", { name: template.name }) : t(templateId ? "workshop.title" : "workshop.titleCreate")}
-        </h2>
-        {onBack && <button type="button" className="text-sm text-muted-ink underline" onClick={onBack}>{t("workshop.back")}</button>}
-      </div>
-      <div className="grid gap-6 lg:grid-cols-2">
+    <div className="flex flex-col gap-4">
+      {(template && templateId || onBack) && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="min-w-0 text-base font-semibold text-ink [overflow-wrap:anywhere]">
+            {template && templateId ? t("workshop.titleEdit", { name: template.name }) : t(templateId ? "workshop.title" : "workshop.titleCreate")}
+          </h2>
+          {onBack && <Button variant="outline" icon={<ArrowLeft aria-hidden="true" />} onClick={onBack}>{t("workshop.back")}</Button>}
+        </div>
+      )}
+      {loadFailed && <LoadError message={t("workshop.error.load")} onRetry={() => setAttempt((n) => n + 1)} />}
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]">
         <WorkshopChat client={client} canWrite={canWrite} templateId={templateId} run={run} onRun={(next) => (setRun(next), refreshHistory())} />
-        <div className="flex flex-col gap-4">
-          <h3 className="text-sm font-semibold text-ink">{t("workshop.preview")}</h3>
-          <Preview modules={run?.preview} />
+        <div className="flex min-w-0 flex-col gap-4">
+          <Panel title={t("workshop.preview")} aside={revision != null && <Badge tone="neutral">{t("workshop.revision", { revision })}</Badge>}>
+            <div className="grid place-items-center bg-well p-4">
+              {hasPreview ? <Preview modules={run.preview} /> : <EmptyState icon={<Film aria-hidden="true" />}>{t("workshop.preview.empty")}</EmptyState>}
+            </div>
+          </Panel>
           {/* Each probe or approval saves a revision, which would end a working run on a conflict. */}
           {template?.editable && <SlotReview template={template} client={client} canWrite={canWrite && status !== "running"} onChanged={setTemplate} />}
           {template?.editable && canWrite && status === "running" && Object.keys(template.slots ?? {}).length > 0 && (
             <p role="status" className="text-xs text-muted-ink">{t("workshop.slotsLocked")}</p>
           )}
-          <section aria-label={t("workshop.history")} className="flex flex-col gap-2">
-            <h3 className="text-sm font-semibold text-ink">{t("workshop.history")}</h3>
-            {history.length === 0 ? <p className="text-sm text-muted-ink">{t("workshop.history.empty")}</p> : (
-              <ul className="flex flex-col gap-2">
+          <Panel title={t("workshop.history")}>
+            {history.length === 0 ? <p className="px-4 py-3 text-sm text-muted-ink">{t("workshop.history.empty")}</p> : (
+              <ul className="divide-y divide-hairline">
                 {history.map((entry) => (
-                  <li key={entry.run_id} className="rounded-md border border-hairline bg-surface p-3 text-sm">
-                    <p className="text-ink">{entry.prompt}</p>
-                    <p className="text-xs text-muted-ink">
-                      {t(`workshop.status.${entry.status}` as MessageKey)} · {t(entry.result_revision == null ? "workshop.history.noRevision" : "workshop.history.row", { spent: entry.spent_usd.toFixed(2), revision: entry.result_revision ?? 0 })}
-                    </p>
+                  <li key={entry.run_id} className="flex flex-col gap-1.5 px-4 py-3">
+                    <p className="line-clamp-3 text-sm text-ink [overflow-wrap:anywhere]">{entry.prompt}</p>
+                    <div className="flex flex-wrap items-center gap-2 tabular-nums">
+                      <Badge tone={RUN_TONE[entry.status]}>{t(`workshop.status.${entry.status}` as MessageKey)}</Badge>
+                      {t(entry.result_revision == null ? "workshop.history.noRevision" : "workshop.history.row", { spent: entry.spent_usd.toFixed(2), revision: entry.result_revision ?? 0 })}
+                    </div>
                   </li>
                 ))}
               </ul>
             )}
-          </section>
+          </Panel>
         </div>
       </div>
-    </section>
+    </div>
   );
 }

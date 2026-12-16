@@ -33,6 +33,16 @@ test("the preset form loads, edits and saves with its revision", async () => {
   expect(screen.getByRole("status").textContent).toBe("Preset saved");
 });
 
+test("a preset that cannot load says so and loads on a retry", async () => {
+  const getNarrationPreset = mock(async () => stored);
+  getNarrationPreset.mockImplementationOnce(async () => { throw new Error("503"); });
+  await act(async () => { render(<NarrationPresetForm client={{ getNarrationPreset } as never} projectId="p" />); });
+  expect(screen.getByRole("alert").textContent).toContain("The narration preset could not be loaded.");
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Try again" })));
+  expect(screen.getByLabelText("Target length (seconds)")).toBeDefined();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
 test("a preset saved elsewhere first is reported as a conflict", async () => {
   const client = {
     getNarrationPreset: mock(async () => stored),

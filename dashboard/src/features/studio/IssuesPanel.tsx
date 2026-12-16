@@ -1,3 +1,4 @@
+import { PlainButton } from "@/components/ui/plain";
 import { useState } from "react";
 import { CircleCheck } from "lucide-react";
 
@@ -84,7 +85,7 @@ export function IssuesBar({ document: doc, selectedIssueId, mode, dispatch, labe
         <div className={`absolute bottom-full z-30 overflow-auto rounded-t-[10px] border border-hairline bg-raised p-2 shadow-xl ${inline ? "right-0 max-h-56 w-96 max-w-[80vw]" : "left-0 max-h-[50vh] w-full max-w-md"}`}>
           {lanes.map(({ track, issues: laneIssues }) => (
             <section key={track.track_id} role="group" aria-label={laneName(t, track)} className="mb-2 last:mb-0">
-              <h3 className="px-2 py-1 font-mono text-[0.7rem] text-muted-ink">
+              <h3 className="px-2 py-1 font-mono text-xs text-muted-ink">
                 {laneName(t, track)} <span className="text-faint">{laneIssues.length}</span>
               </h3>
               <ul className="space-y-1">
@@ -93,7 +94,7 @@ export function IssuesBar({ document: doc, selectedIssueId, mode, dispatch, labe
                   const clip = clipOf(issue);
                   return (
                     <li key={issue.issue_id}>
-                      <button
+                      <PlainButton
                         type="button"
                         aria-current={selected}
                         className={`flex w-full items-start gap-2 rounded-md border px-2 py-1.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-copper ${
@@ -106,7 +107,7 @@ export function IssuesBar({ document: doc, selectedIssueId, mode, dispatch, labe
                           <span className="block">{sentence(issue)}</span>
                         </span>
                         {clip ? <span className="shrink-0 font-mono text-faint">{clock(clip.from_frame, doc.canvas.fps)}</span> : null}
-                      </button>
+                      </PlainButton>
                     </li>
                   );
                 })}
@@ -126,14 +127,14 @@ export function IssuesBar({ document: doc, selectedIssueId, mode, dispatch, labe
             <span aria-hidden="true" className="size-2 rounded-full bg-status-waiting" />
             <span className="shrink-0 text-ink">{plural("studio.issues.warnings", issues.length)}</span>
             {inline ? null : <span className="min-w-0 truncate text-faint">{sentence(issues[0]!)}</span>}
-            <button
+            <PlainButton
               type="button"
               aria-expanded={open}
               className="ml-auto shrink-0 rounded px-1 text-copper hover:underline focus-visible:outline-2 focus-visible:outline-copper"
               onClick={() => setOpen((value) => !value)}
             >
               {t("studio.issues.review")}
-            </button>
+            </PlainButton>
           </>
         )}
       </div>

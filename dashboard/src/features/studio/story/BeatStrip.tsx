@@ -1,3 +1,5 @@
+import { Button } from "@/components/ui/button";
+import { PlainButton } from "@/components/ui/plain";
 import { useContextMenu } from "@/components/ContextMenu";
 import { useState, type DragEvent } from "react";
 import { Mic, Plus } from "lucide-react";
@@ -5,6 +7,7 @@ import { Mic, Plus } from "lucide-react";
 import type { EditDocumentV2 } from "@/api/control-plane";
 import { useLocale } from "@/lib/locale";
 
+import { PanelHead } from "../PanelHead";
 import { MATERIAL_DRAG_TYPE } from "./MaterialsPanel";
 
 import { beatOwnFrames, type Beat, type BeatId } from "./story_beats";
@@ -73,20 +76,53 @@ export function BeatStrip({
   const own = beatOwnFrames(beats, totalFrames);
   const menu = useContextMenu();
 
+  const add = onAddBeat && addable.length ? (
+        <div className={`relative shrink-0 ${chips ? "ml-auto self-center" : ""}`}>
+          <Button variant="outline" size="sm" aria-expanded={adding} onClick={() => setAdding((open) => !open)} icon={<Plus aria-hidden="true" />}>
+            {t("studio.story.addBeat")}
+          </Button>
+          {adding ? (
+            <div role="menu" aria-label={t("studio.story.addBeat")} className="absolute right-0 bottom-full z-30 mb-2 flex w-40 flex-col rounded-md border border-hairline bg-popover p-1 shadow-xl">
+              {addable.map((id) => (
+                <PlainButton
+                  key={id}
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setAdding(false);
+                    onAddBeat(id);
+                  }}
+                  className="rounded px-2 py-1.5 text-left text-sm text-ink hover:bg-raised focus-visible:outline-2 focus-visible:outline-copper"
+                >
+                  {t(`studio.story.beat.${id}`)}
+                </PlainButton>
+              ))}
+            </div>
+          ) : null}
+        </div>
+  ) : null;
+
   return (
     <div
       role="toolbar"
       aria-label={t("studio.story.beats")}
       data-variant={variant}
-      className={`flex shrink-0 items-stretch gap-2 rounded-[10px] border border-hairline bg-bg p-2 ${chips ? "overflow-x-auto [scrollbar-width:none]" : "overflow-x-auto"}`}
+      className="bg-surface"
     >
-      <span className={`flex shrink-0 flex-col self-center px-2 font-mono text-xs text-muted-ink ${chips ? "sticky left-0 z-10 bg-bg" : ""}`}>
-        <span>{t("studio.story.total", { length: seconds(totalFrames) })}</span>
-        <span className="font-sans text-[11px] text-faint">{t("studio.story.matchesCanvas")}</span>
-      </span>
+      {chips ? null : (
+        <PanelHead title={t("studio.story.beats")} meta={<><span>{t("studio.story.total", { length: seconds(totalFrames) })}</span> · <span>{t("studio.story.matchesCanvas")}</span></>}>
+          {add}
+        </PanelHead>
+      )}
+      <div className={`flex shrink-0 items-stretch gap-2 overflow-x-auto px-3 py-2 ${chips ? "[scrollbar-width:none]" : ""}`}>
+      {chips ? (
+        <span className="sticky left-0 z-10 flex shrink-0 flex-col self-center bg-surface pr-2 font-mono text-xs text-muted-ink">
+          {t("studio.story.total", { length: seconds(totalFrames) })}
+        </span>
+      ) : null}
       {menu.element}
       {beats.map((beat) => (
-        <button
+        <PlainButton
           key={beat.id}
           type="button"
           data-beat={beat.id}
@@ -112,10 +148,10 @@ export function BeatStrip({
             setOver(null);
             onDropMaterial?.(beat.id, event.dataTransfer.getData(MATERIAL_DRAG_TYPE));
           }}
-          className={`flex shrink-0 rounded-md border-2 bg-surface text-left text-sm text-ink hover:bg-raised focus-visible:outline-2 focus-visible:outline-copper ${
+          className={`flex shrink-0 rounded-lg border bg-well text-left text-sm text-ink hover:bg-raised focus-visible:outline-2 focus-visible:outline-copper ${
             chips ? "items-center gap-2 px-3 py-1.5" : "min-w-28 flex-col items-start gap-1 px-3 py-2"
           } ${
-            over === beat.id ? "border-dashed border-copper" : selected === beat.id ? "border-copper" : "border-transparent"
+            over === beat.id ? "border-dashed border-copper" : selected === beat.id ? "border-copper bg-raised" : "border-hairline"
           }`}
         >
           <span className="font-medium">{t(`studio.story.beat.${beat.id}`)}</span>
@@ -147,38 +183,10 @@ export function BeatStrip({
               {t("studio.story.missing", { count: beat.missing.length })}
             </span>
           ) : null}
-        </button>
+        </PlainButton>
       ))}
-      {onAddBeat && addable.length ? (
-        <div className="relative ml-auto shrink-0 self-center">
-          <button
-            type="button"
-            aria-expanded={adding}
-            onClick={() => setAdding((open) => !open)}
-            className="inline-flex h-10 items-center gap-1.5 rounded-md border border-hairline px-3 text-[13px] text-ink hover:bg-surface focus-visible:outline-2 focus-visible:outline-copper"
-          >
-            <Plus aria-hidden="true" size={14} /> {t("studio.story.addBeat")}
-          </button>
-          {adding ? (
-            <div role="menu" aria-label={t("studio.story.addBeat")} className="absolute right-0 bottom-12 z-30 flex w-40 flex-col rounded-md border border-hairline bg-raised p-1 shadow-xl">
-              {addable.map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setAdding(false);
-                    onAddBeat(id);
-                  }}
-                  className="rounded px-2 py-1.5 text-left text-sm text-ink hover:bg-surface focus-visible:outline-2 focus-visible:outline-copper"
-                >
-                  {t(`studio.story.beat.${id}`)}
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
+      {chips ? add : null}
+      </div>
     </div>
   );
 }

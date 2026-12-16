@@ -31,19 +31,20 @@ import type { MessageKey } from "@/lib/i18n";
 import { LocaleProvider, useLocale } from "@/lib/locale";
 import { documentLabel } from "@/lib/document-label";
 
-/** Each page's title, by path prefix; the longest prefix wins. Runs and Studio are project pages. */
-const PAGES: { path: string; title: MessageKey; project?: boolean }[] = [
+/** Each page's title, what it is for and its column, by path prefix; the longest prefix wins. Runs
+ *  and Studio are project pages: the project in view takes the place of the description. */
+const PAGES: { path: string; title: MessageKey; about?: MessageKey; project?: boolean; narrow?: boolean; parent?: { to: string; label: MessageKey } }[] = [
   { path: "/workflows", title: "nav.runs", project: true },
   { path: "/studio/presets", title: "studio.presets.title", project: true },
   { path: "/studio", title: "nav.studio", project: true },
-  { path: "/assets", title: "nav.assets" },
-  { path: "/templates", title: "nav.templates" },
-  { path: "/inbox", title: "nav.inbox" },
-  { path: "/usage", title: "nav.usage" },
-  { path: "/billing", title: "nav.billing" },
-  { path: "/accounts/proxies", title: "page.proxies" },
-  { path: "/accounts", title: "page.accounts" },
-  { path: "/settings", title: "page.settings" },
+  { path: "/assets", title: "nav.assets", about: "library.subtitle" },
+  { path: "/templates/workshop", title: "workshop.title", about: "workshop.about", parent: { to: "/templates", label: "nav.templates" } },
+  { path: "/templates", title: "nav.templates", about: "templates.about" },
+  { path: "/inbox", title: "nav.inbox", about: "page.about.inbox", narrow: true },
+  { path: "/usage", title: "nav.usage", about: "page.about.usage" },
+  { path: "/billing", title: "nav.billing", about: "page.about.billing", narrow: true },
+  { path: "/accounts", title: "page.accounts", about: "page.about.accounts" },
+  { path: "/settings", title: "page.settings", about: "page.about.settings", narrow: true },
 ];
 
 function pageFor(pathname: string) {
@@ -83,7 +84,12 @@ function Shell() {
   const page = pageFor(location.pathname);
   // A run's own header names it; the shell's page title would repeat "Runs" above it.
   const ownHeading = inStudio || /^\/workflows\/[^/]+/.test(location.pathname);
+  const group = NAV.find((item) => page.path.startsWith(item.path))?.group;
   const project = projects.find((item) => item.project_id === projectId);
+  const about = page.about ? t(page.about)
+    : !page.project ? null
+    : project ? t("project.current", { name: project.name })
+    : projectId === ALL_PROJECTS ? t("project.all") : null;
   const switcher = (
     <ProjectSwitcher compact projectId={projectId} allLabel={t("project.all")} onSelect={setProjectId} onProjectsChanged={setProjects} />
   );
@@ -111,30 +117,38 @@ function Shell() {
     <ActivityProvider client={controlPlaneClient}>
     <AppShell
       me={me}
+      crumbs={ownHeading
+        ? [{ to: page.path, label: t(page.title) }, { label: t("nav.details") }]
+        : [...(page.parent ? [{ to: page.parent.to, label: t(page.parent.label) }] : group ? [{ label: t(group) }] : []), { label: t(page.title) }]}
       switcher={switcher}
       palette={palette}
       activity={<><RunTray projects={projects} /><InboxBell /></>}
       chrome={!inStudio}
       onSignOut={(forget) => void authClient.logout(forget).finally(() => window.location.assign("/login"))}
     >
-      <main id="workspace" tabIndex={-1} className={`dashboard-main min-w-0 flex-1 ${inStudio ? "dashboard-page-studio" : ""}`}>
+      <main
+        id="workspace"
+        tabIndex={-1}
+        className={inStudio
+          ? "flex h-dvh min-h-[560px] min-w-0 lg:min-h-0 lg:overflow-y-auto"
+          : "min-h-0 min-w-0 flex-1 overflow-y-auto px-4 pt-2 pb-4 md:px-6 md:pb-6"}
+      >
+        <div className={inStudio ? "contents" : `mx-auto ${page.narrow && !ownHeading ? "max-w-3xl" : "max-w-[1200px]"}`}>
         {!ownHeading && (
-          <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <h1 className="text-2xl leading-tight font-semibold text-ink">{t(page.title)}</h1>
-              {page.project && (project || projectId === ALL_PROJECTS) && (
-                <p className="mt-1 text-sm text-muted-ink">{project ? t("project.current", { name: project.name }) : t("project.all")}</p>
-              )}
+          <div className="mt-2 mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 md:mt-4">
+            <div className="min-w-0">
+              <h1 className="text-xl/7 font-semibold text-ink">{t(page.title)}</h1>
+              {about && <p className="max-w-prose text-sm text-muted-ink">{about}</p>}
             </div>
-            <div id="dashboard-page-actions" className="pen-page-actions" />
-          </header>
+            <div id="dashboard-page-actions" className="flex flex-wrap items-center gap-2 empty:hidden" />
+          </div>
         )}
         <Routes>
           <Route path="/" element={<Navigate to="/workflows" replace />} />
           <Route path="/workflows" element={<RunsPage client={controlPlaneClient} projectId={projectId} projects={projects} onRuns={setRuns} />} />
           <Route path="/workflows/:workflowId" element={<WorkflowDetailRoute projects={projects} />} />
           <Route path="/inbox" element={<InboxPage projects={projects} />} />
-          <Route path="/studio" element={studioProject ? <StudioDocumentsPage client={controlPlaneClient} projectId={studioProject} /> : needsProject} />
+          <Route path="/studio" element={studioProject ? <StudioDocumentsPage key={studioProject} client={controlPlaneClient} projectId={studioProject} /> : needsProject} />
           <Route path="/studio/presets" element={studioProject ? <PresetsPage client={controlPlaneClient} projectId={studioProject} narration={controlPlaneClient} /> : needsProject} />
           <Route path="/studio/:projectId/:documentId" element={<StudioDocumentRoute workspaceControls={switcher} projects={projects} />} />
           <Route path="/accounts" element={me.platform_admin ? <SourceAccounts client={sourceAccountsClient} /> : platformOnly} />
@@ -148,6 +162,7 @@ function Shell() {
           <Route path="/settings/tokens" element={<Navigate to="/settings" replace />} />
           <Route path="*" element={<Navigate to="/workflows" replace />} />
         </Routes>
+        </div>
       </main>
     </AppShell>
     </ActivityProvider>

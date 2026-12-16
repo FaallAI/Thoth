@@ -1,3 +1,4 @@
+import { PlainButton, PlainInput, PlainTextarea, PlainSelect } from "@/components/ui/plain";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
 import { useId, useState } from "react";
@@ -85,14 +86,14 @@ export function CaptionTextInspector({ document, selectedSceneId, onOperation, d
   };
 
   return (
-    <section aria-label={t("studio.caption.title")} className={`${compact ? "studio-caption-summary" : ""} border-l border-t border-border bg-card/60 p-4`}>
-      <h2 className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">{t("studio.caption.title")}</h2>
+    <section aria-label={t("studio.caption.title")} className={`${compact ? "studio-caption-summary" : "p-4"}`}>
+      <h2 className="text-sm font-semibold text-ink">{t("studio.caption.title")}</h2>
       {refusal ? (
         <p role="alert" className="mt-3 text-xs text-destructive">
           {refusal}
         </p>
       ) : null}
-      {compact ? <div className="studio-caption-rows">{captions.flatMap((clip) => clip.cues.map((cue, index) => <details key={`${clip.clip_id}-${index}`}><summary><span>{seconds(clip.from_frame + cue.from_frame, cue.duration_in_frames)}</span><span>{cue.text}</span><ChevronRight size={12} /></summary><textarea aria-label={t("studio.caption.editCompact", { number: index + 1 })} value={cue.text} disabled={disabled || clip.locked || document.tracks.find((track) => track.track_id === clip.track_id)?.locked} onChange={(event) => { if (event.target.value.trim()) emit({ kind: "set_caption_cue_text", operation_id: operationId(), clip_id: clip.clip_id, cue_index: index, text: event.target.value }); }} /></details>))}</div> : null}
+      {compact ? <div className="studio-caption-rows">{captions.flatMap((clip) => clip.cues.map((cue, index) => <details key={`${clip.clip_id}-${index}`}><summary><span>{seconds(clip.from_frame + cue.from_frame, cue.duration_in_frames)}</span><span>{cue.text}</span><ChevronRight size={12} /></summary><PlainTextarea aria-label={t("studio.caption.editCompact", { number: index + 1 })} value={cue.text} disabled={disabled || clip.locked || document.tracks.find((track) => track.track_id === clip.track_id)?.locked} onChange={(event) => { if (event.target.value.trim()) emit({ kind: "set_caption_cue_text", operation_id: operationId(), clip_id: clip.clip_id, cue_index: index, text: event.target.value }); }} /></details>))}</div> : null}
       <details className={compact ? "studio-caption-editors" : "contents"} open={!compact || undefined}>
       {compact ? <summary>{t("studio.caption.editAll")}</summary> : null}
       {captions.length ? (
@@ -114,7 +115,7 @@ export function CaptionTextInspector({ document, selectedSceneId, onOperation, d
                 <label htmlFor={`${styleId}-${clip.clip_id}`} className="text-xs text-muted-foreground">
                   {t("studio.caption.styleLabel")}
                 </label>
-                <select
+                <PlainSelect
                   id={`${styleId}-${clip.clip_id}`}
                   className={fieldClass}
                   value={style}
@@ -138,7 +139,7 @@ export function CaptionTextInspector({ document, selectedSceneId, onOperation, d
                       {t("studio.caption.notAvailable", { style })}
                     </option>
                   )}
-                </select>
+                </PlainSelect>
               </div>
               {clip.cues.map((cue, index) => {
                 const bounds = [
@@ -153,7 +154,7 @@ export function CaptionTextInspector({ document, selectedSceneId, onOperation, d
                         {seconds(clip.from_frame + cue.from_frame, cue.duration_in_frames)}
                       </span>
                     </p>
-                    <textarea
+                    <PlainTextarea
                       aria-label={t("studio.caption.cueText", { number: index + 1 })}
                       className={`${fieldClass} min-h-16 resize-y`}
                       value={cue.text}
@@ -175,7 +176,7 @@ export function CaptionTextInspector({ document, selectedSceneId, onOperation, d
                     />
                     <div className="mt-2 grid grid-cols-2 gap-2">
                       {bounds.map(([edge, frame]) => (
-                        <input
+                        <PlainInput
                           // Remount when the saved frame moves, so the field shows the draft again.
                           key={`${edge}-${frame}`}
                           type="number"
@@ -211,7 +212,7 @@ export function CaptionTextInspector({ document, selectedSceneId, onOperation, d
               <label htmlFor={newCaptionId} className="text-xs text-muted-foreground">
                 {t("studio.caption.new")}
               </label>
-              <textarea
+              <PlainTextarea
                 id={newCaptionId}
                 className={`${fieldClass} min-h-16 resize-y`}
                 value={newCaption}
@@ -219,7 +220,7 @@ export function CaptionTextInspector({ document, selectedSceneId, onOperation, d
                 disabled={disabled}
                 onChange={(event) => setNewCaption(event.target.value)}
               />
-              <button
+              <PlainButton
                 type="button"
                 className="mt-2 rounded-md border border-border px-3 py-1.5 text-sm disabled:opacity-50"
                 disabled={disabled || !newCaption.trim()}
@@ -236,7 +237,7 @@ export function CaptionTextInspector({ document, selectedSceneId, onOperation, d
                 }}
               >
                 {t("studio.caption.add")}
-              </button>
+              </PlainButton>
             </div>
           ) : (
             <p className="mt-2 text-xs text-muted-foreground">
@@ -249,8 +250,8 @@ export function CaptionTextInspector({ document, selectedSceneId, onOperation, d
       )}
       </details>
       {compact ? <>
-        <button type="button" className="studio-style-trigger" aria-label={t("studio.caption.styleLabel")} onClick={() => setStyleOpen((open) => !open)}><Palette size={16} /><span>{captions.length ? ((captions[0]!.style_slot ?? "caption_default") in CAPTION_STYLE_LABELS ? styleName(captions[0]!.style_slot ?? "caption_default") : captions[0]!.style_slot) : t("studio.caption.styleLabel")}</span><ChevronRight size={15} /></button>
-        {styleOpen ? <div className="studio-caption-style-menu" role="dialog" aria-label={t("studio.caption.styleLabel")}><header><strong>{t("studio.caption.styleLabel")}</strong><button type="button" aria-label={t("studio.caption.styleClose")} onClick={() => setStyleOpen(false)}><X size={15} /></button></header><p>{t("studio.caption.styleChoices")}</p>{Object.keys(CAPTION_STYLE_LABELS).map((id) => <button key={id} type="button" disabled={disabled || !captions.length || captions[0]!.locked || document.tracks.find((track) => track.track_id === captions[0]!.track_id)?.locked} onClick={() => { emit({ kind: "set_caption_style", operation_id: operationId(), clip_id: captions[0]!.clip_id, style_slot: id as CaptionStyle }); setStyleOpen(false); }}><Palette size={15} /><span>{styleName(id)}</span>{captions[0]?.style_slot === id ? <Check size={14} /> : null}</button>)}<small>{t("studio.caption.styleNote")}</small></div> : null}
+        <PlainButton type="button" className="studio-style-trigger" aria-label={t("studio.caption.styleLabel")} onClick={() => setStyleOpen((open) => !open)}><Palette size={16} /><span>{captions.length ? ((captions[0]!.style_slot ?? "caption_default") in CAPTION_STYLE_LABELS ? styleName(captions[0]!.style_slot ?? "caption_default") : captions[0]!.style_slot) : t("studio.caption.styleLabel")}</span><ChevronRight size={15} /></PlainButton>
+        {styleOpen ? <div className="studio-caption-style-menu" role="dialog" aria-label={t("studio.caption.styleLabel")}><header><strong>{t("studio.caption.styleLabel")}</strong><PlainButton type="button" aria-label={t("studio.caption.styleClose")} onClick={() => setStyleOpen(false)}><X size={15} /></PlainButton></header><p>{t("studio.caption.styleChoices")}</p>{Object.keys(CAPTION_STYLE_LABELS).map((id) => <PlainButton key={id} type="button" disabled={disabled || !captions.length || captions[0]!.locked || document.tracks.find((track) => track.track_id === captions[0]!.track_id)?.locked} onClick={() => { emit({ kind: "set_caption_style", operation_id: operationId(), clip_id: captions[0]!.clip_id, style_slot: id as CaptionStyle }); setStyleOpen(false); }}><Palette size={15} /><span>{styleName(id)}</span>{captions[0]?.style_slot === id ? <Check size={14} /> : null}</PlainButton>)}<small>{t("studio.caption.styleNote")}</small></div> : null}
       </> : null}
     </section>
   );

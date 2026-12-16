@@ -61,3 +61,46 @@ test("says when an item could not be added to the draft", async () => {
   expect(onAdd).not.toHaveBeenCalled();
   expect(screen.getByText("Vine Boom could not be added to the draft. Try again.")).toBeTruthy();
 });
+
+// Operator, 2026-12-16: the Library tab could not be searched, heard or seen, and hid a failed load.
+test("search narrows the library by name or label", async () => {
+  const api = client([item("lib_1", "Vine Boom", "sfx"), { ...item("lib_2", "Yea Boi", "clip"), labels: { tags: ["hype"] } }]);
+  await act(async () => { render(<LibraryPanel client={api} projectId="p" onAdd={() => {}} />); });
+  const search = screen.getByRole("searchbox", { name: "Search assets" });
+  fireEvent.change(search, { target: { value: "HYPE" } });
+  expect(screen.queryByText("Vine Boom")).toBeNull();
+  expect(screen.getByText("Yea Boi")).toBeTruthy();
+  fireEvent.change(search, { target: { value: "zzz" } });
+  expect(screen.getByText("No asset matches these filters.")).toBeTruthy();
+});
+
+test("a library that did not load says so and can be tried again", async () => {
+  const api = client([item("lib_1", "Vine Boom", "sfx")]);
+  api.listLibrary.mockImplementationOnce(async () => { throw new Error("503"); });
+  await act(async () => { render(<LibraryPanel client={api} projectId="p" />); });
+  expect(screen.queryByText(/Your library is empty/)).toBeNull();
+  await act(async () => { fireEvent.click(within(screen.getByRole("alert")).getByRole("button")); });
+  expect(screen.getByText("Vine Boom")).toBeTruthy();
+});
+
+test("a sound plays and a picture opens larger before it is added", async () => {
+  const api = { ...client([item("lib_1", "Vine Boom", "sfx"), item("lib_2", "Harbor", "image")]), libraryMediaUrl: (id: string) => `/media/${id}` };
+  await act(async () => { render(<LibraryPanel client={api} projectId="p" onAdd={() => {}} />); });
+  expect(screen.getByRole("button", { name: "Play Vine Boom" })).toBeTruthy();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Preview Harbor" })); });
+  expect(screen.getByRole("dialog", { name: "Harbor" }).querySelector("img")?.getAttribute("src")).toBe("/media/lib_2");
+});
+
+test("one press adds an item once, however slow the copy is", async () => {
+  const api = client([item("lib_1", "Vine Boom", "sfx")]);
+  let release: (asset: EditorAsset) => void = () => {};
+  api.addLibraryItemToProject.mockImplementation(() => new Promise<EditorAsset>((resolve) => { release = resolve; }));
+  const onAdd = mock((_asset: EditorAsset) => {});
+  await act(async () => { render(<LibraryPanel client={api} projectId="p" onAdd={onAdd} />); });
+  const add = screen.getByRole("button", { name: "Add Vine Boom to the draft" });
+  await act(async () => { fireEvent.click(add); });
+  await act(async () => { fireEvent.click(add); });
+  await act(async () => { release(copied); });
+  expect(api.addLibraryItemToProject).toHaveBeenCalledTimes(1);
+  expect(onAdd).toHaveBeenCalledTimes(1);
+});

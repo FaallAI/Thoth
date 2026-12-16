@@ -12,7 +12,7 @@ test('430 Timeline: the preview sits above the lanes, and a long press opens the
   await screen.getByRole('navigation', 'Studio panes').getByRole('button', 'Timeline').tap();
   await expect(screen.getByText('Tap a clip to select it. Press and hold for its menu. Drag and trim on a wider screen.')).toBeVisible();
   const order = await browser.evaluate(() => {
-    const preview = document.querySelector('section[aria-label="Studio preview"]');
+    const preview = document.querySelector('.studio-preview');
     const lanes = document.querySelector('[data-testid="timeline-lanes"]');
     if (!preview || !lanes) return 'missing';
     return preview.getBoundingClientRect().bottom <= lanes.getBoundingClientRect().top + 1 ? 'above' : 'not above';

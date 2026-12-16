@@ -279,3 +279,80 @@ test("a stage change is announced once in the live region", async () => {
   });
   await waitFor(() => expect(container.querySelector("[aria-live]")?.textContent).toBe("Collect footage: Done"), { timeout: 2_500 });
 });
+
+function forReview(over: Partial<WorkflowSummary> = {}) {
+  return summary({
+    status: "awaiting_approval",
+    stages: [
+      { id: "source", label: "Fetch the source", status: "completed" },
+      { id: "approval", label: "Your review", status: "waiting", started_at: "2026-10-25T14:03:00Z" },
+    ],
+    approval: { approval_id: "ap_1", kind: "publish", prompt: "Review", allowed_decisions: ["approve", "reject"] },
+    ...over,
+  });
+}
+
+test("a run that starts waiting shows its decision inside that stage, without a reload", async () => {
+  let current = summary({});
+  const fake = client(current, {}, [step(1, "source.save_report")]);
+  fake.getWorkflow.mockImplementation(async () => current);
+  page(fake);
+  await screen.findByText("About 3 min left");
+  expect(screen.queryByRole("button", { name: "Approve and continue" })).toBeNull();
+
+  current = forReview();
+  const card = await screen.findByRole("region", { name: "Review the source before production work" }, { timeout: 2_500 });
+  const plan = screen.getByRole("list", { name: "Run progress" });
+  expect(within(plan).getAllByRole("listitem")[1].contains(card)).toBe(true);
+  // Nothing works while the run waits for a person.
+  expect(document.querySelector("[class*='animate-spin']")).toBeNull();
+});
+
+test("a decision shows above the plan when no stage is marked waiting", async () => {
+  page(client(forReview({ stages: [{ id: "source", label: "Fetch the source", status: "completed" }] })));
+  const card = await screen.findByRole("region", { name: "Review the source before production work" });
+  const plan = screen.getByRole("list", { name: "Run progress" });
+  expect(plan.contains(card)).toBe(false);
+  expect(card.compareDocumentPosition(plan) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test("a missing post card says Not captured and never draws one", async () => {
+  page(client(forReview({ has_post_card: false })));
+  const card = await screen.findByRole("region", { name: "Review the source before production work" });
+  expect(within(card).getByText("Not captured")).toBeDefined();
+  expect(within(card).queryByRole("img")).toBeNull();
+});
+
+test("a finished run without a content set says so instead of an empty panel", async () => {
+  page(client(summary({ status: "succeeded" })));
+  expect(await screen.findByText("This run made no content set.")).toBeDefined();
+});
+
+test("a run that cannot be loaded leads back to the runs", async () => {
+  const fake = client(summary({}));
+  fake.getWorkflow.mockImplementation(async () => { throw new Error("404"); });
+  page(fake);
+  expect(await screen.findByText("This run could not be loaded.")).toBeDefined();
+  expect(screen.getByRole("link", { name: "All runs" }).getAttribute("href")).toBe("/workflows");
+});
+
+test("a run that stops answering keeps its last state and says so, until it answers again", async () => {
+  let down = false;
+  const fake = client(summary({}));
+  fake.getWorkflow.mockImplementation(async () => { if (down) throw new Error("offline"); return summary({}); });
+  page(fake);
+  await screen.findByText("About 3 min left");
+  down = true;
+  expect(await screen.findByText(/Could not refresh this run/, {}, { timeout: 2_500 })).toBeDefined();
+  expect(screen.getByText("About 3 min left")).toBeDefined();
+  down = false;
+  await waitFor(() => expect(screen.queryByText(/Could not refresh this run/) === null).toBe(true), { timeout: 2_500 });
+});
+
+test("a run whose details expired claims nothing about its results", async () => {
+  page(client(summary({ status: "succeeded", history_expired: true }), {}, []));
+  expect(await screen.findByText(/Details expired: showing/)).toBeDefined();
+  expect(screen.queryByText("This run made no content set.") === null).toBe(true);
+  expect(screen.queryByRole("heading", { name: "Results" }) === null).toBe(true);
+  expect(screen.queryByText(/Show activity/) === null).toBe(true);
+});

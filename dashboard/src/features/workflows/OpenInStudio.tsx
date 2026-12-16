@@ -1,4 +1,5 @@
-import { Dialog } from "@base-ui/react/dialog";
+import { FormDialog } from "@/components/FormDialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
@@ -156,80 +157,73 @@ export function useStudioOpener(
   };
 
   const dialog = (
-    <Dialog.Root open={Boolean(inspection && target)} onOpenChange={(open) => !open && setInspection(null)}>
-      <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 bg-black/60" />
-        <Dialog.Popup className="fixed top-1/2 left-1/2 w-[min(520px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 rounded-[10px] bg-raised p-6 shadow-xl">
-          <Dialog.Title className="text-base font-semibold text-ink">{t("studio.open")}</Dialog.Title>
-          <Dialog.Description className="mt-1 text-sm text-muted-ink">{t("studio.dialogIntro")}</Dialog.Description>
-          {inspection && target && (
-            <div className="mt-5 flex flex-col gap-4 text-sm">
-              {leftOut(inspection).length > 0 && (
-                <div>
-                  <p className="text-ink">{t("studio.leftOut")}</p>
-                  <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-muted-ink">
-                    {leftOut(inspection).map((item) => (
-                      <li key={item.item_id}>{reasonText(t, item.label, item.reason ?? "")}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {(inspection.drafts ?? []).length > 0 && (
-                <div className="flex flex-col gap-2">
-                  <p className="text-ink">{t("studio.drafts")}</p>
-                  {(inspection.drafts ?? []).map((draft) => (
-                    <Button key={draft.document_id} variant="secondary" disabled={busy !== null} onClick={() => void resume(target.project, draft.document_id)}>
-                      {t("studio.resume", { date: new Date(draft.created_at).toLocaleString(locale === "id" ? "id-ID" : "en-US") })}
-                    </Button>
-                  ))}
-                </div>
-              )}
-              {error && <p role="alert" className="text-status-failed">{t(error)}</p>}
-              <div className="flex justify-end gap-2 border-t border-hairline pt-4">
-                <Dialog.Close render={<Button variant="ghost" />}>{t("common.cancel")}</Dialog.Close>
-                <Button
-                  disabled={busy !== null}
-                  onClick={() =>
-                    void attempt(() => create(target.project, target.workflow, crypto.randomUUID(), leftOut(inspection).length > 0))
-                  }
-                >
-                  {t(busy === "importing" ? "studio.importing" : "studio.newDraft")}
-                </Button>
-              </div>
+    <FormDialog open={Boolean(inspection && target)} onOpenChange={(open) => !open && setInspection(null)} title={t("studio.open")} description={t("studio.dialogIntro")}>
+      {inspection && target && (
+        <div className="flex flex-col gap-4 text-sm">
+          {leftOut(inspection).length > 0 && (
+            <div>
+              <p className="text-ink">{t("studio.leftOut")}</p>
+              <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-muted-ink">
+                {leftOut(inspection).map((item) => (
+                  <li key={item.item_id}>{reasonText(t, item.label, item.reason ?? "")}</li>
+                ))}
+              </ul>
             </div>
           )}
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+          {(inspection.drafts ?? []).length > 0 && (
+            <div className="flex flex-col gap-2">
+              <p className="text-ink">{t("studio.drafts")}</p>
+              {(inspection.drafts ?? []).map((draft) => (
+                <Button key={draft.document_id} variant="secondary" disabled={busy !== null} onClick={() => void resume(target.project, draft.document_id)}>
+                  {t("studio.resume", { date: new Date(draft.created_at).toLocaleString(locale === "id" ? "id-ID" : "en-US") })}
+                </Button>
+              ))}
+            </div>
+          )}
+          {error && <p role="alert" className="text-status-failed">{t(error)}</p>}
+          <DialogFooter>
+            <DialogClose render={<Button variant="outline" />}>{t("common.cancel")}</DialogClose>
+            <Button
+              disabled={busy !== null}
+              onClick={() =>
+                void attempt(() => create(target.project, target.workflow, crypto.randomUUID(), leftOut(inspection).length > 0))
+              }
+            >
+              {t(busy === "importing" ? "studio.importing" : "studio.newDraft")}
+            </Button>
+          </DialogFooter>
+        </div>
+      )}
+    </FormDialog>
   );
 
   // The import is one request that copies, probes and places every media item: the server
   // reports no per-file progress, so the dialog shows that step running and its elapsed time.
   const progress = (
-    <Dialog.Root open={importing !== null}>
-      <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 bg-black/60" />
-        <Dialog.Popup className="fixed top-1/2 left-1/2 w-[min(520px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 rounded-[10px] bg-raised p-6 shadow-xl">
-          <Dialog.Title className="text-lg font-semibold text-ink">{t("studio.progress.title")}</Dialog.Title>
-          <Dialog.Description className="mt-1 text-sm text-muted-ink">
+    <Dialog open={importing !== null}>
+      <DialogContent showCloseButton={false} className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{t("studio.progress.title")}</DialogTitle>
+          <DialogDescription>
             {target?.title ? t("studio.progress.intro", { title: target.title }) : t("studio.progress.introUntitled")}
-          </Dialog.Description>
-          {importing && (
-            <div className="mt-5">
-              <StageStepper
-                label={t("studio.progress.label")}
-                now={now}
-                stages={[
-                  { id: "import_media", label: t("studio.progress.media"), status: "running", started_at: importing.toISOString(), finished_at: null },
-                  { id: "import_ready", label: t("studio.progress.ready"), status: "queued", started_at: null, finished_at: null },
-                ]}
-              />
-            </div>
-          )}
-          <p className="mt-6 border-t border-hairline pt-4 text-sm text-muted-ink">{t("studio.progress.note")}</p>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+          </DialogDescription>
+        </DialogHeader>
+        {importing && (
+          <div>
+            <StageStepper
+              className="overflow-hidden rounded-lg border border-hairline"
+              label={t("studio.progress.label")}
+              now={now}
+              stages={[
+                { id: "import_media", label: t("studio.progress.media"), status: "running", started_at: importing.toISOString(), finished_at: null },
+                { id: "import_ready", label: t("studio.progress.ready"), status: "queued", started_at: null, finished_at: null },
+              ]}
+            />
+          </div>
+        )}
+        <p className="border-t border-hairline pt-4 text-sm text-muted-ink">{t("studio.progress.note")}</p>
+      </DialogContent>
+    </Dialog>
   );
 
   // The error outside the dialog: shown only while the dialog is not.

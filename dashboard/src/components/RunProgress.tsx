@@ -1,7 +1,9 @@
 // Run progress pieces: status pill, stage bar, stage stepper and step row (DESIGN §6, §7).
-import { Check, CircleX, Hourglass, LoaderCircle, TriangleAlert } from "lucide-react";
+import { Check, CircleCheck, CircleMinus, CircleX, Hourglass, LoaderCircle, TriangleAlert } from "lucide-react";
+import type { ReactNode } from "react";
 
 import type { components } from "@/api/generated/control-plane";
+import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { messages, type MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
 import { stepText } from "@/lib/steps";
@@ -45,18 +47,19 @@ const LABEL: Record<Status, MessageKey> = {
   unknown: "common.unavailable",
 };
 
-/** A dot and a label; running pulses. `muted` de-emphasises it in a quiet row. */
+/** The badge tone of each state; running pulses, failed and waiting carry an icon too. */
+const BADGE: Record<Tone, BadgeTone> = { running: "running", waiting: "waiting", done: "done", failed: "failed", idle: "neutral" };
+
+/** A status badge with its word; `muted` de-emphasises it in a quiet row. */
 export function StatusPill({ status, muted = false }: { status: Status; muted?: boolean }) {
   const { t } = useLocale();
-  const shade = tone(status);
+  const shade = muted ? "idle" : tone(status);
+  const icon = shade === "failed" ? <CircleX aria-hidden="true" /> : shade === "waiting" ? <Hourglass aria-hidden="true" /> : undefined;
   return (
-    <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-raised px-2.5 text-[13px] font-medium whitespace-nowrap text-ink">
-      <span
-        aria-hidden="true"
-        className={cn("size-2 rounded-full", muted ? DOT.idle : DOT[shade], shade === "running" && !muted && "animate-pulse")}
-      />
+    <Badge tone={BADGE[shade]} dot={icon || shade === "idle" ? undefined : shade === "running" ? "live" : "still"}>
+      {icon}
       {t(LABEL[status])}
-    </span>
+    </Badge>
   );
 }
 
@@ -107,6 +110,8 @@ export function StageStepper({
   variant = "vertical",
   now,
   label,
+  slot,
+  className,
 }: {
   /** `detail` replaces the stage's one-line step, for progress the step catalogue does not cover. */
   stages: (Stage & { detail?: string })[];
@@ -115,6 +120,9 @@ export function StageStepper({
   label?: string;
   /** The caller's clock, ticking once a second while the run is live. */
   now: Date;
+  /** What opens inside one stage's row: the decision a waiting stage holds. */
+  slot?: { stageId: string; content: ReactNode };
+  className?: string;
 }) {
   const { locale, t, duration } = useLocale();
   if (variant === "compact") {
@@ -132,9 +140,12 @@ export function StageStepper({
     );
   }
   return (
-    <ol aria-label={label ?? t("stage.progress")} className="flex flex-col">
-      {stages.map((stage, index) => {
+    <ol aria-label={label ?? t("stage.progress")} className={cn("text-xs/5 text-muted-ink", className)}>
+      {stages.map((stage) => {
         const shade = tone(stage.status);
+        const open = slot?.stageId === stage.id;
+        const current = open || shade === "running" || shade === "waiting" || shade === "failed";
+        const line = stageLine(locale, t, stage);
         const time = stage.started_at
           ? stage.finished_at
             ? duration(seconds(stage.started_at, new Date(stage.finished_at)))
@@ -143,38 +154,38 @@ export function StageStepper({
               : null
           : null;
         return (
-          <li key={stage.id} className="relative flex gap-3.5 pb-6 last:pb-0">
-            {index < stages.length - 1 && (
-              <span
-                aria-hidden="true"
-                className={cn("absolute top-5 bottom-1 left-[7px] w-0.5", shade === "done" ? DOT.done : "bg-hairline")}
-              />
-            )}
-            <span
-              aria-hidden="true"
-              className={cn(
-                "relative mt-1 size-4 shrink-0 rounded-full",
-                stage.status === "queued" ? "border-2 border-status-idle" : DOT[shade],
-                stage.status === "skipped" && "opacity-40",
-                shade === "running" && "animate-pulse",
-              )}
-            />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-baseline justify-between gap-3">
-                <span className={cn("font-semibold text-ink", stage.status === "skipped" && "text-faint")}>
-                  {stageLabel(t, stage)}
-                </span>
-                {time && <span className="font-mono text-[12.5px] text-muted-ink">{time}</span>}
+          <li key={stage.id} className={cn("border-hairline px-4 py-2 not-first:border-t", current && "bg-raised/50")}>
+            <div className="flex gap-2.5">
+              <StageIcon status={stage.status} />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className={cn("text-[13px] text-ink", current && "font-medium", (stage.status === "skipped" || stage.status === "queued") && "text-muted-ink")}>
+                    {stageLabel(t, stage)}
+                  </span>
+                  {time && <span className="shrink-0 font-mono text-xs tabular-nums">{time}</span>}
+                </div>
+                <p title={line} className={cn("[overflow-wrap:anywhere] sm:truncate", shade === "failed" && "text-status-failed", shade === "waiting" && "text-status-waiting")}>
+                  {line}
+                </p>
               </div>
-              <p className={cn("truncate text-sm text-muted-ink", shade === "failed" && "text-status-failed")}>
-                {stageLine(locale, t, stage)}
-              </p>
             </div>
+            {open && <div className="pt-3 pb-2 sm:pl-[26px]">{slot.content}</div>}
           </li>
         );
       })}
     </ol>
   );
+}
+
+/** A stage's state as a shape, so colour never stands alone. */
+function StageIcon({ status }: { status: Stage["status"] }) {
+  const className = "mt-0.5 size-4 shrink-0";
+  if (status === "queued") return <span aria-hidden="true" className={cn(className, "rounded-full border border-dashed border-faint")} />;
+  if (status === "completed") return <CircleCheck aria-hidden="true" className={cn(className, "text-status-done")} />;
+  if (status === "running") return <LoaderCircle aria-hidden="true" className={cn(className, "text-status-running motion-safe:animate-spin")} />;
+  if (status === "waiting") return <Hourglass aria-hidden="true" className={cn(className, "text-status-waiting")} />;
+  if (status === "failed") return <CircleX aria-hidden="true" className={cn(className, "text-status-failed")} />;
+  return <CircleMinus aria-hidden="true" className={cn(className, "text-faint")} />;
 }
 
 const ICON = {
@@ -201,7 +212,8 @@ const ICON_TONE: Record<Step["kind"], string> = {
  */
 export function StepRow({ step, current = false, now }: { step: Step; current?: boolean; now: Date }) {
   const { locale, t, duration } = useLocale();
-  const Icon = current && (step.kind === "info" || step.kind === "progress") ? LoaderCircle : ICON[step.kind];
+  const spins = current && (step.kind === "info" || step.kind === "progress");
+  const Icon = spins ? LoaderCircle : ICON[step.kind];
   const time = new Intl.DateTimeFormat(locale === "id" ? "id-ID" : "en-US", {
     hour: "2-digit",
     minute: "2-digit",
@@ -209,28 +221,36 @@ export function StepRow({ step, current = false, now }: { step: Step; current?: 
     hourCycle: "h23",
   }).format(new Date(step.at));
   const left = step.wait_until ? Math.ceil(seconds(now.toISOString(), new Date(step.wait_until))) : 0;
+  const sentence = stepText(locale, step, !current && left <= 0 && step.kind !== "error");
   const counted = step.n != null && step.total != null && step.total > 0;
   return (
     <li
       className={cn(
-        "flex items-center gap-4 rounded-md px-3 py-2 text-sm",
-        current && "border-l-2 border-status-running bg-raised",
-        step.kind === "warning" && "text-status-waiting",
-        step.kind === "error" && "text-status-failed",
+        "flex min-h-[34px] items-start gap-2 border-y border-transparent px-4 py-1.5 text-[13px]/5 last:border-b-0 max-sm:flex-wrap",
+        current && "border-hairline bg-raised/50",
       )}
     >
-      <time dateTime={step.at} className="w-20 shrink-0 font-mono text-[12.5px] text-faint">
+      <time dateTime={step.at} className="w-[58px] shrink-0 font-mono text-xs/5 text-faint">
         {time}
       </time>
       <Icon
         aria-hidden="true"
-        className={cn("size-4 shrink-0", current ? "animate-spin text-status-running" : ICON_TONE[step.kind])}
+        className={cn("mt-0.5 size-4 shrink-0", spins ? "text-status-running motion-safe:animate-spin" : ICON_TONE[step.kind])}
       />
-      <span className="min-w-0 flex-1 truncate text-ink">{stepText(locale, step, !current && left <= 0)}</span>
+      <span
+        title={sentence}
+        className={cn(
+          "min-w-0 flex-1 basis-40 [overflow-wrap:anywhere] text-ink sm:truncate",
+          step.kind === "warning" && "text-status-waiting",
+          step.kind === "error" && "text-status-failed",
+        )}
+      >
+        {sentence}
+      </span>
       {counted && (
-        <span className="flex shrink-0 items-center gap-3 font-mono text-[12.5px] text-muted-ink">
+        <span className="flex shrink-0 items-center gap-2 font-mono text-xs/5 text-muted-ink tabular-nums">
           {step.n} / {step.total}
-          <span className="h-1 w-20 overflow-hidden rounded-full bg-hairline">
+          <span className="h-1 w-16 overflow-hidden rounded-full bg-hairline max-sm:hidden">
             <span
               className={cn("block h-full rounded-full", current ? DOT.running : DOT.done)}
               style={{ width: `${Math.min(100, (100 * (step.n ?? 0)) / (step.total ?? 1))}%` }}
@@ -239,7 +259,7 @@ export function StepRow({ step, current = false, now }: { step: Step; current?: 
         </span>
       )}
       {left > 0 && (
-        <span className="shrink-0 rounded-full bg-raised px-2.5 py-0.5 text-[12px] text-status-waiting">
+        <span className="ml-auto shrink-0 rounded-md bg-status-waiting/15 px-1.5 text-xs/5 text-status-waiting tabular-nums">
           {t("step.waitNext", { time: duration(left) })}
         </span>
       )}

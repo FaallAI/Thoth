@@ -2,6 +2,222 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-12-16 - Deploy record: design/dashboard-ui-v2 5a6c5ae3 (web only)
+
+- Pushed `design/dashboard-ui-v2` to `5a6c5ae3` and opened PR #183. CI passed: offline quality gates, image publish, CodeQL and dependency review.
+- **Image:** stage1 web runs CI's `thoth-web@sha256:22601bdd`. Only dashboard files differ from what ran before, so api and worker stay `thoth-local:eca0a7a2` and the renderer stays `thoth-renderer-local:a2757983`. No migration.
+- **Checked:** web is healthy on 8088 and 8089, and the status codes and security headers match those before the deploy. No page was opened in a browser, and no model was called.
+- **Rollback:** `rollback-web-to-a2757983.sh` restores the old web image alone.
+- Stage1 runs dashboard code that is not on master until PR #183 merges.
+- Next steps: the operator tries the dashboard with real data. Merge and the live audit each need their own approval.
+
+## 2026-12-16 - Rebuild Generate with prompt as a composer
+
+- The operator found the Generate dialog lacking. It was a plain form: two selects, a text box and a preview. It now follows `ai-chat-3` (paid, rebuilt by hand from its public preview) and `c-input-group-18` (free, its structure used on the dashboard's own input group).
+- Four example prompts sit over one composer. An example fills the composer and sends nothing. It replaces another example, but is added below words the person typed. The examples ask only for what a template can hold.
+- The starting style, the project and Generate are the composer's toolbar. The composer has the focus when the dialog opens, and Ctrl+Enter sends it.
+- A finished draft lists what it changed from its starting style (captions, shots, voice, beats, narration), worked out in the browser from the two templates. Edit and save becomes the one copper action and Generate turns into Generate again. Each try starts from the chosen style, because the API has no follow-up on a draft.
+- While the model works the dialog says which style it drafts from. A failure keeps the words. If the template list could not be loaded, the style picker and the preview are left out.
+- Fixed before the push: removing Cult UI (6ee9b36f) had left `dashboard/components.json` as broken JSON. No build or test reads it, but the shadcn command does. It is back to the version on master.
+- No existing test changed. No API call changed. The offline fixture server now answers the generate request with a made-up draft.
+- Verified: 2,259 dashboard tests, `tsc -b`, oxlint with 0 errors, the app and preview frame build, and 232 of 232 offline browser tests. Contrast and control names were checked on the open dialog. No real model was called, so how well the examples work with one is not known.
+- Next steps: the operator looks at the dialog. Push, pull request, merge, deploy and the live audit each need their own approval.
+
+## 2026-12-16 - Rebuild the Templates page as a library
+
+- The operator asked for ReUI blocks on the Templates page, with visual parity where a block is paid. All five that fit are paid, so they were rebuilt by hand from their public previews: `dialog-5` (the library frame), `settings-13` (skill tiles), `card-5` (gallery tiles) and `dialog-11` (a form beside its preview). `empty-state-10` gave the empty state its two actions.
+- Templates, Skills and Gallery share one frame: a filter rail (origin, the step that reads a skill, kind), search, the list, and its count. The rail becomes a row of chips when the frame is narrow.
+- A template's picture is drawn from its own caption style, words per caption, main background and dim. It is not a render, and the API has none to show. The generator and the editor show the same preview beside the form.
+- Edit stays on the card; Edit with a prompt, Duplicate, Archive, Export and Delete moved to a menu. A built-in style keeps Duplicate on its card. Code slots fold, with their states in view. The editor's six beats are rows of one table.
+- Each tab now has its own description; the page's line covers all three. An empty skill list offers Import and New skill once.
+- Tests changed for this: Archive, Export, Delete and Edit with a prompt are picked from the card's menu. No API call changed.
+- Verified: 2,255 dashboard tests, `tsc -b`, oxlint with 0 errors, the app and preview frame build, and 224 of 224 offline browser tests. Text contrast and control names were checked on the three tabs, both style dialogs and the workshop. Not checked with the live API's data, and the live and write e2e suites were not run.
+- Next steps: the operator looks at the page. Push, pull request, merge, deploy and the live audit each need their own approval.
+
+## 2026-12-16 - Rebuild the Timeline inspector
+
+- The operator found the Timeline's Inspector empty without a selection and untidy with one: every field sat on a line of its own. Fields now share one grid with their partner (start and end as time and frame, X and Y, the crop's sides, fade in and out), with the unit inside the field. Sections fold away. Moves and marks are icon buttons in pairs.
+- Hidden and Locked moved to the panel's head as icon switches (still checkboxes by role); a track has Muted there too. Reset shows only when there is something to reset. Sliders show their value. A refused value's message stays in view while the panel scrolls.
+- New states: with nothing selected the panel sums up the draft (length, frame size, clips, issues); a locked clip or track says why its fields are closed.
+- Caption cues read as a list with their time in the video, not frame numbers in one cut-off field. The Audio section that only said a clip has no sound is gone.
+- Tests changed for this: the read-only overlay and caption fields, the Timing section's times, and the no-sound section. No operation, range or API call changed.
+- Verified: 2,247 dashboard tests, `tsc -b`, oxlint with 0 errors, the app and preview frame build, and 216 of 216 offline browser tests. The live and write e2e suites were not run.
+- Next steps: the operator looks at the panel. Push, pull request, merge, deploy and the live audit each need their own approval.
+
+## 2026-12-16 - Rebuild the Timeline's two asset lists
+
+- The operator found Draft assets and Library in the Timeline lacking. Stage 3b had recoloured them without redesigning them. Both now share one toolbar (search, one action, the kind filter in one row) that stays in view, and one 52 px row, so about five assets show where two did. The column opens at 18 rem instead of 14.
+- A row's square plays a sound or opens a picture or a clip larger, in both tabs and on the Assets page, from one shared `MediaPreview`. Before, Preview in Draft assets only filled the small square, and Library had no preview.
+- Draft assets mark what the draft already uses. Library gained search by name and label, and a link that opens the Assets page in a new tab.
+- Fixed: a library that failed to load looked empty; a second press while an item was being copied added it twice; a failed "Load more" hid the rows already loaded; both lists showed nothing while loading.
+- Verified: 2,242 dashboard tests, `tsc -b`, oxlint with 0 errors, the app and preview frame build, and 208 of 208 offline browser tests. Not checked against the live API's own media.
+- Next steps: the operator looks at both tabs. Push, pull request, merge, deploy and the live audit each need their own approval.
+
+## 2026-12-16 - Redesign the Studio editor and finish the visual parity check (Stages 3b and 4)
+
+- The operator asked for the Studio editor and the style workshop to be redesigned too, and for the pages to sit closer to the Visual Parity blocks. Both are done; the design is in §13 of the visual parity spec.
+- Shell and pages: the sidebar groups Work and Manage, the header is a breadcrumb, and each page carries its own title. Billing, Settings, Accounts, Inbox and the run page use framed panels. Assets is a file table with sortable columns. It shows no file size, because the API sends none.
+- Studio editor: a two-bar header, Materials and Script as tabs on the left, Inspector and Assist as tabs on the right, and panels that fold at every desktop width. Review and Render use the same frames. Two stylesheets became one, keyed on classes instead of English labels.
+- Style workshop: the brief and the activity on the left, the preview, code slots and earlier runs on the right. A style that cannot be loaded says so and offers a retry.
+- Fixed on the way: header menus did not close with Escape; the preview covered the review panel on tablets and phones; the editor scrolled sideways at 320 px; faded review comments had too little contrast (3.2:1); a draft without a narration showed two copper buttons; "1 beats" in the narration state.
+- Correction to the Stage 3 entry: it said the Studio editor has no offline fixtures. A small one, `/studio/demo/harbor`, already existed. There is now a full draft, `/studio/demo/desk`, with seven states, and fixtures for the workshop.
+- Checked on 24 page states, at 1440 px in both languages and 390 px in English: text contrast meets WCAG AA, every control has a name, focus is always visible and moves in order (the walk stops after 45 stops, so the long Accounts page and the desktop editor were not walked to the end), nothing moves under reduced motion on the phone target, and no page scrolls sideways at 200% zoom or 320 px.
+- Screenshots of the pages, main dialogs and states were looked at at 1440, 1024, 768 and 390 px. Each of the 12 adapted blocks was compared with its original once more.
+- Verified: 2,234 dashboard tests, `tsc -b`, oxlint with 0 errors, the app and preview frame build, 200 of 200 offline browser tests, `make lint`, and the full Python suite (5,866 passed, 263 skipped; the Postgres and MinIO targets were not run).
+- Not run: the e2e MCP server did not connect, so its mouse and keyboard walk of every menu, dialog and form is not done. The offline suite covers the shell menus, the account menu, the editor menu and the editor tabs by keyboard. The live and write suites were not run; their selectors were updated for the new layout.
+- Known gaps: Render says "No active render" when a render is already running as the page opens, as before this work. On phones the workshop breadcrumb shows only "Templates". Some server texts are English only. A failed token creation uses the copy of a failed load. A sign-in server that answers with an error still reads as "not configured".
+- Next steps: the operator looks at the result. Push, pull request, merge, deploy and the live audit each need their own approval.
+
+## 2026-12-15 - Restyle every dashboard page (Stage 3)
+
+- Runs: the metrics are one row above a full-width table, rows become cards on phones, and the New run dialog says what a start does and names the platform inside the link field. Runs, Studio documents and Assets share one filter bar.
+- Inbox: three framed groups with their counts, approvals first. An inbox that could not load showed loading rows forever; it now says so and offers a retry.
+- Studio documents, presets and the prompt lab, Assets, Templates, Usage, Billing, Settings and Tokens use the shared cards, fields, tables and states. A failed load has a retry on each of them. A failed template action no longer reads as a failed load. An invoice shows its state as a word and a pay link only while it can be paid.
+- Source accounts: one card for each platform, a menu for the row actions, and proxies in the same table style. The page shows loading rows and a retry. Its stylesheet is gone.
+- Sign-in: one centered card for the sign-in, code and unreachable screens. The divider shows only when a password form and a provider link are both offered. `dashboard.css` is gone.
+- Studio: the shortcut list is a side sheet with a search over action names and keys. Rename marker, Paste text and Replace media use the shared dialog, so the hand-written focus trap is gone.
+- Offline checks: fixtures fill every page except the Studio editor and the style workshop, with empty, failed and long-name states read from `?state=`. New browser tests cover the account row menu by keyboard and the sign-in choices.
+- Verified: 2,227 dashboard tests, `tsc -b`, oxlint with 0 errors, the app and preview frame build, and 168 of 168 offline browser tests on four widths in two languages. The e2e MCP server did not connect, so the offline tester-army/e2e command line was used. Nothing was pushed, deployed or run against live data. The Python suite was not run, because no Python changed.
+- Known gaps: the Studio editor and the style workshop were not photographed, because they have no fixtures. The four Studio dialogs were photographed on a temporary page. Some Studio texts are still English only. A sign-in server that answers with an error still reads as "not configured", because the API client hides that answer.
+- Next steps: Stage 4, the full check of every page and state, after its own approval. Push, pull request, merge, deploy and live checks stay gated.
+
+## 2026-12-15 - Build the dashboard visual parity foundation (Stage 2)
+
+- Replaced the theme with neutral dark surfaces, the copper accent and Inter. Removed Cult UI, `motion` and Geist Sans. Shared buttons, fields, dialogs, menus, badges and empty states now come from one set of primitives.
+- Rebuilt the shell after `app-shell-1`: a 256 px sidebar that folds to a 49 px rail and becomes a drawer below 768 px, the project switcher and account menu inside it, and a 48 px header with the page title, search, activity tray and Inbox.
+- Rebuilt the run page. The plan shows each stage with its outcome and duration, and a waiting stage opens to hold the evidence and the decision. The activity feed follows the newest step until the person scrolls up. A finished run leads with its materials.
+- Corrected four things the old run page got wrong: a failed step was told as done, an expired run claimed an empty result, a run that stopped answering went stale without a word, and a run that could not load offered no way back.
+- The offline e2e suite now runs on eight targets (1440, 1024, 768 and 390 px in English and Indonesian) with ten run states, the shell menus by keyboard, a clean console and no page content under the header. It found intro lines cut off by the header on Assets, Usage and Settings, which are fixed.
+- Verified: 2,209 dashboard tests, `tsc -b`, oxlint with 0 errors, the app and preview frame builds, and 152 of 152 offline browser tests. Card, header, row and footer sizes were measured against `app-shell-1` and `agent-activity-1`, `-2` and `-5`. The e2e MCP server did not connect, so no live check was made. The Python suite was not run because no Python changed.
+- Next steps: the operator looks at Stage 2 and approves Stage 3, the remaining pages one at a time. Push, merge, deploy and live checks keep their separate gates. Carried forward: Studio styles that match English labels only, untranslated Studio strings, the missing Retry on failed page loads, and `design/previews/` left uncommitted.
+
+## 2026-12-15 - Plan the dashboard visual parity restyle
+
+- Wrote the design and the implementation plan for restyling the dashboard with the block replicas of the Visual Parity repository. The operator chose to work on `design/dashboard-ui-v2`, so its behaviour fixes carry over. No product code changed.
+- Proposed one neutral dark theme with the copper accent, `app-shell-1` as the shell, Inter for text, and the removal of Cult UI and `motion`. Merged token values and contrast are in `docs/superpowers/specs/2026-12-15-dashboard-visual-parity-design.md`.
+- Checked the branch with its uncommitted audit fixes in place: 2,183 dashboard tests passed, oxlint reported 0 errors and 93 warnings, and `tsc -b` and the app build passed. The preview frame build and the Python suite were not run. The e2e MCP server did not connect.
+- Next steps: the operator answers the four decisions in the design and approves the plan, then Stage 2 (theme, primitives, shell and run detail). Push, merge, deploy and live checks keep their separate gates.
+
+## 2026-12-12 - Design a new dashboard concept with ReUI
+
+- Created a separate Pencil document with 28 artboards across workspace, Studio editing and delivery, administration, and responsive and feedback states. Adapted ReUI's Frames, Data Grid, Filters and File Upload patterns, with a charcoal media workspace and violet and champagne accents.
+- Grouped administrative destinations under Settings, aligned Usage, Billing and sign-in with the application contracts, and illustrated Studio's saved-revision review, render readiness and compact monitor.
+- Exported 28 verified Pencil PNGs under `design/previews/clipper-reui/`, checked node bounds and key text contrast, and reviewed the desktop and compact layouts. The motion board contains a progress highlight, a layer transition study and reduced motion.
+- The next step is visual review in Pencil. Application interaction verification, authenticated live smoke, deployment and publication follow separate gates.
+
+## 2026-12-12 - Redesign the Pencil concept around Apple HIG
+
+- Reviewed Apple's 13 requested HIG topics and retrieved the selected Cult UI component details through the shadcn MCP server. The new design uses semantic color, purpose-specific layouts and glass reserved for controls above media.
+- Added 23 Pencil canvases across workspace, administration and materials pages, including a split-view Runs queue, cinematic Studio preview, editing timeline, source review, Inbox, Assets, Templates, responsive administration and Indonesian reflow. Earlier concepts remain available for comparison.
+- Exported the rendered canvases to `design/previews/clipper-hig/`. Checked semantic contrast, compact layouts, typography bounds and the transparent and solid playback controls. The progress example contains a time-driven Pencil shader.
+- Next steps are visual review in Pencil, followed by implementation verification for navigation, keyboard and motion preferences if approved. Live validation, push, merge and deployment remain separate gates.
+
+### Refine glass materials
+
+- Added visible backdrop refraction, blur and rim highlights to the desktop chrome, phone tab bar, playback controls and filter sheet. Previewed clear and opaque material variants and refreshed the HIG PNGs.
+
+### Consolidate account navigation
+
+- Kept the workspace rail focused on production routes. Added an account popover for Profile, Settings, Help and Log out. Moved Usage, Billing and Source Accounts links into Settings, keeping the existing role and billing gates in the design.
+- Verified desktop and phone account menus, the Indonesian menu at 320 px, and long-scroll Settings in Pencil. Added the account destination and sign-out review frames.
+
+### Replace blue accents with violet and champagne
+
+- Applied violet and lavender to actions, selection, charts, progress and glass. Added champagne to the Thoth mark and account details. Updated the contrast specimens and refreshed the 27 concept previews.
+
+### Detail Studio and workspace interactions
+
+- Added 25 editable artboards across Studio Editing, Studio Delivery and Workspace Details. Separated the Studio jobs from the Story and Timeline edit modes, and depicted the compact panes, selection, source inventory, recovery, saved-revision review, rendering, narration and presets.
+- Recorded the detailed interaction contract for the remaining dashboard routes, permissions, confirmation states and shared controls. Verified Pencil renderings and text bounds, including Studio in Indonesian at 320 px, and exported the artboards.
+- Next steps are operator visual review and a scoped implementation plan. Provider actions, checkout, authenticated live verification, merge and deployment retain their separate authorization gates.
+
+### Adapt Settings detail from ReUI patterns
+
+- Reworked Preferences, Workspace administration and Developer tokens into labelled row groups with an in-page section control. Used the current violet and champagne treatment and preserved the existing permission, navigation and notification behavior in the design.
+- Updated desktop and phone Settings and added dark and Indonesian 320 px layouts, browser permission examples and the token lifecycle. Verified seven Pencil preview proofs.
+
+## 2026-12-11 - Revise the Pencil dashboard with Cult UI
+
+- Queried the Cult UI registry through the documented shadcn MCP connection in the dashboard worktree, including the typography, visual effects, media, mockup, illustration and operational UI entries.
+- Reworked desktop and mobile Runs and Studio as a media-first workspace. Added an illustrated empty Asset Library, a workspace interaction sheet, browser and phone mockups, and four administration designs for Usage, Billing, Accounts and Settings.
+- Saved the editable Pencil file and exported eleven visual proofs in `design/previews/clipper-motion-workspace/`. Checked the Pencil layout bounds, viewed the rendered screens, and corrected the Usage series and label bounds. Timed shader assets were added for the ambient field, library grid and running stage. PNG exports show static frames.
+- Next steps are operator visual review, then the remaining detail and administration phone concepts. Carry forward browser checks for drag-and-drop, playback, keyboard navigation and reduced motion during implementation. Live validation, push, merge and deployment keep their separate authorization gates.
+
+## 2026-12-11 - Prepare the dashboard concept in Pencil
+
+- Created an editable review canvas for Runs and Studio at desktop and phone sizes. The attention queue, source preview, and recent draft shelf define the first review direction.
+- Verified the four saved frames and photographed mock data in Pen.dev. The concept plan records component sources and the existing workflow contract. Application code and deploy state remain outside this phase.
+- Next steps are visual review, then detail and administration concepts after the operator accepts the direction.
+
+## 2026-12-11 - Resolve dashboard UI and UX audit findings
+
+- Fixed overlay stacking and focus restoration, made Runs columns fit the desktop and tablet queue, and reflowed failed-run titles, results comments and Inbox rows on narrow screens. Added an explicit Runs search action. A 320 px fixture also exposed a crowded top bar with active runs, which now fits.
+- Clarified account and Gallery permissions, kept account and token details available on phones, made Workshop and phone Render empty states actionable, and added a return path from email verification. Enlarged editor asset controls, localized the Studio panes landmark, displayed the platform shortcut, and exposed daily Usage values.
+- Verified 2,183 dashboard tests, TypeScript and both Vite builds, dashboard lint with warnings, 5,866 Python tests with 263 skipped, and Ruff. Tester-army/e2e passed 21 offline checks and 108 branch-preview checks against the active Stage 1 backend. Success layouts for accounts and tokens still use synthetic responses.
+- Next steps are operator visual review in the branch preview and separate authorization for push, merge and deployment. Protected media playback and live administrator mutations remain open.
+
+## 2026-12-11 - Audit the Cult UI dashboard against Stage 1
+
+- Audited the branch preview against the running Stage 1 backend using tester-army/e2e. Ran 76 read-side checks and 2 guarded write checks at desktop, tablet and phone widths, including targeted 320 CSS px checks.
+- Recorded 18 findings and 115 screenshots in the worktree-local report at e2e/.e2e/ui-ux-audit/REPORT.md. The highest priorities are shared overlay stacking, focus restoration, queue column visibility, phone run identity, and completed-result reflow.
+- In the existing throwaway project, one blank Studio draft was created, renamed and reloaded successfully. Draft count changed from 482 to 483. The one-day write-scope credential is local. Provider calls, runs, renders and billing remained outside the audit.
+- Accounts, Proxies and token management success views used substitute responses because the live read scope was refused. Protected playback and actual administrator sessions remain unverified.
+
+## 2026-12-11 - Rebuild dashboard surfaces and controls on Cult UI
+
+- Rebuilt the dashboard shell with a dedicated desktop rail, a shared graphite palette, and a Halo queue and run detail. Applied the same system to Studio documents, editor tools, approval and render states, the asset library, and remaining workspace routes.
+- Replaced the affectUI controls and legacy presentation with Cult UI Halo buttons, fields, selects, switches, tabs, badges, cards, and progress. Adapted Halo styling to dialogs, compact menus, and native precision controls while keeping their accessibility and event contracts. Kept project workflows, API calls, permissions, and editor behavior.
+- Verified 2,180 dashboard tests, the TypeScript and Vite builds, and dashboard lint with warnings. Python reported 5,866 passed and 263 skipped. Ruff passed on 689 files.
+- Ten deterministic browser tests passed on the branch fixture at 1440×900 English and 390×844 Indonesian with reduced motion. Screenshots show Runs, Run detail, confirmation, Studio documents, the editor, and Assets. Separately authorized live verification remains pending.
+- Next steps are operator visual review, then separately authorized push, merge, deploy, and an authenticated smoke with real media.
+
+## 2026-12-11 - Dashboard UI v2: Cult UI
+
+- Installed MIT-licensed Halo Segmented and Halo Card from the Cult UI registry. Runs, Studio, Assets and the template gallery use the same keyboard-operable status filters, with a two-row layout at phone widths. The Motion indicator respects reduced motion.
+- Runs uses a Halo Card for the existing metrics panel. Studio highlights its most recently updated document in a wider card when filters are clear, with the remaining documents in a compact grid. Shared page headers bring project scope and actions together.
+- Verified 2,180 dashboard tests and the TypeScript and Vite builds. Ruff passed on 689 files. The Python suite reported 5,866 passed and 263 skipped. The branch-local desktop and phone browser suite covered filter navigation, Studio entry and the asset fallback.
+- Next steps are operator visual review, then separately authorized push, merge, deployment and authenticated smoke. The browser evidence uses synthetic data.
+
+## 2026-12-10 - Dashboard UI v2: affectUI components
+
+- At the operator's direction, the redesign now uses affectUI components instead of a palette change alone. Seven clean-style items from affectui.com live unedited under `dashboard/src/components/ui/*-clean.tsx`. Their `--aui-*` tokens in `index.css` map to the dashboard palette.
+- Runs uses a segmented status filter, a platform select, a search field, an affectUI empty state, loading rows and buttons. Studio documents and the asset library use the same filter row. The template gallery uses the segmented filter. Status and document state show as affectUI badges, and running ones pulse. The shared `EmptyState` and `Skeleton` in `Feedback.tsx` render through affectUI, so every route that uses them follows.
+- Behavior:
+  - A filtered empty result carries the only Clear filters button.
+  - A Studio page that arrives after a project switch is dropped. A failed next page keeps its cursor, so the same button retries it.
+  - Blank stays hidden on phones through a wrapper, because affectUI's own display rule outranks a utility class.
+- New regression tests:
+  - clearing an unsent search;
+  - New run stays in the header while loading, after an error and without a project;
+  - an empty all-projects queue;
+  - a late answer for the previous project never replaces the current rows;
+  - a Studio empty first page with more to come;
+  - the filters surviving paging;
+  - a Studio page arriving after a project switch.
+  Each stale-response test failed with its guard removed and passed with it restored.
+- The offline screenshots now wait for finite animations. affectUI buttons blur their label in over 480ms after mount, and the first pass caught that mid-way.
+- Verified on the branch:
+  - dashboard: 2,180 tests passed; `tsc -b` and the build passed; oxlint reported warnings only;
+  - Python: 5,866 passed and 263 skipped; Ruff passed;
+  - offline e2e: four tests passed at 1440×900 (en) and 390×844 (id, reduced motion), with screenshots under `e2e/offline/.e2e/results/`.
+- Next steps:
+  - operator visual review;
+  - push, merge, deploy and a live authenticated smoke, each with its own authorization;
+  - open follow-ups: the long project name in the project switcher is cut off; the segmented indicator moves in about 200ms instead of the spec's 160ms; the editor internals and row-level native selects keep their existing controls.
+
+## 2026-12-10 - Dashboard UI v2 offline implementation
+
+- Redesigned the workspace navigation, page hierarchy, Runs list and metrics, Studio document cards, editor surfaces, asset rows and template badges. Shared tokens apply the dark slate palette and lavender selection accent across the dashboard. Selection and inspector motion respect the device's reduced-motion setting.
+- Added bilingual filter reset, accurate Studio pagination feedback and retry, a single eligible creation entry in the empty queue, and an unavailable-media fallback. The first phone screenshot exposed a clipped status strip. The revised phone layout uses a native status selector and wrapping stage text.
+- Verified on the branch: 2,173 dashboard tests passed, TypeScript and both Vite builds passed; Python reported 5,866 passed and 263 skipped. Ruff passed on 689 files. Dashboard lint exited successfully with warnings and Vite reported large chunks.
+- The deterministic fixture audit passed four tests. Screenshots cover Runs, Studio documents, the editor and Assets at 1440×900 (English) and 390×844 (Indonesian, reduced motion). Evidence lives under `e2e/offline/.e2e/` in the worktree.
+- Next steps: operator visual review. Push, merge, deploy and a live authenticated smoke each require separate authorization. Verify real media and production integration during that smoke.
+
+## 2026-12-10 - Dashboard UI v2 planning
+
+- Recorded the redesign specification and offline implementation plan in the local design/dashboard-ui-v2 worktree at baseline 63ccb27f. Verified the dashboard test/build targets and the Runs and Studio test locations.
+- Next steps: execute the offline plan, verify the branch and return the evidence for review. Live audit, push, merge and deploy each require separate operator authorization. Carry forward keyboard, reduced-motion and bilingual visual checks.
+
 ## 2026-12-10 - Deploy record: feat/style-harness-prompt eca0a7a2 (local thoth overlay)
 
 - Pushed `feat/style-harness-prompt` to `eca0a7a2` (PR #176).

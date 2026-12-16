@@ -56,6 +56,11 @@ test("a draft without narration offers Create narration", async () => {
   expect(onChange).toHaveBeenCalledTimes(1);
 });
 
+test("Create narration stays quiet beside Request review, the one copper action", () => {
+  mount(null);
+  expect(screen.getByRole("button", { name: "Create narration" }).className).not.toContain("bg-primary");
+});
+
 test("a failed narration offers Create narration again", () => {
   mount({ ...completed, status: "failed", failure_code: "voice_rejected" });
 

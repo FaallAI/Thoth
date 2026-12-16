@@ -1,7 +1,8 @@
+import { Button } from "@/components/ui/button";
+import { PlainTextarea } from "@/components/ui/plain";
 // Script mode (DESIGN §13.1, spec 2026-10-31): the narration's steps, the read-only approval
 // with its TTS estimate, then the editable script with per-beat re-voice.
 import { useState } from "react";
-import { X } from "lucide-react";
 
 import type { BeatName, ControlPlaneClient, NarrationState } from "@/api/control-plane";
 import { useLocale } from "@/lib/locale";
@@ -19,14 +20,13 @@ type Props = {
   documentId: string;
   state: NarrationState;
   onChange: (state: NarrationState) => void;
-  onClose?: () => void;
 };
 
 const STEPS = ["transcribing", "scripting", "awaiting_approval", "voicing", "writing"] as const;
 const PROVIDER_NAMES: Record<string, string> = { elevenlabs: "ElevenLabs" };
 // The beats scroll between a fixed header and footer, so the decision never leaves the screen.
 const PANEL = "flex h-full min-h-0 flex-col text-sm";
-const HEADER = "flex h-12 shrink-0 items-center justify-between border-b border-hairline px-4";
+const HEADER = "flex min-h-10 shrink-0 items-center border-b border-hairline px-4";
 const BEATS = "flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4";
 const FOOTER = "flex shrink-0 flex-col gap-3 border-t border-hairline p-4";
 
@@ -43,7 +43,7 @@ function Marked({ text, unsupported }: { text: string; unsupported: string[] }) 
       {parts.map((part, index) => {
         if (AUDIO_TAG.test(part)) {
           return (
-            <span key={index} data-audio-tag="true" className="mx-0.5 rounded bg-well px-1 py-0.5 font-mono text-[11px] text-muted-ink">
+            <span key={index} data-audio-tag="true" className="mx-0.5 rounded bg-well px-1 py-0.5 font-mono text-xs text-muted-ink">
               {part}
             </span>
           );
@@ -52,7 +52,7 @@ function Marked({ text, unsupported }: { text: string; unsupported: string[] }) 
         return bare && missing.has(bare) ? (
           <span key={index}>
             {part.slice(0, part.indexOf(bare))}
-            <mark title={t("studio.narration.unsupported")} className="bg-transparent text-danger underline decoration-wavy">
+            <mark title={t("studio.narration.unsupported")} className="bg-transparent text-status-failed underline decoration-wavy">
               {bare}
             </mark>
             {part.slice(part.indexOf(bare) + bare.length)}
@@ -65,8 +65,8 @@ function Marked({ text, unsupported }: { text: string; unsupported: string[] }) 
   );
 }
 
-export function ScriptPanel({ client, projectId, documentId, state, onChange, onClose }: Props) {
-  const { t } = useLocale();
+export function ScriptPanel({ client, projectId, documentId, state, onChange }: Props) {
+  const { t, plural } = useLocale();
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [lines, setLines] = useState<Record<string, string>>({});
@@ -96,14 +96,15 @@ export function ScriptPanel({ client, projectId, documentId, state, onChange, on
   }
 
   const cancel = (
-    <button
-      type="button"
+    <Button
+      variant="outline"
+      size="sm"
+      className="flex-1 self-start"
       disabled={busy}
-      className="flex-1 self-start rounded-md bg-surface px-3 py-1.5 text-[13px] text-muted-ink disabled:opacity-40"
       onClick={() => act(() => client.cancelNarration(projectId, documentId))}
     >
       {t("studio.narration.cancel")}
-    </button>
+    </Button>
   );
 
   if (state.status !== "awaiting_approval" && state.status !== "completed") {
@@ -131,7 +132,7 @@ export function ScriptPanel({ client, projectId, documentId, state, onChange, on
         <div data-testid="script-beats" className={BEATS}>
           {script.beats.map((beat) => (
             <article key={beat.beat} className="flex flex-col gap-1">
-              <h3 className="font-mono text-[11px] tracking-wide text-faint uppercase">{beatLabel(beat.beat)}</h3>
+              <h3 className="text-xs font-medium text-muted-ink">{beatLabel(beat.beat)}</h3>
               <p className="text-ink">
                 <Marked text={beat.text} unsupported={state.unsupported?.[beat.beat] ?? []} />
               </p>
@@ -146,7 +147,7 @@ export function ScriptPanel({ client, projectId, documentId, state, onChange, on
           ))}
           <label className="flex flex-col gap-1 text-xs text-muted-ink">
             {t("studio.narration.note")}
-            <textarea value={note} maxLength={500} onChange={(event) => setNote(event.target.value)} className="rounded-md bg-well p-2 text-sm text-ink" />
+            <PlainTextarea value={note} maxLength={500} onChange={(event) => setNote(event.target.value)} className="rounded-md bg-well p-2 text-sm text-ink" />
           </label>
         </div>
         <div className={FOOTER}>
@@ -156,15 +157,15 @@ export function ScriptPanel({ client, projectId, documentId, state, onChange, on
               <span className="text-faint">{estimate.usd == null ? t("studio.narration.unpriced") : t("studio.narration.price", { usd: estimate.usd.toFixed(4) })}</span>
             </p>
           ) : null}
-          <button type="button" disabled={busy} className="rounded-md bg-copper px-3 py-2 font-medium text-bg disabled:opacity-40"
+          <Button type="button" disabled={busy} size="sm"
             onClick={() => act(() => client.decideNarration(projectId, documentId, { decision: "approve", note: null }))}>
             {t("studio.narration.approve")}
-          </button>
+          </Button>
           <div className="flex gap-2">
-            <button type="button" disabled={busy} className="flex-1 rounded-md bg-surface px-3 py-1.5 text-ink disabled:opacity-40"
+            <Button type="button" disabled={busy} variant="outline" size="sm" className="flex-1"
               onClick={() => act(() => client.decideNarration(projectId, documentId, { decision: "reject", note: note.trim() || null }))}>
               {t("studio.narration.reject")}
-            </button>
+            </Button>
             {cancel}
           </div>
         </div>
@@ -176,46 +177,38 @@ export function ScriptPanel({ client, projectId, documentId, state, onChange, on
   const stale = new Set(state.stale_beats ?? []);
   return (
     <section aria-label={t("studio.narration.script")} className={PANEL}>
-      <header className={HEADER}>
-        <h2 className="font-semibold text-ink">{t("studio.narration.script")}</h2>
-        {onClose ? (
-          <button type="button" aria-label={t("studio.narration.closeScript")} onClick={onClose} className="grid size-7 place-items-center rounded-md text-muted-ink hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-copper">
-            <X aria-hidden="true" size={15} />
-          </button>
-        ) : null}
-      </header>
       <div data-testid="script-beats" className={BEATS}>
-      {stale.size > 0 ? <p className="text-xs text-copper">{t("studio.narration.staleCount", { count: stale.size })}</p> : null}
+      {stale.size > 0 ? <p className="text-xs text-copper">{plural("studio.narration.staleCount", stale.size)}</p> : null}
       {state.status === "completed" && state.failure_code ? (
-        <p role="status" className="text-xs text-danger">{t("studio.narration.revoiceFailed", { code: state.failure_code })}</p>
+        <p role="status" className="text-xs text-status-failed">{t("studio.narration.revoiceFailed", { code: state.failure_code })}</p>
       ) : null}
       {(script?.beats ?? []).map((beat) => (
         <article key={beat.beat} className="flex flex-col gap-1">
-          <label className="flex flex-col gap-1 font-mono text-[11px] tracking-wide text-faint uppercase">
+          <label className="flex flex-col gap-1 text-xs font-medium text-muted-ink">
             {beatLabel(beat.beat)}
-            <textarea
+            <PlainTextarea
               value={lines[beat.beat] ?? beat.text}
               maxLength={2000}
               onChange={(event) => setLines((current) => ({ ...current, [beat.beat]: event.target.value }))}
               // The whole line reads without scrolling inside its field.
-              className="rounded-md bg-well p-2 font-sans text-sm tracking-normal normal-case text-ink [field-sizing:content]"
+              className="rounded-md bg-well p-2 text-sm font-normal text-ink [field-sizing:content]"
             />
           </label>
-          <div className="flex items-center gap-2">
-            <button type="button" disabled={busy || !(lines[beat.beat] ?? "").trim()} className="rounded bg-raised px-2 py-1 text-xs disabled:opacity-40"
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" disabled={busy || !(lines[beat.beat] ?? "").trim()} variant="outline" size="sm"
               onClick={() => act(async () => {
                 const updated = await client.editNarrationBeat(projectId, documentId, beat.beat, lines[beat.beat]!.trim());
                 onChange({ ...state, script: updated, stale_beats: [...new Set([...stale, beat.beat])] });
               })}>
               {t("studio.narration.saveLine")}
-            </button>
+            </Button>
             {stale.has(beat.beat) ? (
               <>
                 <span className="text-xs text-copper">{t("studio.narration.stale")}</span>
-                <button type="button" disabled={busy} className="rounded bg-copper px-2 py-1 text-xs text-bg disabled:opacity-40"
+                <Button type="button" disabled={busy} size="sm"
                   onClick={() => setConfirmRevoice(beat.beat)}>
                   {t("studio.narration.revoice")}
-                </button>
+                </Button>
               </>
             ) : null}
           </div>
@@ -240,20 +233,20 @@ export function ScriptPanel({ client, projectId, documentId, state, onChange, on
           <div role="alert" className="flex flex-col gap-2 rounded-md bg-surface p-3 text-xs text-muted-ink">
             {t("studio.narration.restartWarning")}
             <div className="flex gap-2">
-              <button type="button" disabled={busy} className="rounded bg-copper px-2 py-1 text-bg disabled:opacity-40"
+              <Button type="button" disabled={busy} size="sm"
                 onClick={() => act(() => client.restartNarration(projectId, documentId))}>
                 {t("studio.narration.restartConfirm")}
-              </button>
-              <button type="button" className="rounded bg-raised px-2 py-1 text-ink" onClick={() => setConfirmRestart(false)}>
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => setConfirmRestart(false)}>
                 {t("common.cancel")}
-              </button>
+              </Button>
             </div>
           </div>
         ) : (
-          <button type="button" className="rounded-md bg-surface px-3 py-1.5 text-[13px] text-muted-ink"
+          <Button type="button" variant="outline" size="sm"
             onClick={() => setConfirmRestart(true)}>
             {t("studio.narration.restart")}
-          </button>
+          </Button>
         )}
       </div>
     </section>

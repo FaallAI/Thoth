@@ -1,5 +1,33 @@
 # End-to-end tests of the dashboard
 
+## Branch preview with the running Stage 1 backend
+
+With the local Thoth gateway at `http://localhost:8088`, run the following
+from the worktree's `dashboard/` directory in PowerShell.
+
+```powershell
+$env:VITE_PREVIEW_FRAME_ORIGIN = "http://127.0.0.1:5188"
+bun run build
+bun scripts/preview-stage1.ts
+```
+
+Open `http://localhost:5187` and sign in through Thoth. The preview serves the
+branch build and forwards authentication and API requests to the local gateway.
+The Studio frame is served on a separate loopback origin with the production
+frame policy. Stop the offline fixture server first if it occupies port 5187.
+
+## Offline redesign preview
+
+Build the dashboard with `make dashboard-build` in the worktree. From `e2e/`, run
+`bun offline/dashboard-server.ts` to serve that build at `http://127.0.0.1:5187`
+with synthetic read-only Runs, Studio and Assets data. Select **Field newsroom**
+when browsing manually. The editor fixture is at `/studio/demo/harbor`.
+
+With the server running and the locked e2e dependencies installed, run
+`npx e2e run --config offline/dashboard.config.ts --workers 1` from `e2e/`.
+Both targets run without credentials or model calls. Screenshots and the report
+are written to `offline/.e2e/`.
+
 Browser tests with [e2e](https://github.com/tester-army/e2e). `AGENTS.md` (E2E audits) holds the rules.
 
 | Tests | Needs | Writes |

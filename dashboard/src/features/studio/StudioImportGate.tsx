@@ -1,7 +1,8 @@
+import { PlainInput, PlainSelect } from "@/components/ui/plain";
 // The source inventory of a Studio draft (DESIGN §13.3): every item a run collected, as it
 // arrives in Studio, each attached, excluded or still waiting for that decision.
-import { Dialog } from "@base-ui/react/dialog";
-import { CircleAlert, X } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { CircleAlert } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import {
@@ -177,7 +178,7 @@ export function StudioImportGate({ client, projectId, documentId, onOpen, onClos
       <div className="col-span-full mt-2 flex flex-col gap-3 rounded-md bg-well p-3 text-sm">
         <label className="inline-flex h-9 w-fit cursor-pointer items-center rounded-md bg-raised px-3 text-ink focus-within:outline-2 focus-within:outline-copper">
           {t("studio.inventory.upload")}
-          <input
+          <PlainInput
             type="file"
             className="sr-only"
             accept={UPLOAD_TYPES[kind]}
@@ -195,7 +196,7 @@ export function StudioImportGate({ client, projectId, documentId, onOpen, onClos
               <label htmlFor={`${id}-${item.item_id}-asset`} className="block text-xs text-muted-ink">
                 {t("studio.inventory.readyAsset")}
               </label>
-              <select
+              <PlainSelect
                 id={`${id}-${item.item_id}-asset`}
                 className="mt-1 h-9 w-full rounded-md border border-hairline bg-bg px-3 text-sm text-ink"
                 value={chosen}
@@ -207,7 +208,7 @@ export function StudioImportGate({ client, projectId, documentId, onOpen, onClos
                     {asset.asset_id}
                   </option>
                 ))}
-              </select>
+              </PlainSelect>
             </div>
             <Button variant="secondary" disabled={busy} onClick={() => void resolve(item, { kind: "attach_asset", asset_id: chosen })}>
               {t("studio.inventory.attachSelected")}
@@ -243,18 +244,11 @@ export function StudioImportGate({ client, projectId, documentId, onOpen, onClos
   const columns = "sm:grid-cols-[2rem_9rem_minmax(0,1fr)_9rem_12rem]";
 
   return (
-    <Dialog.Root open onOpenChange={(next) => !next && onClose()}>
-      <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/60" />
-        <Dialog.Popup className="fixed inset-0 z-50 flex flex-col bg-raised text-ink outline-none sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[90vh] sm:w-[min(920px,calc(100vw-48px))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[10px] sm:shadow-xl">
-          <header className="flex items-start gap-3 px-6 pt-6">
-            <div className="min-w-0 flex-1">
-              <Dialog.Title className="text-lg font-semibold text-ink">{t("studio.inventory.title")}</Dialog.Title>
-              <Dialog.Description className="mt-1 text-sm text-muted-ink">{t("studio.inventory.intro")}</Dialog.Description>
-            </div>
-            <Dialog.Close render={<Button variant="ghost" size="icon" aria-label={t("common.close")} />}>
-              <X aria-hidden="true" className="size-4" />
-            </Dialog.Close>
+    <Dialog open onOpenChange={(next) => !next && onClose()}>
+        <DialogContent className="flex flex-col gap-0 p-0 max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:translate-0 max-sm:rounded-none sm:max-h-[90vh] sm:max-w-[min(920px,calc(100vw-48px))]">
+          <header className="flex flex-col gap-2 px-6 pt-6 pr-12">
+            <DialogTitle>{t("studio.inventory.title")}</DialogTitle>
+            <DialogDescription>{t("studio.inventory.intro")}</DialogDescription>
           </header>
           {alert ? (
             <p
@@ -352,8 +346,7 @@ export function StudioImportGate({ client, projectId, documentId, onOpen, onClos
               <Button onClick={() => onOpen(inventory.document_id)}>{t("studio.inventory.continue")}</Button>
             </footer>
           ) : null}
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+        </DialogContent>
+    </Dialog>
   );
 }

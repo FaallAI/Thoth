@@ -1,7 +1,8 @@
 /// <reference types="bun-types" />
 
 import { afterEach, expect, mock, test } from "bun:test";
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 import { render } from "@/test-render";
 import { MarkerNameDialog } from "./MarkerNameDialog";
@@ -30,19 +31,25 @@ test("Escape and Cancel close it without saving", () => {
   expect(onSave).not.toHaveBeenCalled();
 });
 
-test("focus returns to where it was when it closes", () => {
+test("focus starts in the name and returns to where it was when it closes", async () => {
   const opener = document.body.appendChild(document.createElement("button"));
   opener.focus();
   const { unmount } = render(<MarkerNameDialog label="" onSave={() => {}} onClose={() => {}} />);
+  await waitFor(() => expect(document.activeElement === screen.getByRole("textbox", { name: "Marker name" })).toBe(true));
   unmount();
-  expect(document.activeElement).toBe(opener);
+  await waitFor(() => expect(document.activeElement === opener).toBe(true));
   opener.remove();
 });
 
-test("Tab stays inside the dialog", () => {
+test("Tab stays inside the dialog", async () => {
+  const outside = document.body.appendChild(document.createElement("button"));
   render(<MarkerNameDialog label="" onSave={() => {}} onClose={() => {}} />);
-  const save = screen.getByRole("button", { name: "Save" });
-  save.focus();
-  expect(fireEvent.keyDown(save, { key: "Tab" })).toBe(false);
-  expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Marker name" }));
+  const dialog = screen.getByRole("dialog", { name: "Rename marker" });
+  await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+  // More presses than the dialog has controls, so a way out would be found.
+  for (let press = 0; press < 8; press += 1) {
+    await userEvent.tab({ shift: press > 4 });
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+  }
+  outside.remove();
 });

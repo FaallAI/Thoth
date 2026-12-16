@@ -1,7 +1,8 @@
 /// <reference types="bun-types" />
 
 import { afterEach, expect, mock, test } from "bun:test";
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 import { render } from "@/test-render";
 import { PasteTextDialog } from "./PasteTextDialog";
@@ -51,32 +52,27 @@ test("a place that does not apply does nothing when chosen", () => {
   expect(onPick).not.toHaveBeenCalled();
 });
 
-test("closing returns focus to where it was", () => {
+test("closing returns focus to where it was", async () => {
   const before = document.body.appendChild(document.createElement("button"));
   before.focus();
   const view = render(<PasteTextDialog text="Hello" targets={targets} onPick={() => {}} onClose={() => {}} />);
-  expect(document.activeElement).not.toBe(before);
+  await waitFor(() => expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true));
   view.unmount();
-  expect(document.activeElement).toBe(before);
+  await waitFor(() => expect(document.activeElement === before).toBe(true));
   before.remove();
 });
 
 // Carried Tier 2 minor (operator, 2026-11-09): Tab stays inside the chooser.
-test("Tab from the last place wraps to the first, and Shift+Tab back", () => {
+test("Tab visits every place and stays inside the chooser", async () => {
   render(<PasteTextDialog text="Hello" targets={targets} onPick={() => {}} onClose={() => {}} />);
   const dialog = screen.getByRole("dialog", { name: "Paste text" });
-  const buttons = Array.from(dialog.querySelectorAll("button"));
-  const [first, last] = [buttons[0]!, buttons.at(-1)!];
-  last.focus();
-  expect(fireEvent.keyDown(last, { key: "Tab" })).toBe(false);
-  expect(document.activeElement).toBe(first);
-  expect(fireEvent.keyDown(first, { key: "Tab", shiftKey: true })).toBe(false);
-  expect(document.activeElement).toBe(last);
-});
-
-test("Tab between places is left to the browser", () => {
-  render(<PasteTextDialog text="Hello" targets={targets} onPick={() => {}} onClose={() => {}} />);
-  const first = screen.getByRole("dialog", { name: "Paste text" }).querySelector("button")!;
-  first.focus();
-  expect(fireEvent.keyDown(first, { key: "Tab" })).toBe(true);
+  const buttons = new Set<Element>(dialog.querySelectorAll("button"));
+  await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+  const visited = new Set<Element>();
+  for (let press = 0; press < buttons.size + 2; press += 1) {
+    visited.add(document.activeElement!);
+    await userEvent.tab();
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+  }
+  expect([...buttons].every((button) => visited.has(button))).toBe(true);
 });

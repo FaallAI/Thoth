@@ -121,6 +121,7 @@ test("the verify page signs in with the code and reports a wrong one", async () 
     </MemoryRouter>,
   );
   const user = userEvent.setup();
+  expect(screen.getByRole("link", { name: "Back to sign in" }).getAttribute("href")).toBe("/login?next=%2Fstudio");
   const input = screen.getByLabelText("Code from your email");
   expect(input.getAttribute("autocomplete")).toBe("one-time-code");
   await user.type(input, "000000");
@@ -145,4 +146,35 @@ test("the verify page never leaves the site, whatever the server echoes", async 
   await user.type(screen.getByLabelText("Code from your email"), "123456");
   await user.click(screen.getByRole("button", { name: "Continue" }));
   await waitFor(() => expect(onSignedIn).toHaveBeenCalledWith("/workflows"));
+});
+
+test("no divider when only one way to sign in exists", async () => {
+  const page = (providers: string[]) => render(
+    <MemoryRouter initialEntries={["/login"]}>
+      <LocaleProvider serverLocale="en"><LoginPage client={{ providers: mock(async () => providers), password: mock(async () => "/studio") }} /></LocaleProvider>
+    </MemoryRouter>,
+  );
+  page(["password", "google"]);
+  expect(await screen.findByText("or")).toBeDefined();
+  cleanup();
+  page(["password"]);
+  await screen.findByLabelText("Username");
+  expect(screen.queryByText("or")).toBeNull();
+  cleanup();
+  page(["google", "github"]);
+  await screen.findByRole("link", { name: "Continue with Google" });
+  expect(screen.queryByText("or")).toBeNull();
+});
+
+test("a sign-in page that cannot reach the server offers a retry, not a setup message", async () => {
+  let calls = 0;
+  const providers = mock(async () => {
+    calls += 1;
+    if (calls === 1) throw new AuthRequestError(503, null);
+    return ["google"];
+  });
+  render(<MemoryRouter initialEntries={["/login"]}><LocaleProvider serverLocale="en"><LoginPage client={{ providers }} /></LocaleProvider></MemoryRouter>);
+  await userEvent.setup().click(await screen.findByRole("button", { name: "Try again" }));
+  expect(await screen.findByRole("link", { name: "Continue with Google" })).toBeDefined();
+  expect(screen.queryByText("Sign-in is not configured on this server.")).toBeNull();
 });

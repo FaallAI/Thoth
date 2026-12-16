@@ -1,3 +1,4 @@
+import { PlainButton } from "@/components/ui/plain";
 import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from "react";
 import { Lock, Sparkles } from "lucide-react";
 
@@ -246,12 +247,12 @@ export function TimelineClip({
         width: `${Math.max(8, framesToPixels(clip.duration_in_frames, zoom))}px`,
       }}
     >
-      <button
+      <PlainButton
         type="button"
         id={`timeline-clip-${clip.clip_id}`}
         aria-label={name}
         aria-pressed={selected}
-        className={`relative flex h-full w-full items-start gap-1 overflow-hidden rounded-md border px-2 py-1 text-left text-xs text-ink transition-colors focus-visible:outline-2 focus-visible:outline-copper ${FILL[trackKind]} ${
+        className={`relative flex h-full w-full items-start gap-1 overflow-hidden rounded-sm border px-2 py-1 text-left text-xs text-ink transition-colors focus-visible:outline-2 focus-visible:outline-copper ${FILL[trackKind]} ${
           selected ? "border-2 border-copper" : "border-hairline hover:border-faint"
         }`}
         // A pointer press already selected; a click from the keyboard (detail 0) selects here.
@@ -290,20 +291,20 @@ export function TimelineClip({
             <Sparkles aria-hidden="true" size={11} />
           </span>
         ) : null}
-      </button>
+      </PlainButton>
       {!readOnly && !locked && onVolume && clip.kind === "audio" ? (
         <VolumeLine volume={clip.volume ?? 1} label={t("studio.timeline.volumeOf", { clip: name })} onVolume={onVolume} />
       ) : null}
       {readOnly ? null : (
         <>
-          <button
+          <PlainButton
             type="button"
             aria-label={t("studio.timeline.trimStartOf", { clip: name })}
             disabled={locked}
             className={`${handle} left-0 rounded-l-md ${selected ? "bg-copper/40" : ""}`}
             onPointerDown={start("trim_start")}
           />
-          <button
+          <PlainButton
             type="button"
             aria-label={t("studio.timeline.trimEndOf", { clip: name })}
             disabled={locked}

@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 
 import { TemplatesRequestError, type SlotModule, type StyleTemplateView, type TemplatesClient } from "@/api/templates-skills";
+import { Panel } from "@/components/Panel";
+import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
@@ -14,6 +16,9 @@ type Props = {
   onChanged: (template: StyleTemplateView) => void;
 };
 
+/** A probed slot waits for the person's approval. */
+export const SLOT_TONE: Record<string, BadgeTone> = { probed: "waiting", approved: "done", failed: "failed" };
+
 const ERRORS: Record<string, MessageKey> = {
   style_probe_unavailable: "templates.slots.error.unavailable",
   style_probe_busy: "templates.slots.error.busy",
@@ -24,17 +29,19 @@ const ERRORS: Record<string, MessageKey> = {
   style_package_too_large: "templates.slots.error.packageTooLarge",
 };
 
-export function SlotReview({ template, client, canWrite, onChanged }: Props) {
+export function SlotReview(props: Props) {
   const { t } = useLocale();
-  const slots = Object.entries(template.slots ?? {});
-  if (slots.length === 0) return null;
+  if (Object.keys(props.template.slots ?? {}).length === 0) return null;
+  return <Panel title={t("templates.slots")}><SlotList {...props} /></Panel>;
+}
+
+export function SlotList({ template, client, canWrite, onChanged }: Props) {
   return (
-    <section aria-label={t("templates.slots")} className="flex flex-col gap-2">
-      <h4 className="text-sm font-semibold text-ink">{t("templates.slots")}</h4>
-      {slots.map(([slot, module]) => (
+    <div className="divide-y divide-hairline">
+      {Object.entries(template.slots ?? {}).map(([slot, module]) => (
         <Slot key={slot} id={template.template_id} slot={slot} module={module} client={client} canWrite={canWrite} onChanged={onChanged} />
       ))}
-    </section>
+    </div>
   );
 }
 
@@ -59,11 +66,11 @@ function Slot({ id, slot, module, client, canWrite, onChanged }: {
   }
 
   return (
-    <div className="flex flex-col gap-2 rounded-md bg-well p-3">
+    <div className="flex flex-col gap-2 p-4">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm font-medium text-ink">{slot}</span>
-        <span className="rounded-full border border-hairline bg-raised px-2 py-0.5 text-xs text-muted-ink">{t(`templates.slots.status.${module.status}` as MessageKey)}</span>
-        <code className="flex-1 text-xs text-faint">{module.sha256.slice(0, 12)}</code>
+        <Badge tone={SLOT_TONE[module.status] ?? "neutral"}>{t(`templates.slots.status.${module.status}` as MessageKey)}</Badge>
+        <code className="flex-1 text-xs text-muted-ink">{module.sha256.slice(0, 12)}</code>
         {canWrite && (
           <Button variant="outline" disabled={busy !== null} onClick={() => void run("probe")}>
             {t(busy === "probe" ? "templates.slots.probing" : "templates.slots.probe")}
@@ -75,9 +82,9 @@ function Slot({ id, slot, module, client, canWrite, onChanged }: {
       </div>
       {canWrite && module.status === "approved" && <p className="text-xs text-muted-ink">{t("templates.slots.reprobeHint")}</p>}
       {busy === "probe" && <p role="status" className="text-sm text-muted-ink">{t("templates.slots.probeWait")}</p>}
-      {error && <p role="status" className="text-sm text-copper">{t(error)}</p>}
+      {error && <p role="status" className="text-sm text-status-failed">{t(error)}</p>}
       {module.status === "failed" && module.gate_errors.length > 0 && (
-        <ul aria-label={t("templates.slots.gateErrors")} className="list-disc pl-5 text-sm text-copper">
+        <ul aria-label={t("templates.slots.gateErrors")} className="list-disc pl-5 text-sm text-status-failed [overflow-wrap:anywhere]">
           {module.gate_errors.map((message, index) => <li key={index}>{message}</li>)}
         </ul>
       )}
@@ -114,12 +121,12 @@ function Evidence({ id, slot, stills, sha, renderedAt, client }: { id: string; s
     };
   }, [client, id, slot, stills, sha, renderedAt]);
 
-  if (failed) return <p role="status" className="text-sm text-copper">{t("templates.slots.error.evidence")}</p>;
+  if (failed) return <p role="status" className="text-sm text-status-failed">{t("templates.slots.error.evidence")}</p>;
   if (!urls) return null;
   return (
     <div className="flex flex-wrap gap-2">
-      {urls.clip && <video controls src={urls.clip} aria-label={t("templates.slots.clip", { slot })} className="max-h-48 rounded-md" />}
-      {urls.stills.map((url, index) => <img key={index} src={url} alt={t("templates.slots.still", { slot, n: index + 1 })} className="max-h-48 rounded-md" />)}
+      {urls.clip && <video controls src={urls.clip} aria-label={t("templates.slots.clip", { slot })} className="max-h-48 max-w-full rounded-lg" />}
+      {urls.stills.map((url, index) => <img key={index} src={url} alt={t("templates.slots.still", { slot, n: index + 1 })} className="max-h-48 max-w-full rounded-lg" />)}
     </div>
   );
 }

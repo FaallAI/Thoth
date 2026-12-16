@@ -1,3 +1,4 @@
+import { PlainButton, PlainInput } from "@/components/ui/plain";
 import { useContextMenu, type MenuEntry } from "@/components/ContextMenu";
 import { useState } from "react";
 import { AudioLines, ChevronDown, Film, ImageIcon, Info, Quote } from "lucide-react";
@@ -127,15 +128,14 @@ export function MaterialsPanel({ materials, uploads, beats, document, previews, 
   });
 
   return (
-    <aside aria-label={t("studio.materials.title")} className="flex min-h-0 min-w-0 flex-col gap-3 overflow-auto border-r border-hairline bg-bg p-3">
-      <h2 className="text-[15px] font-semibold text-ink">{t("studio.materials.title")}</h2>
-      <input
+    <aside aria-label={t("studio.materials.title")} className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
+      <PlainInput
         type="search"
         aria-label={t("studio.materials.search")}
         placeholder={t("studio.materials.search")}
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        className="h-9 rounded-md border border-hairline bg-well px-3 text-sm text-ink placeholder:text-faint focus-visible:outline-2 focus-visible:outline-copper"
+        className="h-8 shrink-0 rounded-lg px-2.5 text-sm placeholder:text-faint focus-visible:outline-2 focus-visible:outline-copper"
       />
       {materials && !materials.provenance_available ? (
         <p className="text-xs text-muted-ink">{t("studio.materials.noProvenance")}</p>
@@ -146,7 +146,7 @@ export function MaterialsPanel({ materials, uploads, beats, document, previews, 
         const title = t(`studio.materials.group.${id}`);
         return (
           <section key={id} aria-label={title} className="flex flex-col gap-1">
-            <button
+            <PlainButton
               type="button"
               aria-expanded={open}
               onClick={() =>
@@ -157,22 +157,22 @@ export function MaterialsPanel({ materials, uploads, beats, document, previews, 
                   return next;
                 })
               }
-              className="flex items-center justify-between rounded px-1 py-1 text-xs font-medium tracking-wide text-muted-ink uppercase hover:text-ink focus-visible:outline-2 focus-visible:outline-copper"
+              className="flex min-h-7 items-center gap-1.5 rounded-md px-1 text-[13px] font-medium text-muted-ink hover:text-ink focus-visible:outline-2 focus-visible:outline-copper"
             >
-              <span>{title}</span> <span className="font-mono">{rows.length}</span>
               <ChevronDown aria-hidden="true" size={14} className={open ? "" : "-rotate-90"} />
-            </button>
+              <span>{title}</span> <span className="ml-auto font-mono text-xs tabular-nums">{rows.length}</span>
+            </PlainButton>
             {open ? (
               <>
                 <ul className="flex flex-col">{rows.slice(0, limit)}</ul>
                 {rows.length > limit ? (
-                  <button
+                  <PlainButton
                     type="button"
                     onClick={() => setShown((current) => ({ ...current, [id]: rows.length }))}
                     className="self-start px-2 text-xs text-copper hover:underline"
                   >
                     {t("studio.materials.more", { count: rows.length - limit })}
-                  </button>
+                  </PlainButton>
                 ) : null}
               </>
             ) : null}
@@ -278,7 +278,7 @@ function MaterialRow({
           {usedIn.length ? (
             <span className="flex flex-wrap gap-1 pt-0.5">
               {usedIn.map((beat) => (
-                <span key={beat.id} className="rounded bg-copper/15 px-1.5 text-[11px] text-copper">
+                <span key={beat.id} className="rounded-md bg-raised px-1.5 text-xs text-muted-ink">
                   {t("studio.materials.usedIn", { beat: t(`studio.story.beat.${beat.id}`) })}
                 </span>
               ))}
@@ -286,7 +286,7 @@ function MaterialRow({
           ) : null}
         </div>
         {provenance && reasons.length ? (
-          <button
+          <PlainButton
             type="button"
             aria-label={t("studio.materials.why")}
             aria-expanded={why}
@@ -294,7 +294,7 @@ function MaterialRow({
             className="grid size-7 shrink-0 place-items-center rounded text-muted-ink hover:text-ink focus-visible:outline-2 focus-visible:outline-copper"
           >
             <Info aria-hidden="true" size={14} />
-          </button>
+          </PlainButton>
         ) : null}
       </div>
       {why ? (

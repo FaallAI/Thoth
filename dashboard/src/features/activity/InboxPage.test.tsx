@@ -38,9 +38,12 @@ const active = (id: string, status: WorkflowRun["status"]): WorkflowRun => ({
   stages: [{ id: "source", label: "Fetch the source", status: status === "awaiting_approval" ? "completed" : "running" }],
 });
 
-function setup(inbox: Inbox, runs: WorkflowRun[] = []) {
+function setup(inbox: Inbox, runs: WorkflowRun[] = [], broken = false) {
   const client = {
-    getInbox: mock(async () => inbox),
+    getInbox: mock(async () => {
+      if (broken) throw new Error("503");
+      return inbox;
+    }),
     listRuns: mock(async () => ({ items: runs, next_cursor: null })),
     getWorkflow: mock(async () => ({})),
     acknowledgeWorkflow: mock(async (_id: string) => {}),
@@ -82,6 +85,24 @@ test("acknowledging a failed run tells the server and re-reads the inbox", async
 
   expect(client.acknowledgeWorkflow).toHaveBeenCalledWith("wf_fail");
   await waitFor(() => expect(client.getInbox.mock.calls.length).toBeGreaterThan(1));
+});
+
+test("approvals come before failures and accounts", async () => {
+  setup(INBOX);
+  await screen.findByRole("heading", { name: "Approvals" });
+  expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.firstChild?.textContent)).toEqual(["Approvals", "Failed runs", "Accounts"]);
+});
+
+test("an inbox that cannot load says so and loads on a retry", async () => {
+  const client = setup(INBOX, [], true);
+  const user = userEvent.setup();
+  expect((await screen.findByRole("alert")).textContent).toContain("The inbox could not be loaded.");
+  expect(screen.queryByRole("status")).toBeNull();
+
+  client.getInbox.mockImplementation(async () => INBOX);
+  await user.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByRole("heading", { name: "Approvals" })).toBeDefined();
+  expect(screen.queryByRole("alert")).toBeNull();
 });
 
 test("an empty inbox says nothing needs you, and the bell carries no count", async () => {

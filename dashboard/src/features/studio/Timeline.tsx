@@ -1,3 +1,4 @@
+import { PlainButton } from "@/components/ui/plain";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 
 import type { AssetGlance, EditDocumentOperation, EditDocumentV2, EditorAsset } from "@/api/control-plane";
@@ -716,7 +717,7 @@ export function Timeline({
   };
 
   return (
-    <section id={sectionId} className="flex min-h-0 flex-col" aria-label="Timeline">
+    <section id={sectionId} className="studio-timeline flex min-h-0 flex-col bg-surface" aria-label={t("studio.pane.timeline")}>
       <TimelineToolbar
         zoom={state.zoom}
         snapping={state.snapping}
@@ -775,7 +776,7 @@ export function Timeline({
                 <span
                   key={tick.frame}
                   aria-hidden="true"
-                  className="absolute bottom-0 top-0 border-l border-hairline pl-1 pt-1 font-mono text-[0.7rem] text-faint"
+                  className="absolute bottom-0 top-0 border-l border-hairline pl-1 pt-1 font-mono text-xs text-faint"
                   style={{ left: `${framesToPixels(tick.frame, state.zoom)}px` }}
                 >
                   {tick.label}
@@ -788,7 +789,7 @@ export function Timeline({
                 {markers.map((marker, index) => {
                   const name = marker.label || t("studio.marker.label", { number: index + 1 });
                   return (
-                    <button
+                    <PlainButton
                       key={marker.marker_id}
                       type="button"
                       aria-label={t("studio.marker.at", { name, time: formatTimecode(marker.frame, fps) })}
@@ -800,7 +801,7 @@ export function Timeline({
                       {...menu.bind(() => markerMenu(menuContext, marker, { onRename: () => setRenaming(marker.marker_id) }))}
                     >
                       <span aria-hidden="true" className="h-3 w-3 rotate-45 rounded-[2px] bg-copper" />
-                    </button>
+                    </PlainButton>
                   );
                 })}
               </div>
@@ -975,9 +976,9 @@ export function Timeline({
               {formatTimecode(selectedClip.from_frame, fps)}–{formatTimecode(selectedClip.from_frame + selectedClip.duration_in_frames, fps)}
             </span>
           </span>
-          <button type="button" onClick={onInspect} className="rounded-md border border-hairline px-3 py-1.5 text-[13px] text-copper focus-visible:outline-2 focus-visible:outline-copper">
+          <PlainButton type="button" onClick={onInspect} className="rounded-md border border-hairline px-3 py-1.5 text-[13px] text-copper focus-visible:outline-2 focus-visible:outline-copper">
             {t("studio.timeline.inspect")}
-          </button>
+          </PlainButton>
         </div>
       ) : null}
     </section>

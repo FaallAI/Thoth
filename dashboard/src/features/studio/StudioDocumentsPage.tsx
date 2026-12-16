@@ -1,14 +1,20 @@
+import { PlainInput } from "@/components/ui/plain";
 // The Studio documents list (DESIGN §13.5, screen 1): one card per draft, by state.
-import { Dialog } from "@base-ui/react/dialog";
-import { Clapperboard, Info, Search } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Clapperboard, FileSearch, Info, Search, SearchX, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
 import type { ControlPlaneClient, EditDocumentListItem, WorkflowRun } from "@/api/control-plane";
-import { EmptyState, Skeleton } from "@/components/Feedback";
 import { PageActions } from "@/components/PageActions";
 import { PlatformIcon } from "@/components/PlatformIcon";
-import { Button } from "@/components/ui/button";
+import { Badge, type BadgeTone } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { EmptyState, LoadError, Skeleton } from "@/components/Feedback";
+import { FilterBar } from "@/components/FilterBar";
+import { Card } from "@/components/ui/card";
+import { Segmented } from "@/components/ui/segmented";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { useStudioOpener, type OpenInStudioClient } from "@/features/workflows/OpenInStudio";
 import { formatDay, type MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
@@ -21,12 +27,16 @@ export type DocumentsClient = OpenInStudioClient &
 type State = EditDocumentListItem["state"];
 const STATES: State[] = ["draft", "in_review", "approved", "rendering", "rendered"];
 
-const DOT: Record<State, string> = {
-  draft: "bg-status-idle",
-  in_review: "bg-status-waiting",
-  approved: "bg-status-done",
-  rendering: "bg-status-running animate-pulse",
-  rendered: "bg-status-done",
+/** Every card has the same width; the newest is simply the first. */
+const SHELF = "grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3";
+
+/** The badge of each state: review waits on a person, rendering runs right now. */
+const TONE: Record<State, { tone: BadgeTone; dot?: "still" | "live" }> = {
+  draft: { tone: "neutral" },
+  in_review: { tone: "waiting", dot: "still" },
+  approved: { tone: "done", dot: "still" },
+  rendering: { tone: "running", dot: "live" },
+  rendered: { tone: "done" },
 };
 
 /** An older API sends no state: such a draft reads as a draft. */
@@ -40,10 +50,9 @@ function StatePill({ item }: { item: EditDocumentListItem }) {
       ? t("studio.docs.state.renderingPercent", { percent: item.render_percent })
       : t(`studio.docs.state.${state}` as MessageKey);
   return (
-    <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-raised px-2.5 text-[13px] font-medium whitespace-nowrap text-ink">
-      <span aria-hidden="true" className={cn("size-2 rounded-full", DOT[state])} />
+    <Badge {...TONE[state]}>
       {label}
-    </span>
+    </Badge>
   );
 }
 
@@ -51,7 +60,7 @@ function StatePill({ item }: { item: EditDocumentListItem }) {
 export function Thumbnail({ src, platform }: { src: string | null; platform: string | null | undefined }) {
   const [broken, setBroken] = useState(false);
   return (
-    <div className="flex aspect-square w-[88px] shrink-0 items-center justify-center overflow-hidden rounded-md bg-well md:aspect-video md:w-full md:rounded-[10px] md:bg-surface">
+    <div className="flex aspect-square w-[88px] shrink-0 items-center justify-center overflow-hidden rounded-lg bg-well md:aspect-video md:w-full md:rounded-none">
       {src && !broken ? (
         <img src={src} alt="" loading="lazy" onError={() => setBroken(true)} className="size-full object-cover object-left-top" />
       ) : platform ? (
@@ -68,35 +77,36 @@ function DocumentCard({ item, projectId, client }: { item: EditDocumentListItem;
   const platform = item.source_platform ? (PLATFORM_NAMES[item.source_platform] ?? item.source_platform) : null;
   const card = item.source_has_post_card && item.source_workflow_id ? client.cardUrl(item.source_workflow_id, "post") : null;
   return (
-    <Link
-      to={`/studio/${encodeURIComponent(projectId)}/${encodeURIComponent(item.document_id)}`}
-      aria-label={item.label}
-      // A row with a small picture on a phone (DESIGN §13.5), a landscape card on wider screens.
-      className="group flex min-w-0 gap-3 rounded-[10px] bg-surface p-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-copper md:flex-col md:gap-2 md:bg-transparent md:p-0"
-    >
-      <Thumbnail src={card} platform={item.source_platform} />
-      <div className="flex min-w-0 flex-col gap-2">
-        <p className="truncate text-[15px] font-medium text-ink group-hover:underline md:mt-1">{item.label}</p>
-        {platform && (
-          <p className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted-ink">
-            <PlatformIcon platform={item.source_platform ?? ""} className="size-3.5 shrink-0" />
-            <span className="truncate">
-              {item.source_owner_handle
-                ? t("studio.docs.source", { platform, owner: item.source_owner_handle })
-                : t("studio.docs.sourceNoOwner", { platform })}
+    <Card className="p-0 transition-colors hover:bg-raised motion-reduce:transition-none">
+      <Link
+        to={`/studio/${encodeURIComponent(projectId)}/${encodeURIComponent(item.document_id)}`}
+        aria-label={item.label}
+        className="flex h-full min-w-0 gap-3 rounded-xl p-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-copper md:flex-col md:gap-0 md:p-0"
+      >
+        <Thumbnail src={card} platform={item.source_platform} />
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5 md:p-4">
+          <p className="line-clamp-2 text-sm font-medium text-ink [overflow-wrap:anywhere]">{item.label}</p>
+          {platform && (
+            <p className="flex min-w-0 items-center gap-1.5 text-xs/5 text-muted-ink">
+              <PlatformIcon platform={item.source_platform ?? ""} className="size-3.5 shrink-0" />
+              <span className="truncate">
+                {item.source_owner_handle
+                  ? t("studio.docs.source", { platform, owner: item.source_owner_handle })
+                  : t("studio.docs.sourceNoOwner", { platform })}
+              </span>
+            </p>
+          )}
+          <div className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 pt-1">
+            <StatePill item={item} />
+            <span className="text-xs/5 text-muted-ink">
+              {Number.isNaN(Date.parse(item.updated_at))
+                ? t("studio.docs.revisionOnly", { revision: item.revision })
+                : t("studio.docs.revision", { revision: item.revision, when: formatDay(locale, item.updated_at) })}
             </span>
-          </p>
-        )}
-        <div className="flex flex-wrap items-center gap-2">
-          <StatePill item={item} />
-          <span className="text-[13px] text-faint">
-            {Number.isNaN(Date.parse(item.updated_at))
-              ? t("studio.docs.revisionOnly", { revision: item.revision })
-              : t("studio.docs.revision", { revision: item.revision, when: formatDay(locale, item.updated_at) })}
-          </span>
+          </div>
         </div>
-      </div>
-    </Link>
+      </Link>
+    </Card>
   );
 }
 
@@ -117,51 +127,56 @@ function NewFromRunDialog({
   const { t, locale } = useLocale();
   const [query, setQuery] = useState("");
   const [runs, setRuns] = useState<WorkflowRun[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [chosen, setChosen] = useState<string | null>(null);
   useEffect(() => {
     if (!open) return;
     let live = true;
     const q = query.trim() || undefined;
+    setFailed(false);
     client.listRuns({ projectId, status: ["succeeded"], q }).then(
       (page) => live && setRuns(page.items),
-      () => live && setRuns([]),
+      () => live && setFailed(true),
     );
     return () => {
       live = false;
     };
-  }, [client, projectId, open, query]);
+  }, [client, projectId, open, query, attempt]);
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 bg-black/60" />
-        <Dialog.Popup className="fixed top-1/2 left-1/2 flex max-h-[calc(100vh-64px)] w-[min(560px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col rounded-[10px] bg-raised p-6 shadow-xl">
-          <Dialog.Title className="text-lg font-semibold text-ink">{t("studio.docs.fromRun")}</Dialog.Title>
-          <Dialog.Description className="mt-1 text-sm text-muted-ink">{t("studio.fromRun.intro")}</Dialog.Description>
-          <div className="relative mt-4">
-            <Search aria-hidden="true" className="absolute top-3 left-3 size-4 text-faint" />
-            <input
-              type="search"
-              aria-label={t("studio.fromRun.search")}
-              placeholder={t("studio.fromRun.search")}
-              value={query}
-              maxLength={100}
-              onChange={(event) => setQuery(event.target.value)}
-              className="h-10 w-full rounded-md border border-hairline bg-well pr-3 pl-9 text-sm text-ink"
-            />
-          </div>
-          <div role="radiogroup" aria-label={t("studio.docs.fromRun")} className="mt-3 flex min-h-0 flex-col gap-1 overflow-y-auto">
-            {runs === null && <Skeleton rows={4} />}
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="flex flex-col overflow-hidden sm:max-w-xl">
+        <DialogHeader className="pr-8">
+          <DialogTitle>{t("studio.docs.fromRun")}</DialogTitle>
+          <DialogDescription>{t("studio.fromRun.intro")}</DialogDescription>
+        </DialogHeader>
+        <InputGroup>
+          <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+          <InputGroupInput
+            type="search"
+            aria-label={t("studio.fromRun.search")}
+            placeholder={t("studio.fromRun.search")}
+            value={query}
+            maxLength={100}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </InputGroup>
+          {failed && <LoadError message={t("runs.error")} onRetry={() => setAttempt((n) => n + 1)} />}
+          <div role="radiogroup" aria-label={t("studio.docs.fromRun")} hidden={failed} className="flex min-h-0 flex-col gap-1 overflow-y-auto p-0.5">
+            {runs === null && (
+              <Skeleton rows={4} height={56} />
+            )}
             {runs?.length === 0 && <p className="py-6 text-center text-sm text-muted-ink">{t("studio.fromRun.none")}</p>}
             {runs?.map((run) => (
               <label
                 key={run.workflow_id}
                 className={cn(
-                  "flex cursor-pointer items-center gap-3 rounded-md px-3 py-2.5 hover:bg-surface",
-                  chosen === run.workflow_id && "bg-surface",
+                  "flex cursor-pointer items-center gap-3 rounded-lg border border-transparent px-3 py-2 hover:bg-raised has-focus-visible:outline-2 has-focus-visible:outline-copper",
+                  chosen === run.workflow_id && "border-hairline bg-raised",
                 )}
               >
-                <input
+                <PlainInput
                   type="radio"
                   name="run"
                   value={run.workflow_id}
@@ -170,15 +185,15 @@ function NewFromRunDialog({
                   className="size-4 accent-[var(--copper)]"
                 />
                 {run.has_post_card ? (
-                  <img src={client.cardUrl(run.workflow_id, "post")} alt="" className="size-12 shrink-0 rounded-md bg-well object-cover object-top" />
+                  <img src={client.cardUrl(run.workflow_id, "post")} alt="" className="size-10 shrink-0 rounded-md bg-well object-cover object-left-top" />
                 ) : (
-                  <span className="flex size-12 shrink-0 items-center justify-center rounded-md bg-well">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-well">
                     <PlatformIcon platform={run.source.platform} className="size-5 text-faint" />
                   </span>
                 )}
                 <span className="flex min-w-0 flex-col">
                   <span className="truncate text-sm text-ink">{run.title || t("studio.fromRun.untitled")}</span>
-                  <span className="flex items-center gap-1.5 text-[13px] text-muted-ink">
+                  <span className="flex items-center gap-1.5 text-xs/5 text-muted-ink">
                     <PlatformIcon platform={run.source.platform} className="size-3.5" />
                     {!Number.isNaN(Date.parse(run.updated_at)) &&
                       t("studio.fromRun.finished", { when: formatDay(locale, run.updated_at) })}
@@ -187,15 +202,14 @@ function NewFromRunDialog({
               </label>
             ))}
           </div>
-          <div className="mt-4 flex justify-end gap-2 border-t border-hairline pt-4">
-            <Dialog.Close render={<Button variant="ghost" />}>{t("common.cancel")}</Dialog.Close>
+          <DialogFooter>
+            <DialogClose render={<Button variant="outline" />}>{t("common.cancel")}</DialogClose>
             <Button disabled={!chosen} onClick={() => chosen && onPick(chosen, runs?.find((run) => run.workflow_id === chosen)?.title ?? null)}>
               {t("studio.open")}
             </Button>
-          </div>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+          </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -213,13 +227,19 @@ export function StudioDocumentsPage({ client, projectId }: { client: DocumentsCl
   const [hasFinished, setHasFinished] = useState<boolean | null>(null);
   const [picking, setPicking] = useState(false);
   const [blankBusy, setBlankBusy] = useState(false);
+  const [paging, setPaging] = useState(false);
+  // The project the list on screen belongs to: a page fetched for another one is dropped.
+  const shownProject = useRef(projectId);
   const open = (project: string, documentId: string, resolve = false) =>
     navigate(`/studio/${encodeURIComponent(project)}/${encodeURIComponent(documentId)}${resolve ? "?resolve=1" : ""}`);
   const opener = useStudioOpener(client, open);
 
   useEffect(() => {
     let live = true;
+    shownProject.current = projectId;
     setItems(undefined);
+    setNext(null);
+    setPaging(false);
     setError(null);
     client.listEditDocuments(projectId).then(
       (page) => {
@@ -247,14 +267,22 @@ export function StudioDocumentsPage({ client, projectId }: { client: DocumentsCl
     };
   }, [client, projectId]);
 
+  const filtered = Boolean(query.trim()) || tab !== "all";
   const more = async () => {
-    if (!next) return;
+    if (!next || paging) return;
+    setPaging(true);
+    setError(null);
+    const asked = projectId;
     try {
-      const page = await client.listEditDocuments(projectId, next);
+      const page = await client.listEditDocuments(asked, next);
+      if (shownProject.current !== asked) return;
       setItems((current) => [...(current ?? []), ...page.items]);
       setNext(page.next_cursor ?? null);
     } catch {
-      setError("studio.docs.error");
+      // The cursor stays, so the same button retries the same page.
+      if (shownProject.current === asked) setError("studio.docs.error");
+    } finally {
+      if (shownProject.current === asked) setPaging(false);
     }
   };
 
@@ -284,9 +312,9 @@ export function StudioDocumentsPage({ client, projectId }: { client: DocumentsCl
   return (
     <section className="flex flex-col gap-6">
       <PageActions>
-        <div className="flex flex-wrap items-center justify-end gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {hasFinished === false && (
-            <span className="inline-flex items-center gap-1.5 text-[13px] text-muted-ink">
+            <span className="inline-flex items-center gap-1.5 text-xs text-muted-ink">
               <Info aria-hidden="true" className="size-3.5" />
               {t("studio.docs.noFinished")}
             </span>
@@ -294,14 +322,14 @@ export function StudioDocumentsPage({ client, projectId }: { client: DocumentsCl
           {/* A phone watches and makes light edits; a blank draft starts on a wider screen (§13.5). */}
           <Link
             to="/studio/presets"
-            className="inline-flex h-10 items-center rounded-md px-3 text-sm text-muted-ink hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-copper"
+            className={buttonVariants({ variant: "ghost" })}
           >
             {t("studio.presets.title")}
           </Link>
-          <Button variant="ghost" size="lg" className="max-md:hidden" disabled={blankBusy} onClick={() => void blank()}>
+          <Button variant="outline" className="max-md:hidden" loading={blankBusy} onClick={() => void blank()}>
             {t("studio.docs.blank")}
           </Button>
-          <Button size="lg" disabled={!hasFinished || opener.busy !== null} onClick={() => setPicking(true)}>
+          <Button disabled={!hasFinished || opener.busy !== null} onClick={() => setPicking(true)}>
             {t("studio.docs.fromRun")}
           </Button>
         </div>
@@ -323,75 +351,78 @@ export function StudioDocumentsPage({ client, projectId }: { client: DocumentsCl
         </p>
       )}
 
-      {items && items.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3">
-          <select
+      {items && (items.length > 0 || next || filtered) && (
+        <FilterBar
+          search={
+            <div role="search">
+              <InputGroup>
+                <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+                <InputGroupInput
+                  type="search"
+                  aria-label={t("studio.docs.search")}
+                  placeholder={t("studio.docs.search")}
+                  value={query}
+                  maxLength={100}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+              </InputGroup>
+            </div>
+          }
+        >
+          <Segmented
             aria-label={t("studio.docs.filter")}
+            className="max-md:grid max-md:grid-cols-3"
             value={tab}
-            onChange={(event) => setTab(event.target.value as State | "all")}
-            className="h-10 min-w-0 flex-1 rounded-md border border-hairline bg-bg px-3 text-sm text-ink md:hidden"
-          >
-            {(["all", ...STATES] as const).map((key) => (
-              <option key={key} value={key}>
-                {t(`studio.docs.state.${key}` as MessageKey)}
-              </option>
-            ))}
-          </select>
-          <div role="group" aria-label={t("studio.docs.filter")} className="flex rounded-md bg-surface p-1 max-md:hidden">
-            {(["all", ...STATES] as const).map((key) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={tab === key}
-                onClick={() => setTab(key)}
-                className={cn("rounded px-3 py-1.5 text-sm whitespace-nowrap text-muted-ink", tab === key && "bg-raised text-ink")}
-              >
-                {t(`studio.docs.state.${key}` as MessageKey)}
-              </button>
-            ))}
-          </div>
-          <div className="relative ml-auto w-full sm:w-72" role="search">
-            <Search aria-hidden="true" className="absolute top-3 left-3 size-4 text-faint" />
-            <input
-              type="search"
-              aria-label={t("studio.docs.search")}
-              placeholder={t("studio.docs.search")}
-              value={query}
-              maxLength={100}
-              onChange={(event) => setQuery(event.target.value)}
-              className="h-10 w-full rounded-md border border-hairline bg-well pr-3 pl-9 text-sm text-ink"
-            />
-          </div>
-        </div>
+            onValueChange={(key) => setTab(key)}
+            items={(["all", ...STATES] as const).map((key) => ({ value: key, label: t(`studio.docs.state.${key}` as MessageKey) }))}
+          />
+          {filtered && shown.length > 0 && (
+            <Button variant="ghost" icon={<X aria-hidden="true" />} onClick={() => { setQuery(""); setTab("all"); }}>
+              {t("common.clearFilters")}
+            </Button>
+          )}
+        </FilterBar>
       )}
 
-      {error && (
+      {error === "studio.docs.error" && !items ? (
+        <LoadError message={t(error)} onRetry={() => setReload((n) => n + 1)} />
+      ) : error && (
         <p role="alert" className="text-sm text-status-failed">
           {t(error)}
         </p>
       )}
-      {error === "studio.docs.error" && !items && (
-        <Button variant="secondary" className="self-start" onClick={() => setReload((n) => n + 1)}>
-          {t("common.retry")}
-        </Button>
+      {!items && !error && (
+        <Skeleton rows={6} height={220} className={SHELF} />
       )}
-      {!items && !error && <Skeleton rows={4} />}
-      {items?.length === 0 && (
-        <EmptyState action={<Button variant="secondary" onClick={() => navigate("/workflows")}>{t("studio.docs.goRuns")}</Button>}>
-          {t("studio.docs.empty")}
+      {items?.length === 0 && !filtered && !next && (
+        <EmptyState
+          icon={<Clapperboard aria-hidden="true" />}
+          text={t("studio.docs.empty")}
+          action={<Button variant="outline" onClick={() => navigate("/workflows")}>{t("studio.docs.goRuns")}</Button>}
+        >
+          {t("studio.docs.emptyTitle")}
         </EmptyState>
       )}
-      {items && items.length > 0 && shown.length === 0 && <EmptyState>{t("studio.docs.emptyFiltered")}</EmptyState>}
+      {items && filtered && shown.length === 0 && (
+        <div role="status">
+          <EmptyState
+            icon={next ? <FileSearch aria-hidden="true" /> : <SearchX aria-hidden="true" />}
+            action={<Button variant="outline" onClick={() => { setQuery(""); setTab("all"); }}>{t("common.clearFilters")}</Button>}
+          >
+            {t(next ? "studio.docs.partial" : "studio.docs.emptyFiltered")}
+          </EmptyState>
+        </div>
+      )}
       {shown.length > 0 && (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3 md:gap-x-6 md:gap-y-8 xl:grid-cols-4">
+        <div className={SHELF}>
           {shown.map((item) => (
             <DocumentCard key={item.document_id} item={item} projectId={projectId} client={client} />
           ))}
         </div>
       )}
       {next && (
-        <Button variant="secondary" className="self-center" onClick={() => void more()}>
-          {t("runs.more")}
+        <Button variant="ghost" className="self-center" loading={paging} onClick={() => void more()}>
+          {t(filtered ? "studio.docs.searchNext" : "runs.more")}
         </Button>
       )}
     </section>

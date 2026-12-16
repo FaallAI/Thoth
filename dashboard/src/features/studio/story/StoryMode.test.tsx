@@ -242,39 +242,37 @@ test("a newer revision names itself and keeps the edits on this device", async (
   expect(screen.getByRole("button", { name: "Reload Latest" })).toBeDefined();
 });
 
-test("Assist, from the Studio menu, opens the panel for the open beat, in Story only", async () => {
-  // Studio shell v2 (spec 2026-11-01, ruling 5): Assist is a menu action that opens its panel.
+test("Assist is a tab beside the Inspector, for the open beat, in Story only", async () => {
+  // Visual parity §13.2: the tab replaces the menu entry of Studio shell v2.
   const requestStoryAssist = mock(async () => ({ proposal_id: "a", title: "Shorter hook", reason: "r", operations: [] }));
   await mountStory("en", { requestStoryAssist });
 
-  const toggle = screen.getByRole("button", { name: "Assist" });
-  expect(toggle.closest("details")).not.toBeNull();
-  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(screen.getByRole("tab", { name: "Inspector" }).getAttribute("aria-selected")).toBe("true");
+  expect(screen.getByRole("region", { name: "Shown" })).toBeDefined();
   expect(screen.queryByRole("region", { name: "Assist" })).toBeNull();
-  fireEvent.click(toggle);
-  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  fireEvent.click(screen.getByRole("tab", { name: "Assist" }));
+  expect(screen.queryByRole("region", { name: "Shown" })).toBeNull();
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Suggest for Hook" })));
   expect(requestStoryAssist).toHaveBeenCalledWith("project_001", "edoc_story", { base_revision: 3, beat: "hook", clip_ids: ["clip_hook"] });
 
+  fireEvent.click(screen.getByRole("tab", { name: "Inspector" }));
+  expect(screen.getByRole("region", { name: "Shown" })).toBeDefined();
   fireEvent.click(within(screen.getByRole("group", { name: "Editor mode" })).getByRole("button", { name: "Timeline" }));
-  expect(screen.queryByRole("button", { name: "Assist" })).toBeNull();
+  expect(screen.queryByRole("tab", { name: "Assist" })).toBeNull();
 });
 
-test("opening Assist closes the menu and takes the Inspector's place until it is closed", async () => {
-  // Stage1, 2026-11-05: the menu stayed open over the Inspector, and the panel sat under it.
-  await mountStory("en", { requestStoryAssist: mock(async () => ({ proposal_id: "a", title: "t", reason: "r", operations: [] })) });
-  const toggle = screen.getByRole("button", { name: "Assist" });
-  const menu = toggle.closest("details")!;
-  menu.setAttribute("open", "");
-  expect(screen.getByRole("region", { name: "Shown" })).toBeDefined();
+test("Script is a tab beside Materials once a narration exists", async () => {
+  const unused = mock(async () => { throw new Error("unused"); });
+  await mountStory("en", {
+    startNarration: unused, decideNarration: unused, editNarrationBeat: unused, revoiceNarrationBeat: unused, cancelNarration: unused, restartNarration: unused,
+    getNarration: mock(async () => ({ status: "completed", script: { beats: [{ beat: "hook", text: "Kabut asap lagi." }] } })),
+  });
 
-  fireEvent.click(toggle);
-
-  expect(menu.hasAttribute("open")).toBe(false);
-  expect(screen.queryByRole("region", { name: "Shown" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Close Assist" }));
-  expect(screen.getByRole("region", { name: "Shown" })).toBeDefined();
-  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(await screen.findByRole("tab", { name: "Script" }));
+  expect(screen.getByRole("region", { name: "Script" }).textContent).toContain("Kabut asap lagi.");
+  expect(screen.queryByRole("complementary", { name: "Materials" })).toBeNull();
+  fireEvent.click(screen.getByRole("tab", { name: "Materials" }));
+  expect(screen.getByRole("complementary", { name: "Materials" })).toBeDefined();
 });
 
 test("a beat's heading moves between top, middle and lower from the Inspector", async () => {

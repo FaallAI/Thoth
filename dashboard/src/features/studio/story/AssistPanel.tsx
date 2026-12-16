@@ -1,5 +1,6 @@
+import { PlainButton } from "@/components/ui/plain";
 import { useState, type Dispatch } from "react";
-import { Sparkles, TriangleAlert, X } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 import { headingFitChars } from "@thoth/remotion-composition";
 
 import {
@@ -21,7 +22,6 @@ type Props = {
   /** The server reads the saved revision, so Assist waits until the draft is saved. */
   ready: boolean;
   dispatch: Dispatch<EditorAction>;
-  onClose?: () => void;
 };
 
 /** The route takes at most this many clip ids (StoryAssistRequest.clip_ids). */
@@ -36,7 +36,7 @@ const FAILURE_OF: Record<string, Failure> = {
 };
 
 /** Spec 2026-10-27 §7: one text proposal for the chosen beat; Apply or Dismiss. Never stored. */
-export function AssistPanel({ request, baseRevision, beat, document, ready, dispatch, onClose }: Props) {
+export function AssistPanel({ request, baseRevision, beat, document, ready, dispatch }: Props) {
   const { t } = useLocale();
   const [thinking, setThinking] = useState(false);
   const [proposal, setProposal] = useState<StoryAssistProposal | null>(null);
@@ -79,16 +79,6 @@ export function AssistPanel({ request, baseRevision, beat, document, ready, disp
 
   return (
     <section aria-label={t("studio.assist.title")} className="flex flex-col gap-3 p-4">
-      <div className="flex items-center justify-between">
-        <h2 className="flex items-center gap-1.5 text-[15px] font-semibold text-studio-ai">
-          <Sparkles aria-hidden="true" size={15} /> {t("studio.assist.title")}
-        </h2>
-        {onClose ? (
-          <button type="button" aria-label={t("studio.assist.close")} onClick={onClose} className="grid size-7 place-items-center rounded-md text-muted-ink hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-copper">
-            <X aria-hidden="true" size={15} />
-          </button>
-        ) : null}
-      </div>
       <p className="text-xs text-muted-ink">{t("studio.assist.intro")}</p>
       {proposal ? (
         <div className="flex flex-col gap-2 rounded-md border border-studio-ai/50 bg-studio-ai/10 p-3 text-sm text-ink">
@@ -103,7 +93,7 @@ export function AssistPanel({ request, baseRevision, beat, document, ready, disp
             </p>
           ) : null}
           <div className="flex gap-2">
-            <button
+            <PlainButton
               type="button"
               onClick={() => {
                 dispatch({ type: "commit_operations", operations: proposal.operations });
@@ -112,14 +102,14 @@ export function AssistPanel({ request, baseRevision, beat, document, ready, disp
               className="rounded-md bg-studio-ai px-3 py-1.5 text-[13px] font-medium text-bg focus-visible:outline-2 focus-visible:outline-copper"
             >
               {t("studio.assist.apply")}
-            </button>
-            <button
+            </PlainButton>
+            <PlainButton
               type="button"
               onClick={() => setProposal(null)}
               className="rounded-md border border-hairline px-3 py-1.5 text-[13px] text-muted-ink hover:text-ink focus-visible:outline-2 focus-visible:outline-copper"
             >
               {t("studio.assist.dismiss")}
-            </button>
+            </PlainButton>
           </div>
         </div>
       ) : thinking ? (
@@ -129,14 +119,14 @@ export function AssistPanel({ request, baseRevision, beat, document, ready, disp
         </p>
       ) : (
         <>
-          <button
+          <PlainButton
             type="button"
             disabled={!ready}
             onClick={() => void suggest()}
             className="self-start rounded-md border border-studio-ai/60 px-3 py-1.5 text-[13px] text-studio-ai hover:bg-studio-ai/10 focus-visible:outline-2 focus-visible:outline-copper disabled:opacity-40"
           >
             {t("studio.assist.suggest", { beat: beatName })}
-          </button>
+          </PlainButton>
           {ready ? null : <p className="text-xs text-muted-ink">{t("studio.assist.waitSave")}</p>}
         </>
       )}

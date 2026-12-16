@@ -43,13 +43,18 @@ function client(items: WorkflowRun[], metrics: RunMetrics = NO_METRICS) {
   };
 }
 
+/** The current query as sorted pairs: a segmented control in happy-dom picks by pointer position (all zero here). */
+function params(): string[] {
+  return [...new URLSearchParams(screen.getByTestId("where").textContent!.split("?")[1] ?? "")].map(([k, v]) => `${k}=${v}`).sort();
+}
+
 function Where() {
   const location = useLocation();
   return <p data-testid="where">{`${location.pathname}${location.search}`}</p>;
 }
 
-function page(fake: ReturnType<typeof client>, projectId: string | null = "p1", path = "/workflows") {
-  return render(
+function tree(fake: ReturnType<typeof client>, projectId: string | null = "p1", path = "/workflows") {
+  return (
     <MemoryRouter initialEntries={[path]}>
       <LocaleProvider serverLocale="en">
         <Routes>
@@ -65,8 +70,12 @@ function page(fake: ReturnType<typeof client>, projectId: string | null = "p1", 
           <Route path="/workflows/:id" element={<Where />} />
         </Routes>
       </LocaleProvider>
-    </MemoryRouter>,
+    </MemoryRouter>
   );
+}
+
+function page(fake: ReturnType<typeof client>, projectId: string | null = "p1", path = "/workflows") {
+  return render(tree(fake, projectId, path));
 }
 
 test("rows show the post, where the run is, and its time; the project column only for all projects", async () => {
@@ -129,12 +138,97 @@ test("filters live in the URL and narrow the list", async () => {
 
   await screen.findByRole("link");
   expect(fake.listRuns.mock.calls[0][0]).toEqual({ projectId: "p1", status: ["awaiting_approval"], platform: "x", q: undefined });
-  expect(screen.getByRole("button", { name: "Waiting" }).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByRole("radio", { name: "Waiting" }).getAttribute("aria-checked")).toBe("true");
 
-  await user.click(screen.getByRole("button", { name: "Failed" }));
-  await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/workflows?status=failed&platform=x"));
+  await user.click(screen.getByRole("radio", { name: "Failed" }));
+  await waitFor(() => expect(params()).toEqual(["platform=x", "status=failed"]));
   await user.type(screen.getByRole("searchbox", { name: "Search runs" }), "haze{Enter}");
   await waitFor(() => expect(fake.listRuns.mock.lastCall?.[0]).toEqual({ projectId: "p1", status: ["failed"], platform: "x", q: "haze" }));
+  await user.click(screen.getByRole("combobox", { name: "Platform" }));
+  await user.click(await screen.findByRole("option", { name: "YouTube" }));
+  await waitFor(() => expect(params()).toEqual(["platform=youtube", "q=haze", "status=failed"]));
+});
+
+test("clear filters keeps the project and unrelated query parameters", async () => {
+  const fake = client([]);
+  page(fake, "p1", "/workflows?q=haze&status=failed&platform=x&view=compact");
+  await screen.findByText("No runs match these filters.");
+  // One reset on screen: the empty result carries it.
+  expect(screen.getAllByRole("button", { name: "Clear filters" })).toHaveLength(1);
+  await userEvent.setup().click(screen.getByRole("button", { name: "Clear filters" }));
+  await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/workflows?view=compact"));
+  expect((screen.getByRole("searchbox") as HTMLInputElement).value).toBe("");
+  expect(fake.listRuns.mock.lastCall?.[0].projectId).toBe("p1");
+  expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+});
+
+test("clearing after typing an unsent search does not bring the old text back", async () => {
+  const fake = client([run({})]);
+  page(fake, "p1", "/workflows?status=failed");
+  const user = userEvent.setup();
+  await screen.findByRole("link", { name: "https://www.tiktok.com/@a/video/1" });
+
+  await user.type(screen.getByRole("searchbox", { name: "Search runs" }), "draft text");
+  // The click blurs the field first, which applies the text; the reset then clears both.
+  await user.click(screen.getByRole("button", { name: "Clear filters" }));
+  await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/workflows"));
+  expect((screen.getByRole("searchbox", { name: "Search runs" }) as HTMLInputElement).value).toBe("");
+  await user.tab();
+  expect(screen.getByTestId("where").textContent).toBe("/workflows");
+});
+
+test("the header keeps New run while loading, after an error and without a project", async () => {
+  const fake = client([]);
+  let finish: (value: { items: WorkflowRun[]; next_cursor: null }) => void = () => {};
+  fake.listRuns.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+  page(fake);
+  const header = await screen.findByRole("button", { name: "New run" });
+  expect((header as HTMLButtonElement).disabled).toBe(false);
+  finish({ items: [], next_cursor: null });
+  await screen.findByRole("textbox", { name: "Post link" });
+  expect(screen.getAllByRole("button", { name: "New run" })).toHaveLength(1);
+  cleanup();
+
+  const failing = client([]);
+  failing.listRuns.mockImplementationOnce(async () => { throw new Error("503"); });
+  page(failing);
+  expect(await screen.findByText("Runs could not be loaded.")).toBeDefined();
+  expect(screen.getAllByRole("button", { name: "New run" })).toHaveLength(1);
+  expect(screen.queryByRole("textbox", { name: "Post link" })).toBeNull();
+  cleanup();
+
+  page(client([]), null);
+  const disabled = await screen.findByRole("button", { name: "New run" });
+  expect((disabled as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.queryByRole("textbox", { name: "Post link" })).toBeNull();
+});
+
+test("an empty all-projects queue also has one creation action", async () => {
+  page(client([]), "all");
+  await screen.findByRole("textbox", { name: "Post link" });
+  expect(screen.getAllByRole("button", { name: "New run" })).toHaveLength(1);
+});
+
+test("a late answer for the previous project never replaces the current rows", async () => {
+  const late: { resolve: (value: { items: WorkflowRun[]; next_cursor: null }) => void } = { resolve: () => {} };
+  const fake = client([]);
+  fake.listRuns.mockImplementation(async (query: RunQuery) =>
+    query.projectId === "p1"
+      ? new Promise((resolve) => { late.resolve = resolve; })
+      : { items: [run({ workflow_id: "wf_p2", project_id: "p2", title: "From p2" })], next_cursor: null },
+  );
+  const view = page(fake, "p1");
+  view.rerender(tree(fake, "p2"));
+  expect(await screen.findByRole("link", { name: "From p2" })).toBeDefined();
+  late.resolve({ items: [run({ workflow_id: "wf_p1", title: "From p1" })], next_cursor: null });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(screen.queryByRole("link", { name: "From p1" })).toBeNull();
+});
+
+test("an empty queue has one creation action after loading", async () => {
+  page(client([]));
+  await screen.findByRole("textbox", { name: /link/i });
+  expect(screen.getAllByRole("button", { name: /new run/i })).toHaveLength(1);
 });
 
 test("metric tiles appear only for real figures", async () => {
@@ -144,6 +238,24 @@ test("metric tiles appear only for real figures", async () => {
   expect(screen.getByText("7m 40s")).toBeDefined();
   expect(screen.getByText("92%")).toBeDefined();
   expect(screen.queryByText("Content sets")).toBeNull();
+});
+
+test("the figures sit above the list, so the list keeps the full width", async () => {
+  page(client([run({})], { runs_this_week: 14, median_run_seconds: 460, success_rate: 0.92, content_sets: 3 }));
+
+  const figures = await screen.findByRole("group", { name: "Run metrics" });
+  const list = await screen.findByRole("table");
+  expect(within(figures).getByText("Content sets")).toBeDefined();
+  expect(Boolean(figures.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+});
+
+test("the New run dialog says what a start does", async () => {
+  page(client([run({})]));
+  await screen.findByRole("link");
+  await userEvent.setup().click(screen.getByRole("button", { name: "New run" }));
+  const dialog = await screen.findByRole("dialog");
+  const described = document.getElementById(dialog.getAttribute("aria-describedby") ?? "");
+  expect(described?.textContent).toBe("Thoth fetches the post behind this link and prepares the materials for a video.");
 });
 
 test("an empty project invites a link, and a filtered list says nothing matches", async () => {

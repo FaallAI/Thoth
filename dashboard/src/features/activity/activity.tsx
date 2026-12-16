@@ -10,6 +10,8 @@ export type ActivityClient = Pick<ControlPlaneClient, "getInbox" | "listRuns" | 
 
 type Activity = {
   inbox: Inbox | null;
+  /** The last read of the inbox failed; what it held before stays on show. */
+  inboxFailed: boolean;
   /** Every active run of the caller in the workspace, newest first. */
   active: WorkflowRun[];
   waiting: number;
@@ -50,12 +52,19 @@ export function ActivityProvider({
 }) {
   const { t } = useLocale();
   const [inbox, setInbox] = useState<Inbox | null>(null);
+  const [inboxFailed, setInboxFailed] = useState(false);
   const [active, setActive] = useState<WorkflowRun[]>([]);
   // ponytail: the first page of 20 active runs is followed; past that, older ones go unnoticed.
   const known = useRef<Map<string, WorkflowRun> | null>(null);
 
   const readInbox = useCallback(() => {
-    client.getInbox().then(setInbox, () => {});
+    client.getInbox().then(
+      (value) => {
+        setInbox(value);
+        setInboxFailed(false);
+      },
+      () => setInboxFailed(true),
+    );
   }, [client]);
 
   const readActive = useCallback(async () => {
@@ -139,8 +148,8 @@ export function ActivityProvider({
   );
 
   const value = useMemo(
-    () => ({ inbox, active, waiting, refresh: readInbox, acknowledge, observe }),
-    [inbox, active, waiting, readInbox, acknowledge, observe],
+    () => ({ inbox, inboxFailed, active, waiting, refresh: readInbox, acknowledge, observe }),
+    [inbox, inboxFailed, active, waiting, readInbox, acknowledge, observe],
   );
   return <ActivityContext.Provider value={value}>{children}</ActivityContext.Provider>;
 }

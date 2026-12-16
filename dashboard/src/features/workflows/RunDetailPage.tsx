@@ -1,22 +1,26 @@
-// Run detail (DESIGN §8.3-8.6): the live stepper and log, the approval card, the failure, the results.
+// Run detail (DESIGN §8.3-8.6): a waiting decision first, then the plan and the activity; a finished run leads with its results.
 import { Bell, Check } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 
 import type { ArtifactRef, ControlPlaneClient, Project, WorkflowSummary } from "@/api/control-plane";
 import { ConfirmDialog, EmptyState, Skeleton } from "@/components/Feedback";
 import { PlatformIcon } from "@/components/PlatformIcon";
-import { StageStepper, StatusPill, StepRow } from "@/components/RunProgress";
-import { Button } from "@/components/ui/button";
+import { Panel } from "@/components/Panel";
+import { StageStepper, StatusPill } from "@/components/RunProgress";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { downloadName } from "@/lib/download-name";
 import { messages, type MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
 import { askPermission, dismissOffer, notifyOnce, offerWanted, type RunEvent } from "@/lib/notifications";
 import { PLATFORM_NAMES } from "@/lib/platforms";
 import { useNow } from "@/lib/use-now";
+import { cn } from "@/lib/utils";
 import { useActivity } from "@/features/activity/activity";
 
 import { OpenInStudio, type OpenInStudioClient } from "./OpenInStudio";
+import { RunDecision, type SourceReport } from "./RunDecision";
+import { RunFeed } from "./RunFeed";
 import { RunResults, type ContentSet } from "./RunResults";
 import { finished, useReport, useRun, type RunClient } from "./useRun";
 
@@ -26,13 +30,6 @@ export type DetailClient = RunClient &
     ControlPlaneClient,
     "approveWorkflow" | "cancelWorkflow" | "listStylePresets" | "startProjectWorkflow" | "cardUrl" | "mediaUrl"
   >;
-
-/** The parts of a source report the approval card counts. */
-type SourceReport = {
-  post?: { owner_handle?: string };
-  media?: unknown[];
-  comments?: { card?: unknown }[];
-};
 
 const EVENTS: Partial<Record<WorkflowSummary["status"], RunEvent>> = {
   awaiting_approval: "waiting",
@@ -108,7 +105,11 @@ export function RunDetailPage({
   }, [summary, t, workflowId]);
 
   if (!summary) {
-    return unreachable ? <EmptyState>{t("detail.notFound")}</EmptyState> : <Skeleton rows={8} />;
+    return unreachable ? (
+      <EmptyState action={<Link to="/workflows" className={buttonVariants({ variant: "outline" })}>{t("tray.allRuns")}</Link>}>{t("detail.notFound")}</EmptyState>
+    ) : (
+      <Skeleton rows={8} />
+    );
   }
 
   const act = async (action: () => Promise<WorkflowSummary>) => {
@@ -171,7 +172,6 @@ export function RunDetailPage({
   // The stage a person holds: the review, or footage during the subject stop (spec 10.12).
   const review = summary.stages.find((stage) => stage.status === "waiting") ?? summary.stages.find((stage) => stage.id === "approval");
   const failedStage = summary.stages.find((stage) => stage.status === "failed");
-  const lastStep = steps.at(-1);
   const content = artifact(summary, "content_set");
   const kept = (summary.artifacts ?? []).map((item) => item.label);
   const totalSeconds = (new Date(summary.updated_at).getTime() - new Date(summary.created_at).getTime()) / 1_000;
@@ -189,39 +189,65 @@ export function RunDetailPage({
     statusLine = t("detail.kept", { items: kept.join(", ") });
   }
 
-  const log = (
-    <ul className="flex flex-col gap-0.5 rounded-[10px] bg-well p-3">
-      {steps.length === 0 && <li className="px-3 py-2 text-sm text-muted-ink">{t("detail.emptyLog")}</li>}
-      {steps.map((step) => (
-        <StepRow key={step.seq} step={step} now={now} current={active && step === lastStep} />
-      ))}
-      {status === "failed" && (
-        <li className="mt-1 rounded-md border-l-2 border-status-failed bg-raised px-3 py-2 text-sm">
-          <p className="text-ink">{t("detail.failedStep", { stage: stageName(t, failedStage?.id ?? "", failedStage?.label ?? "") })}</p>
-          <p className="text-muted-ink">{t("detail.whatToDo")}</p>
-        </li>
+  const approval = status === "awaiting_approval" ? summary.approval : null;
+  const decision = approval && (
+    <RunDecision
+      approval={approval}
+      report={sourceReport}
+      cardSrc={summary.has_post_card ? client.cardUrl(workflowId, "post") : null}
+      busy={busy}
+      onDecide={(choose, choice) =>
+        void act(() => client.approveWorkflow(workflowId, { approval_id: approval.approval_id, decision: choose, ...(choice && { choice }) }))
+      }
+    />
+  );
+  // An expired run lost its artifacts list: say nothing about what it made.
+  const showResults = Boolean(content) || !summary.history_expired;
+  const waitingStage = summary.stages.find((stage) => stage.status === "waiting");
+  const plan = (
+    <Panel
+      title={t("detail.progress")}
+      footer={status === "succeeded" && <>{t("detail.total")}<span className="ml-auto font-mono text-ink">{duration(totalSeconds)}</span></>}
+    >
+      <StageStepper stages={summary.stages} now={now} slot={decision && waitingStage ? { stageId: waitingStage.id, content: decision } : undefined} />
+    </Panel>
+  );
+  const feed = (
+    <RunFeed
+      title={t("detail.activity")}
+      steps={steps}
+      now={now}
+      active={active && status !== "awaiting_approval"}
+      failure={status === "failed" ? { stage: stageName(t, failedStage?.id ?? "", failedStage?.label ?? "") } : undefined}
+      footer={active && (
+        <>
+          {t("detail.stepCount", { count: steps.length })}
+          <Button variant="outline" size="sm" disabled={busy} onClick={() => setConfirming(true)} className="ml-auto">
+            {t("detail.cancel")}
+          </Button>
+        </>
       )}
-    </ul>
+    />
   );
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex max-w-[1200px] flex-col gap-4">
       <p aria-live="polite" className="sr-only">
         {announcement}
       </p>
-      <header className="flex flex-wrap items-start gap-4">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
         {summary.has_post_card ? (
-          <img src={client.cardUrl(workflowId, "post")} alt="" className="size-16 shrink-0 rounded-md bg-well object-cover object-top" />
+          <img src={client.cardUrl(workflowId, "post")} alt="" className="size-12 shrink-0 self-start rounded-lg border border-hairline bg-well object-cover object-top" />
         ) : (
-          <span aria-hidden="true" className="grid size-16 shrink-0 place-items-center rounded-md bg-well text-muted-ink">
-            <PlatformIcon platform={summary.source.platform} className="size-6" />
+          <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center self-start rounded-lg border border-hairline bg-surface text-muted-ink">
+            <PlatformIcon platform={summary.source.platform} className="size-5" />
           </span>
         )}
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate text-2xl leading-tight font-semibold text-ink" title={title}>
+        <div className="min-w-0 flex-1 basis-60">
+          <h1 className="text-xl leading-7 font-semibold text-ink [overflow-wrap:anywhere] md:line-clamp-2" title={title}>
             {title}
-          </h2>
-          <p className="mt-1 text-sm text-muted-ink">
+          </h1>
+          <p className="text-sm text-muted-ink [overflow-wrap:anywhere]">
             {[
               PLATFORM_NAMES[summary.source.platform] ?? summary.source.platform,
               summary.owner_handle ? `@${summary.owner_handle}` : null,
@@ -230,22 +256,25 @@ export function RunDetailPage({
               .filter(Boolean)
               .join(" · ")}
           </p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-ink">
+            <StatusPill status={summary.history_expired ? "expired" : status} />
+            {statusLine && <span>{statusLine}</span>}
+            {summary.has_post_card && status !== "succeeded" && (
+              <span className="inline-flex items-center gap-1.5">
+                <Check aria-hidden="true" className="size-4 text-status-done" />
+                {t("detail.postCaptured")}
+              </span>
+            )}
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <StatusPill status={summary.history_expired ? "expired" : status} />
-          {statusLine && <span className="text-sm text-muted-ink">{statusLine}</span>}
-          {active && (
-            <Button variant="ghost" disabled={busy} onClick={() => setConfirming(true)}>
-              {t("detail.cancel")}
-            </Button>
-          )}
+        <div className="flex flex-wrap items-center gap-2 self-start">
           {status === "failed" && summary.project_id && (
-            <Button size="lg" disabled={busy} onClick={() => void retry()}>
+            <Button disabled={busy} onClick={() => void retry()}>
               {t("detail.retry")}
             </Button>
           )}
           {status === "succeeded" && content && (
-            <Button variant="secondary" size="lg" onClick={() => void download(content)}>
+            <Button variant="outline" onClick={() => void download(content)}>
               {t("detail.download")}
             </Button>
           )}
@@ -269,12 +298,40 @@ export function RunDetailPage({
           {t(actionError)}
         </p>
       )}
+      {unreachable && !done && <p className="text-sm text-status-waiting">{t("detail.stale")}</p>}
       {summary.history_expired && <p className="text-sm text-muted-ink">{t("detail.expired")}</p>}
 
+      {decision && !waitingStage && <div className="rounded-xl border border-hairline bg-surface p-4 text-xs/5 text-muted-ink">{decision}</div>}
+
+      {status === "succeeded" ? (
+        <div className={cn("grid items-start gap-4", showResults && "lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]")}>
+          {showResults && <Panel title={t("detail.results")}>
+            <div className="p-4">
+              {!content && <p className="text-sm">{t("results.none")}</p>}
+              {content && contentSet === null && <Skeleton rows={4} />}
+              {contentSet === "error" && <p className="text-sm text-status-failed">{t("results.unavailable")}</p>}
+              {contentSet && contentSet !== "error" && <RunResults set={contentSet} workflowId={workflowId} client={client} />}
+            </div>
+          </Panel>}
+          <div className="flex min-w-0 flex-col gap-4">
+            {plan}
+            {steps.length > 0 && <details>
+              <summary className="w-fit cursor-pointer rounded-md py-1 text-sm text-muted-ink hover:text-ink">{t("detail.showActivity", { count: steps.length })}</summary>
+              <div className="mt-3">{feed}</div>
+            </details>}
+          </div>
+        </div>
+      ) : (
+        <div className={cn("grid items-start gap-4", !decision && "lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]")}>
+          {plan}
+          {feed}
+        </div>
+      )}
+
       {offer && active && (
-        <div className="flex flex-wrap items-center gap-3 rounded-[10px] bg-surface px-5 py-3 text-sm text-ink">
-          <Bell aria-hidden="true" className="size-4 text-muted-ink" />
-          <span className="flex-1">{t("notify.offer")}</span>
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-hairline bg-surface px-4 py-2.5 text-sm text-ink">
+          <Bell aria-hidden="true" className="size-4 shrink-0 text-muted-ink" />
+          <span className="min-w-0 flex-1 basis-48">{t("notify.offer")}</span>
           <Button
             variant="ghost"
             onClick={() => {
@@ -285,6 +342,7 @@ export function RunDetailPage({
             {t("notify.notNow")}
           </Button>
           <Button
+            variant="outline"
             onClick={() => {
               setOffer(false);
               void askPermission();
@@ -294,140 +352,6 @@ export function RunDetailPage({
           </Button>
         </div>
       )}
-
-      {status === "awaiting_approval" && summary.approval?.kind === "choose_subject" && (
-        // Spec 2026-11-15, 10.12: the main's faces leave the subject unclear; the operator picks.
-        <section aria-labelledby="subject-title" className="rounded-[10px] bg-surface p-6">
-          <h2 id="subject-title" className="mb-5 text-base font-semibold text-ink">
-            {t("approval.subjectTitle")}
-          </h2>
-          <ul className="flex flex-wrap gap-4">
-            {(summary.approval.choices ?? []).map((choice) => (
-              <li key={choice.choice_id}>
-                <button
-                  type="button"
-                  disabled={busy}
-                  aria-label={t("approval.subjectSeconds", { n: choice.seconds })}
-                  onClick={() =>
-                    void act(() =>
-                      client.approveWorkflow(workflowId, {
-                        approval_id: summary.approval!.approval_id,
-                        decision: "approve",
-                        choice: choice.choice_id,
-                      }),
-                    )
-                  }
-                  className="flex flex-col items-center gap-2 rounded-md p-2 hover:bg-well focus-visible:outline focus-visible:outline-2 disabled:opacity-50"
-                >
-                  <img src={choice.image} alt="" className="size-24 rounded-md bg-well object-cover" />
-                  <span className="text-sm text-muted-ink">{t("approval.subjectSeconds", { n: choice.seconds })}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-6 flex flex-wrap items-center gap-4 border-t border-hairline pt-5">
-            <Button
-              variant="ghost"
-              size="lg"
-              disabled={busy}
-              onClick={() => void act(() => client.approveWorkflow(workflowId, { approval_id: summary.approval!.approval_id, decision: "reject" }))}
-            >
-              {t("approval.subjectNone")}
-            </Button>
-          </div>
-        </section>
-      )}
-
-      {status === "awaiting_approval" && summary.approval && summary.approval.kind !== "choose_subject" && (
-        <section aria-labelledby="approval-title" className="rounded-[10px] bg-surface p-6">
-          <h2 id="approval-title" className="mb-5 text-base font-semibold text-ink">
-            {t("approval.title")}
-          </h2>
-          <div className="grid gap-6 md:grid-cols-[minmax(0,22rem)_1fr]">
-            {summary.has_post_card ? (
-              <img src={client.cardUrl(workflowId, "post")} alt={t("results.card.post")} className="w-full rounded-md bg-well" />
-            ) : (
-              <div className="grid aspect-[4/5] place-items-center rounded-md bg-well text-sm text-faint">{t("results.notCaptured")}</div>
-            )}
-            <dl className="flex flex-col text-sm">
-              {[
-                [t("approval.media"), sourceReport?.media?.length],
-                [t("approval.comments"), sourceReport?.comments?.length],
-                [t("approval.commentCards"), sourceReport?.comments?.filter((comment) => comment.card).length],
-                [t("approval.creator"), sourceReport?.post?.owner_handle ? `@${sourceReport.post.owner_handle}` : undefined],
-              ].map(([label, value]) => (
-                <div key={String(label)} className="flex justify-between border-b border-hairline py-3">
-                  <dt className="text-muted-ink">{label}</dt>
-                  <dd className="text-ink">{value ?? "–"}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-          <div className="mt-6 flex flex-wrap items-center gap-4 border-t border-hairline pt-5">
-            <Button
-              size="lg"
-              disabled={busy}
-              onClick={() => void act(() => client.approveWorkflow(workflowId, { approval_id: summary.approval!.approval_id, decision: "approve" }))}
-            >
-              {t("approval.approve")}
-            </Button>
-            {summary.approval.allowed_decisions.includes("reject") && (
-              <Button
-                variant="ghost"
-                size="lg"
-                disabled={busy}
-                onClick={() => void act(() => client.approveWorkflow(workflowId, { approval_id: summary.approval!.approval_id, decision: "reject" }))}
-              >
-                {t("approval.stop")}
-              </Button>
-            )}
-            <span className="text-sm text-muted-ink">{t("approval.kept")}</span>
-          </div>
-        </section>
-      )}
-
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <section aria-labelledby="progress-title" className="flex flex-col gap-5">
-          <h2 id="progress-title" className="text-base font-semibold text-ink">
-            {t("detail.progress")}
-          </h2>
-          <StageStepper stages={summary.stages} now={now} />
-          {status === "succeeded" && (
-            <p className="flex justify-between border-t border-hairline pt-4 pl-8 text-sm text-ink">
-              {t("detail.total")}
-              <span className="font-mono">{duration(totalSeconds)}</span>
-            </p>
-          )}
-        </section>
-        <section aria-labelledby="activity-title" className="flex min-w-0 flex-col gap-5">
-          <h2 id="activity-title" className="text-base font-semibold text-ink">
-            {t(status === "succeeded" ? "detail.results" : "detail.activity")}
-          </h2>
-          {status === "succeeded" ? (
-            <>
-              {contentSet === "error" && <p className="text-sm text-status-failed">{t("results.unavailable")}</p>}
-              {contentSet && contentSet !== "error" && <RunResults set={contentSet} workflowId={workflowId} client={client} />}
-              <details className="border-t border-hairline pt-4">
-                <summary className="cursor-pointer text-sm text-ink">{t("detail.showActivity", { count: steps.length })}</summary>
-                <div className="mt-4">{log}</div>
-              </details>
-            </>
-          ) : (
-            <>
-              {summary.has_post_card && (
-                <div className="flex items-center gap-3">
-                  <img src={client.cardUrl(workflowId, "post")} alt="" className="size-20 rounded-md bg-well object-cover object-top" />
-                  <span className="inline-flex items-center gap-2 text-sm text-ink">
-                    <Check aria-hidden="true" className="size-4 text-status-done" />
-                    {t("detail.postCaptured")}
-                  </span>
-                </div>
-              )}
-              {log}
-            </>
-          )}
-        </section>
-      </div>
     </div>
   );
 }

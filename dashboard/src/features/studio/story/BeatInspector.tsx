@@ -1,3 +1,4 @@
+import { PlainButton, PlainInput } from "@/components/ui/plain";
 import { BEAT_MOVE_PRESETS, movePreset } from "../move_presets";
 import { useEffect, useId, useState, type Dispatch, type KeyboardEvent } from "react";
 import { ArrowDown, ArrowUp, Plus, TriangleAlert, X } from "lucide-react";
@@ -68,10 +69,10 @@ const headingPreset = (slot: string): HeadingPlace =>
   slot === "title_top" ? "top" : slot === "title_lower" ? "lower" : slot === "card" ? "card" : "middle";
 const MOTIONS: Motion[] = ["none", "slow_zoom", "pan"];
 const section = "flex flex-col gap-2 border-t border-hairline pt-3";
-const heading = "text-xs font-medium tracking-wide text-muted-ink uppercase";
+const heading = "text-sm font-semibold text-ink";
 const choice =
   "rounded-md border border-hairline px-2.5 py-1 text-[13px] text-muted-ink aria-[pressed=true]:border-copper aria-[pressed=true]:text-ink focus-visible:outline-2 focus-visible:outline-copper";
-const field = "h-9 w-24 rounded-md border border-hairline bg-well px-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-copper";
+const field = "h-8 w-24 rounded-lg px-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-copper";
 
 type VideoOf = Extract<Clip, { kind: "video" }>;
 const newOperationId = () => `op_${crypto.randomUUID()}`;
@@ -105,7 +106,7 @@ function BeatEffects({
     <>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("studio.effects.background")}>
         {(["none", "blur_fill"] as const).map((background) => (
-          <button
+          <PlainButton
             key={background}
             type="button"
             className={choice}
@@ -115,12 +116,12 @@ function BeatEffects({
             }
           >
             {t(`studio.effects.background.${background}`)}
-          </button>
+          </PlainButton>
         ))}
       </div>
       <label htmlFor={dimId} className="flex items-center justify-between gap-2 text-xs text-muted-ink">
         {t("studio.effects.dim")}
-        <input
+        <PlainInput
           id={dimId}
           type="range"
           min={0}
@@ -136,7 +137,7 @@ function BeatEffects({
       </label>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("studio.effects.moves")}>
         {BEAT_MOVE_PRESETS.map((kind) => (
-          <button
+          <PlainButton
             key={kind}
             type="button"
             className={choice}
@@ -150,7 +151,7 @@ function BeatEffects({
             }
           >
             {t(`studio.effects.preset.${kind}`)}
-          </button>
+          </PlainButton>
         ))}
       </div>
       {marked.length ? (
@@ -316,7 +317,7 @@ export function BeatInspector({
   return (
     <div className="flex flex-col gap-3 p-4" key={beat.id}>
       <header className="flex flex-col gap-1">
-        <h2 className="text-[17px] font-semibold text-ink">{t(`studio.story.beat.${beat.id}`)}</h2>
+        <h2 className="text-base font-semibold text-ink">{t(`studio.story.beat.${beat.id}`)}</h2>
         <p className="font-mono text-xs text-muted-ink">{header}</p>
       </header>
 
@@ -330,11 +331,11 @@ export function BeatInspector({
             {entry.reason ? <p className="text-xs text-muted-ink">{reasonText(t, entry.label, entry.reason)}</p> : null}
             <div className="flex flex-wrap gap-2">
               {stand && attachMaterial ? (
-                <button type="button" className={choice} onClick={() => void add(stand.item_id, stand.role!)}>
+                <PlainButton type="button" className={choice} onClick={() => void add(stand.item_id, stand.role!)}>
                   {t("studio.inspector.useProfileCard")}
-                </button>
+                </PlainButton>
               ) : null}
-              <button
+              <PlainButton
                 type="button"
                 className={choice}
                 disabled={!onRemoveMissing}
@@ -348,7 +349,7 @@ export function BeatInspector({
                 }}
               >
                 {t("studio.inspector.removeMissing")}
-              </button>
+              </PlainButton>
             </div>
             {!onRemoveMissing ? <p className="text-xs text-muted-ink">{t("studio.inspector.removeMissingNote")}</p> : null}
             {removeFailed ? <p className="text-xs text-status-failed">{t("studio.inspector.removeFailed")}</p> : null}
@@ -401,14 +402,14 @@ export function BeatInspector({
           ))}
         </ul>
         {attachMaterial ? (
-          <button
+          <PlainButton
             type="button"
             aria-expanded={picking}
             onClick={() => setPicking((open) => !open)}
             className="inline-flex items-center gap-1 self-start text-[13px] text-copper hover:underline focus-visible:outline-2 focus-visible:outline-copper"
           >
             <Plus aria-hidden="true" size={14} /> {t("studio.inspector.add")}
-          </button>
+          </PlainButton>
         ) : null}
         {picking ? (
           candidates.length ? (
@@ -442,7 +443,7 @@ export function BeatInspector({
           <>
             <label className="flex items-center justify-between gap-2 text-sm text-ink">
               {t("studio.inspector.eachCard")}
-              <input
+              <PlainInput
                 // Keyed by the stored value, so undo, Assist and a reload show the draft's own.
                 key={Math.max(...cards.map((clip) => clip.duration_in_frames))}
                 type="number"
@@ -465,7 +466,7 @@ export function BeatInspector({
           <>
             <label className="flex flex-col gap-1 text-sm text-ink">
               {t("studio.inspector.text")}
-              <input
+              <PlainInput
                 key={text.kind === "text" ? text.heading : ""}
                 type="text"
                 className={`${field} w-full`}
@@ -481,7 +482,7 @@ export function BeatInspector({
             </label>
             <label className="flex items-center justify-between gap-2 text-sm text-ink">
               {t("studio.inspector.length")}
-              <input
+              <PlainInput
                 key={text.duration_in_frames}
                 type="number"
                 min={0.5}
@@ -508,7 +509,7 @@ export function BeatInspector({
           <h3 className={heading}>{t("studio.inspector.headingPlace")}</h3>
           <div className="flex flex-wrap gap-1.5">
             {HEADING_PLACES.map((preset) => (
-              <button
+              <PlainButton
                 key={preset}
                 type="button"
                 className={choice}
@@ -516,7 +517,7 @@ export function BeatInspector({
                 onClick={() => commit([{ kind: "set_text_place", operation_id: `op_${crypto.randomUUID()}`, clip_id: headingClip.clip_id, style_slot: HEADING_SLOT[preset] }])}
               >
                 {t(`studio.inspector.position.${preset}`)}
-              </button>
+              </PlainButton>
             ))}
           </div>
           {headingClip.heading.length > headingFitChars(document.canvas) ? (
@@ -532,7 +533,7 @@ export function BeatInspector({
             <h3 className={heading}>{t("studio.inspector.position")}</h3>
             <div className="flex flex-wrap gap-1.5">
               {PRESETS.map((preset) => (
-                <button
+                <PlainButton
                   key={preset}
                   type="button"
                   className={choice}
@@ -540,7 +541,7 @@ export function BeatInspector({
                   onClick={() => commit(setPositionPreset(document, cardIds, preset))}
                 >
                   {t(`studio.inspector.position.${preset}`)}
-                </button>
+                </PlainButton>
               ))}
             </div>
             <p className="text-xs text-muted-ink">{t("studio.inspector.safeNote")}</p>
@@ -551,7 +552,7 @@ export function BeatInspector({
           <h3 className={heading}>{t("studio.inspector.motion")}</h3>
           <div className="flex flex-wrap gap-1.5">
             {MOTIONS.map((motion) => (
-              <button
+              <PlainButton
                 key={motion}
                 type="button"
                 className={choice}
@@ -567,7 +568,7 @@ export function BeatInspector({
                 }
               >
                 {t(`studio.inspector.motion.${motion}`)}
-              </button>
+              </PlainButton>
             ))}
           </div>
           <BeatEffects clips={moving as VideoOf[]} fps={fps} commit={commit} label={label} />
@@ -586,7 +587,7 @@ export function BeatInspector({
 
 function IconButton({ label, disabled, onClick, children }: { label: string; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button
+    <PlainButton
       type="button"
       aria-label={label}
       disabled={disabled}
@@ -594,6 +595,6 @@ function IconButton({ label, disabled, onClick, children }: { label: string; dis
       className="grid size-7 shrink-0 place-items-center rounded text-muted-ink hover:bg-raised hover:text-ink focus-visible:outline-2 focus-visible:outline-copper disabled:opacity-30"
     >
       {children}
-    </button>
+    </PlainButton>
   );
 }

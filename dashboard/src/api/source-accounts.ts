@@ -154,6 +154,10 @@ const ERROR_CODES = new Set([
 
 /** The catalogue key of an error's fixed, safe copy; never the server's own words. */
 export function errorKey(error: unknown): MessageKey {
-  const code = error instanceof SourceAccountsRequestError ? error.code : null;
-  return code && ERROR_CODES.has(code) ? (`sa.error.${code}` as MessageKey) : "sa.error.unknown";
+  if (error instanceof SourceAccountsRequestError) {
+    if (error.code && ERROR_CODES.has(error.code)) return `sa.error.${error.code}` as MessageKey;
+    if (error.status === 401) return "sa.error.signIn";
+    if (error.status === 403) return "sa.error.forbidden";
+  }
+  return "sa.error.unknown";
 }

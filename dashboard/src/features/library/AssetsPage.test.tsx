@@ -60,9 +60,9 @@ test("filters by kind and searches names and labels", async () => {
   const names = () => within(screen.getByRole("list", { name: "Library" })).getAllByRole("listitem").map((row) => row.getAttribute("data-name"));
 
   expect(names()).toEqual(["Vine Boom", "Yea Boi", "Calm piano"]);
-  fireEvent.click(screen.getByRole("button", { name: "Clips" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Clips" }));
   expect(names()).toEqual(["Yea Boi"]);
-  fireEvent.click(screen.getByRole("button", { name: "All" }));
+  fireEvent.click(screen.getByRole("radio", { name: "All" }));
   fireEvent.change(screen.getByLabelText("Search assets"), { target: { value: "sad" } });
   expect(names()).toEqual(["Calm piano"]);
 });
@@ -107,12 +107,12 @@ test("deletes only the selected items the filter still shows", async () => {
   await act(async () => { render(<AssetsPage client={api as never} />); });
   fireEvent.click(screen.getByLabelText("Select Vine Boom"));
   fireEvent.click(screen.getByLabelText("Select Yea Boi"));
-  fireEvent.click(screen.getByRole("button", { name: "Clips" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Clips" }));
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Delete selected (1)" })); });
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Delete assets" })); });
 
   expect(api.deleteLibraryItem.mock.calls.map((call) => call[0])).toEqual(["lib_2"]);
-  fireEvent.click(screen.getByRole("button", { name: "All" }));
+  fireEvent.click(screen.getByRole("radio", { name: "All" }));
   const rows = within(screen.getByRole("list", { name: "Library" })).getAllByRole("listitem");
   expect(rows.map((row) => row.getAttribute("data-name"))).toEqual(["Vine Boom"]);
 });
@@ -136,4 +136,50 @@ test("says when a change was not saved", async () => {
     fireEvent.change(screen.getByLabelText("Kind of Vine Boom"), { target: { value: "backsound" } });
   });
   expect(screen.getByText("The change was not saved. Try again.")).toBeTruthy();
+});
+
+test("a failed load can be retried", async () => {
+  const api = client([item("lib_1", "Vine Boom", "sfx")]);
+  api.listLibrary.mockImplementationOnce(async () => { throw new StudioImportRequestError(503, "library_unavailable"); });
+  await act(async () => { render(<AssetsPage client={api as never} />); });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Try again" })); });
+  expect(within(screen.getByRole("list", { name: "Library" })).getAllByRole("listitem")).toHaveLength(1);
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("a search with no match says so and can be cleared", async () => {
+  await act(async () => { render(<AssetsPage client={client([item("lib_1", "Vine Boom", "sfx")]) as never} />); });
+  fireEvent.change(screen.getByLabelText("Search assets"), { target: { value: "zzz" } });
+  expect(screen.getByText("No asset matches these filters.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+  expect(screen.getByRole("list", { name: "Library" })).toBeTruthy();
+});
+
+test("the delete button waits for a selection, and a refused delete is told", async () => {
+  const api = client([item("lib_1", "Vine Boom", "sfx")]);
+  api.deleteLibraryItem.mockImplementation(async () => { throw new StudioImportRequestError(503, "library_unavailable"); });
+  await act(async () => { render(<AssetsPage client={api as never} />); });
+  expect(screen.queryByRole("button", { name: /Delete selected/ })).toBeNull();
+  fireEvent.click(screen.getByLabelText("Select Vine Boom"));
+  fireEvent.click(screen.getByRole("button", { name: "Delete selected (1)" }));
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Delete assets" })); });
+  expect(screen.getByRole("alert").textContent).toContain("1 asset could not be deleted.");
+  expect(within(screen.getByRole("list", { name: "Library" })).getAllByRole("listitem")).toHaveLength(1);
+});
+
+test("a column head sorts the list, and again turns it round", async () => {
+  const api = client([item("lib_1", "Vine Boom", "sfx"), item("lib_2", "Air horn", "clip"), item("lib_3", "Keep", "sfx")]);
+  await act(async () => { render(<AssetsPage client={api as never} />); });
+  const names = () => within(screen.getByRole("list", { name: "Library" })).getAllByRole("listitem").map((row) => row.getAttribute("data-name"));
+  const head = screen.getByRole("button", { name: "Sort by Name" });
+  fireEvent.click(head);
+  expect(names()).toEqual(["Air horn", "Keep", "Vine Boom"]);
+  fireEvent.click(head);
+  expect(names()).toEqual(["Vine Boom", "Keep", "Air horn"]);
+});
+
+test("a picture opens larger from its tile", async () => {
+  await act(async () => { render(<AssetsPage client={client([item("lib_1", "Paper", "image")]) as never} />); });
+  fireEvent.click(screen.getByRole("button", { name: "Preview Paper" }));
+  expect(within(await screen.findByRole("dialog", { name: "Paper" })).getByRole("img", { name: "Paper" })).toBeTruthy();
 });

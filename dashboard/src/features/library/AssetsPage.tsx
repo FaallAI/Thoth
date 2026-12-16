@@ -1,5 +1,6 @@
 // The workspace asset library (spec 2026-11-13): SFX, clips, backsound and images every draft of
 // this workspace can use. Many files upload at once; one refused file never stops the others.
+import { ChevronDown, ChevronsUpDown, ChevronUp, Library, Search, SearchX, Trash2, Upload as UploadIcon, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import {
@@ -9,23 +10,24 @@ import {
   type LibraryKind,
   type WorkspaceAsset,
 } from "@/api/control-plane";
-import { ConfirmDialog, EmptyState, Skeleton } from "@/components/Feedback";
-import { Button } from "@/components/ui/button";
+import { ConfirmDialog, EmptyState, LoadError, Skeleton } from "@/components/Feedback";
+import { MediaPreview } from "@/components/MediaPreview";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { PlainButton, PlainInput } from "@/components/ui/plain";
+import { Segmented } from "@/components/ui/segmented";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
+
+import { LIBRARY_KINDS, mediaKind, searchable } from "./library";
 
 type LibraryClient = Pick<
   ControlPlaneClient,
   "listLibrary" | "uploadLibraryItem" | "updateLibraryItem" | "deleteLibraryItem" | "libraryMediaUrl"
 >;
 
-const KINDS: { kind: LibraryKind | "all"; label: MessageKey }[] = [
-  { kind: "all", label: "library.kind.all" },
-  { kind: "sfx", label: "library.kind.sfx" },
-  { kind: "clip", label: "library.kind.clip" },
-  { kind: "backsound", label: "library.kind.backsound" },
-  { kind: "image", label: "library.kind.image" },
-];
 const ACCEPT = "audio/mpeg,audio/wav,video/mp4,video/webm,image/png,image/jpeg,image/webp";
 /** Uploads in flight at once. */
 const PARALLEL = 3;
@@ -45,22 +47,25 @@ function tags(asset: WorkspaceAsset): string[] {
   return Array.isArray(raw) ? raw.map(String) : [];
 }
 
+/** Checkbox, preview, name, kind, length and date; on a phone kind and length move under the name. */
+const COLUMNS = "grid grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-4 text-sm md:grid-cols-[1.5rem_2.5rem_minmax(0,1fr)_8.5rem_4.5rem_7.5rem]";
+
+type SortKey = "name" | "kind" | "length" | "added";
+const SORTS: Record<SortKey, (a: WorkspaceAsset, b: WorkspaceAsset) => number> = {
+  name: (a, b) => a.name.localeCompare(b.name),
+  kind: (a, b) => a.kind.localeCompare(b.kind),
+  length: (a, b) => (a.duration_seconds ?? 0) - (b.duration_seconds ?? 0),
+  added: (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at),
+};
+
+/** A value that reads as text and turns into a field under the pointer or the keyboard. */
+const IN_PLACE = "border-transparent bg-transparent px-2 hover:border-input focus:border-input focus:bg-ink/5";
+
 /** The kinds an item may take, as the server allows them: only short audio may be an SFX. */
 function kindsFor(asset: WorkspaceAsset): LibraryKind[] {
   if (asset.media_type.startsWith("image/")) return ["image"];
   if (asset.media_type.startsWith("video/")) return ["clip"];
   return (asset.duration_seconds ?? 0) <= 15 ? ["sfx", "backsound"] : ["backsound"];
-}
-
-function searchable(asset: WorkspaceAsset): string {
-  const values = Object.values(asset.labels ?? {}).flatMap((value) => (Array.isArray(value) ? value : [value]));
-  return [asset.name, ...values.filter((value) => typeof value === "string")].join(" ").toLowerCase();
-}
-
-function Preview({ asset, url }: { asset: WorkspaceAsset; url: string }) {
-  if (asset.kind === "image") return <img src={url} alt="" className="h-16 w-16 rounded object-cover" />;
-  if (asset.kind === "clip") return <video src={url} controls muted preload="metadata" className="h-24 max-w-full rounded" />;
-  return <audio src={url} controls preload="none" className="h-8 w-full" />;
 }
 
 function Row({
@@ -76,7 +81,7 @@ function Row({
   onSelect: (selected: boolean) => void;
   onChange: (asset: WorkspaceAsset) => void;
 }) {
-  const { t } = useLocale();
+  const { t, day } = useLocale();
   const [name, setName] = useState(asset.name);
   const [labels, setLabels] = useState(tags(asset).join(", "));
   const [unsaved, setUnsaved] = useState(false);
@@ -90,21 +95,25 @@ function Row({
     );
   const kinds = kindsFor(asset);
   return (
-    <li data-name={asset.name} className="flex flex-wrap items-center gap-3 rounded-[10px] bg-surface p-3">
-      <input
-        type="checkbox"
-        aria-label={t("library.select", { name: asset.name })}
-        checked={selected}
-        onChange={(event) => onSelect(event.target.checked)}
-      />
-      {/* A fixed preview column, so every row's name and kind line up whatever the media. */}
-      <div className="flex w-[260px] max-w-[calc(100%-2.5rem)] shrink-0 justify-center">
-        <Preview asset={asset} url={client.libraryMediaUrl(asset.asset_id)} />
-      </div>
-      <div className="flex min-w-[200px] flex-1 basis-full flex-col gap-1 sm:basis-0">
-        <input
+    <li
+      data-name={asset.name}
+      className={`${COLUMNS} py-2 transition-colors hover:bg-raised/40 has-[input:checked]:bg-raised/60`}
+    >
+      <label className="grid size-6 place-items-center pointer-coarse:size-11">
+        <PlainInput
+          type="checkbox"
+          aria-label={t("library.select", { name: asset.name })}
+          checked={selected}
+          onChange={(event) => onSelect(event.target.checked)}
+          className="size-4 accent-[var(--copper)]"
+        />
+      </label>
+      <MediaPreview kind={mediaKind(asset.kind)} name={asset.name} url={client.libraryMediaUrl(asset.asset_id)} />
+      <div className="flex min-w-0 flex-col">
+        <Input
           aria-label={t("library.name", { name: asset.name })}
-          className="rounded bg-raised px-2 py-1 text-sm text-ink"
+          title={name}
+          className={`${IN_PLACE} h-7 truncate font-medium text-ink`}
           value={name}
           onChange={(event) => setName(event.target.value)}
           onBlur={() => {
@@ -112,10 +121,10 @@ function Row({
             if (trimmed && trimmed !== asset.name) save({ name: trimmed });
           }}
         />
-        <input
+        <Input
           aria-label={t("library.labels", { name: asset.name })}
           placeholder={t("library.labelsHint")}
-          className="rounded bg-raised px-2 py-1 text-xs text-muted-ink"
+          className={`${IN_PLACE} h-6 truncate text-xs text-muted-ink md:text-xs`}
           value={labels}
           onChange={(event) => setLabels(event.target.value)}
           onBlur={() => {
@@ -124,50 +133,53 @@ function Row({
           }}
         />
       </div>
-      <div className="ml-auto flex items-center gap-2">
-      <select
+      <NativeSelect
         aria-label={t("library.kindOf", { name: asset.name })}
-        className="rounded bg-raised px-2 py-1 text-sm text-ink"
+        className="max-md:col-start-3 max-md:row-start-2 max-md:w-36"
         value={asset.kind}
         disabled={kinds.length < 2}
         onChange={(event) => save({ kind: event.target.value as LibraryKind })}
       >
-        {KINDS.filter((entry) => kinds.includes(entry.kind as LibraryKind)).map((entry) => (
+        {LIBRARY_KINDS.filter((entry) => kinds.includes(entry.kind as LibraryKind)).map((entry) => (
           <option key={entry.kind} value={entry.kind}>
             {t(entry.label)}
           </option>
         ))}
-      </select>
-      <span className="w-12 text-right font-mono text-xs text-muted-ink">
-        {asset.duration_seconds != null ? `${asset.duration_seconds.toFixed(1)} s` : ""}
+      </NativeSelect>
+      <span className="text-muted-ink tabular-nums max-md:col-start-3 max-md:row-start-2 max-md:self-center max-md:pl-40">
+        {asset.duration_seconds != null ? `${asset.duration_seconds.toFixed(1)} s` : "–"}
       </span>
-      </div>
-      {unsaved ? <p className="w-full text-xs text-danger">{t("library.error.save")}</p> : null}
+      <span className="text-muted-ink max-md:hidden">{day(asset.created_at)}</span>
+      {unsaved ? <p role="alert" className="col-span-full text-xs text-status-failed">{t("library.error.save")}</p> : null}
     </li>
   );
 }
 
 export function AssetsPage({ client = controlPlaneClient }: { client?: LibraryClient }) {
-  const { t } = useLocale();
+  const { t, plural } = useLocale();
   const [items, setItems] = useState<WorkspaceAsset[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [undeleted, setUndeleted] = useState(0);
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [kind, setKind] = useState<LibraryKind | "all">("all");
   const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<{ key: SortKey; down: boolean }>({ key: "added", down: true });
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirming, setConfirming] = useState(false);
   const { listLibrary } = client;
 
   useEffect(() => {
+    setFailed(false);
     listLibrary().then(setItems, () => setFailed(true));
-  }, [listLibrary]);
+  }, [listLibrary, attempt]);
 
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return (items ?? []).filter(
-      (asset) => (kind === "all" || asset.kind === kind) && (!needle || searchable(asset).includes(needle)),
-    );
-  }, [items, kind, query]);
+    return (items ?? [])
+      .filter((asset) => (kind === "all" || asset.kind === kind) && (!needle || searchable(asset).includes(needle)))
+      .sort((a, b) => SORTS[sort.key](a, b) * (sort.down ? -1 : 1));
+  }, [items, kind, query, sort]);
   // Only what the filter shows is deleted: a hidden selection never goes along unseen.
   const picked = shown.filter((asset) => selected.has(asset.asset_id)).map((asset) => asset.asset_id);
 
@@ -195,110 +207,149 @@ export function AssetsPage({ client = controlPlaneClient }: { client?: LibraryCl
 
   async function removeSelected() {
     const ids = picked;
+    let refused = 0;
+    setUndeleted(0);
     for (const id of ids) {
       try {
         await client.deleteLibraryItem(id);
         setItems((current) => (current ?? []).filter((entry) => entry.asset_id !== id));
       } catch {
-        // Kept in the list: the next reload shows whether it is still there.
+        // Kept in the list, and said below.
+        refused += 1;
       }
     }
+    setUndeleted(refused);
     setSelected((current) => new Set([...current].filter((id) => !ids.includes(id))));
   }
 
-  if (failed) return <EmptyState>{t("library.unavailable")}</EmptyState>;
-  if (!items) return <Skeleton rows={4} />;
+  if (failed) return <LoadError message={t("library.unavailable")} onRetry={() => setAttempt((n) => n + 1)} />;
+  if (!items) return <Skeleton rows={4} height={64} className="gap-2" />;
+  const sortHead = (key: SortKey, className?: string) => (
+    <PlainButton type="button" aria-pressed={sort.key === key} aria-label={`${t("library.sort")} ${t(`library.col.${key}`)}`}
+      className={`inline-flex min-h-8 w-fit items-center gap-1 font-medium hover:text-ink focus-visible:outline-2 focus-visible:outline-copper aria-pressed:text-ink [&_svg]:size-3.5 ${className ?? ""}`}
+      onClick={() => setSort((now) => ({ key, down: now.key === key ? !now.down : key === "added" }))}>
+      {t(`library.col.${key}`)}
+      {sort.key !== key ? <ChevronsUpDown aria-hidden="true" /> : sort.down ? <ChevronDown aria-hidden="true" /> : <ChevronUp aria-hidden="true" />}
+    </PlainButton>
+  );
   return (
-    <div className="flex max-w-[1200px] flex-col gap-6">
-      <p className="-mt-4 text-sm text-muted-ink">{t("library.subtitle")}</p>
-      <label
-        className="flex cursor-pointer flex-col items-center gap-2 rounded-[10px] border border-dashed border-hairline p-6 text-sm text-muted-ink"
-        onDragOver={(event) => event.preventDefault()}
-        onDrop={(event) => {
-          event.preventDefault();
-          void upload([...event.dataTransfer.files]);
-        }}
-      >
-        <span className="font-semibold text-ink">{t("library.upload")}</span>
-        <span>{t("library.uploadHint")}</span>
-        <input
-          type="file"
-          multiple
-          accept={ACCEPT}
-          aria-label={t("library.upload")}
-          className="sr-only"
-          onChange={(event) => {
-            const files = [...(event.target.files ?? [])];
-            event.target.value = "";
-            void upload(files);
-          }}
-        />
-      </label>
-      {uploads.length > 0 ? (
-        <ul aria-label={t("library.uploads")} className="flex flex-col gap-1 text-sm">
-          {uploads.map((entry) => (
-            <li key={entry.key} className="flex flex-wrap gap-2">
-              <span className="text-ink">{entry.name}</span>
-              <span className={entry.state === "busy" || entry.state === "done" ? "text-muted-ink" : "text-danger"}>
-                {t(entry.state === "busy" ? "library.uploading" : entry.state === "done" ? "library.uploaded" : entry.state)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      <div className="flex flex-wrap items-center gap-2">
-        {KINDS.map((entry) => (
-          <Button
-            key={entry.kind}
-            size="sm"
-            variant={kind === entry.kind ? "default" : "ghost"}
-            aria-pressed={kind === entry.kind}
-            onClick={() => setKind(entry.kind)}
-          >
-            {t(entry.label)}
-          </Button>
-        ))}
-        <input
-          type="search"
-          aria-label={t("library.search")}
-          placeholder={t("library.search")}
-          className="w-full rounded bg-raised px-3 py-1.5 text-sm text-ink sm:ml-auto sm:w-auto sm:min-w-[200px]"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-        <Button variant="destructive" size="sm" disabled={picked.length === 0} onClick={() => setConfirming(true)}>
-          {t("library.deleteSelected", { count: picked.length })}
-        </Button>
+    <div
+      className="flex flex-col overflow-hidden rounded-xl border border-hairline bg-surface text-sm shadow-xs"
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={(event) => {
+        event.preventDefault();
+        void upload([...event.dataTransfer.files]);
+      }}
+    >
+      <div className="grid min-h-96 flex-1 content-start lg:grid-cols-[13rem_minmax(0,1fr)] lg:content-stretch">
+        <div className="border-hairline p-3 max-lg:border-b lg:border-r">
+          <Segmented
+            aria-label={t("library.title")}
+            value={kind}
+            onValueChange={(value) => setKind(value)}
+            className="bg-transparent p-0 *:min-h-8 *:gap-2 lg:w-full lg:flex-col lg:*:w-full lg:*:justify-start [&_svg]:size-4"
+            items={LIBRARY_KINDS.map(({ kind: value, label, icon: Icon }) => ({
+              value,
+              label: <><Icon aria-hidden="true" />{t(label)}<span aria-hidden="true" className="text-xs text-muted-ink tabular-nums lg:ml-auto">{value === "all" ? items.length : items.filter((asset) => asset.kind === value).length}</span></>,
+            }))}
+          />
+        </div>
+        <div className="flex min-w-0 flex-col">
+          <div className="flex flex-wrap items-center gap-2 border-b border-hairline p-3">
+            <div role="search" className="min-w-40 flex-1 sm:max-w-72">
+              <InputGroup>
+                <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+                <InputGroupInput
+                  type="search"
+                  aria-label={t("library.search")}
+                  placeholder={t("library.search")}
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+              </InputGroup>
+            </div>
+            {picked.length > 0 && (
+              <Button variant="destructive" icon={<Trash2 aria-hidden="true" />} onClick={() => setConfirming(true)}>
+                {t("library.deleteSelected", { count: picked.length })}
+              </Button>
+            )}
+            <label className={`${buttonVariants()} ml-auto cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-copper`}>
+              <UploadIcon aria-hidden="true" />
+              {t("library.upload")}
+              <PlainInput
+                type="file"
+                multiple
+                accept={ACCEPT}
+                aria-label={t("library.upload")}
+                className="sr-only"
+                onChange={(event) => {
+                  const files = [...(event.target.files ?? [])];
+                  event.target.value = "";
+                  void upload(files);
+                }}
+              />
+            </label>
+          </div>
+          {uploads.length > 0 ? (
+            <ul aria-label={t("library.uploads")} className="flex flex-col gap-1 border-b border-hairline bg-raised/40 px-4 py-3">
+              {uploads.map((entry) => (
+                <li key={entry.key} className="flex flex-wrap gap-x-2">
+                  <span className="min-w-0 [overflow-wrap:anywhere] text-ink">{entry.name}</span>
+                  <span className={entry.state === "busy" || entry.state === "done" ? "text-muted-ink" : "text-status-failed"}>
+                    {t(entry.state === "busy" ? "library.uploading" : entry.state === "done" ? "library.uploaded" : entry.state)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {undeleted > 0 && <p role="alert" className="border-b border-hairline px-4 py-3 text-status-failed">{plural("library.deleteFailed", undeleted)}</p>}
+          {items.length === 0 ? (
+            <EmptyState icon={<Library aria-hidden="true" />} text={t("library.empty")}>{t("library.title")}</EmptyState>
+          ) : shown.length === 0 ? (
+            <EmptyState
+              icon={<SearchX aria-hidden="true" />}
+              action={<Button variant="outline" icon={<X aria-hidden="true" />} onClick={() => { setQuery(""); setKind("all"); }}>{t("common.clearFilters")}</Button>}
+            >
+              {t("library.emptyFiltered")}
+            </EmptyState>
+          ) : (
+            <>
+              <div className={`${COLUMNS} border-b border-hairline bg-raised/40 py-1 text-muted-ink max-md:flex`}>
+                {sortHead("name", "md:col-start-3 md:pl-2")}
+                {sortHead("kind")}
+                {sortHead("length")}
+                {sortHead("added")}
+              </div>
+              <ul aria-label={t("library.title")} className="divide-y divide-hairline border-b border-hairline">
+                {shown.map((asset) => (
+                  <Row
+                    key={asset.asset_id}
+                    asset={asset}
+                    client={client}
+                    selected={selected.has(asset.asset_id)}
+                    onSelect={(on) =>
+                      setSelected((current) => {
+                        const next = new Set(current);
+                        if (on) next.add(asset.asset_id);
+                        else next.delete(asset.asset_id);
+                        return next;
+                      })
+                    }
+                    onChange={(changed) =>
+                      setItems((current) => (current ?? []).map((entry) => (entry.asset_id === changed.asset_id ? changed : entry)))
+                    }
+                  />
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
       </div>
-      {items.length === 0 ? (
-        <EmptyState>{t("library.empty")}</EmptyState>
-      ) : (
-        <ul aria-label={t("library.title")} className="flex flex-col gap-2">
-          {shown.map((asset) => (
-            <Row
-              key={asset.asset_id}
-              asset={asset}
-              client={client}
-              selected={selected.has(asset.asset_id)}
-              onSelect={(on) =>
-                setSelected((current) => {
-                  const next = new Set(current);
-                  if (on) next.add(asset.asset_id);
-                  else next.delete(asset.asset_id);
-                  return next;
-                })
-              }
-              onChange={(changed) =>
-                setItems((current) => (current ?? []).map((entry) => (entry.asset_id === changed.asset_id ? changed : entry)))
-              }
-            />
-          ))}
-        </ul>
-      )}
+      <p className="border-t border-hairline bg-raised/50 px-4 py-2.5 text-xs/5 text-muted-ink">{t("library.uploadHint")}</p>
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
-        title={t("library.deleteTitle", { count: picked.length })}
+        title={plural("library.deleteTitle", picked.length)}
         description={t("library.deleteBody")}
         confirmLabel={t("library.deleteConfirm")}
         onConfirm={() => void removeSelected()}

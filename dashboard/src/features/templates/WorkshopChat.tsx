@@ -3,9 +3,16 @@
 import { useEffect, useState } from "react";
 
 import { TemplatesRequestError, type HarnessEstimate, type HarnessModel, type StyleHarnessRun, type TemplatesClient } from "@/api/templates-skills";
+import { Note } from "@/components/Note";
+import { Panel } from "@/components/Panel";
+import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Field, NativeSelect } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
+import { cn } from "@/lib/utils";
 
 const PROMPT_LIMIT = 4_000;
 const ERRORS: Record<string, MessageKey> = {
@@ -33,16 +40,8 @@ const RUN_FAILURES: Record<string, MessageKey> = {
   style_package_too_large: "workshop.failure.tooLarge",
   slot_not_found: "workshop.failure.noSlots",
 };
-const KIND_LOOK: Record<string, string> = {
-  message: "border-hairline bg-surface",
-  tool: "border-hairline bg-well text-muted-ink",
-  check: "border-hairline bg-well text-muted-ink",
-  probe: "border-hairline bg-well text-muted-ink",
-  critique: "border-copper bg-surface",
-  saved: "border-hairline bg-raised",
-  error: "border-red-500 bg-surface text-red-600",
-  finish: "border-copper bg-raised",
-};
+const KIND_TONE: Record<string, BadgeTone> = { saved: "done", finish: "done", error: "failed", critique: "waiting" };
+export const RUN_TONE: Record<StyleHarnessRun["status"], BadgeTone> = { running: "running", finished: "done", stopped_cap: "waiting", failed: "failed", cancelled: "neutral" };
 const usd = (value: number) => value.toFixed(2);
 
 type Client = Pick<TemplatesClient, "harnessModels" | "harnessEstimate" | "startHarnessRun" | "cancelHarnessRun">;
@@ -119,70 +118,77 @@ export function WorkshopChat({ client, canWrite, templateId, run, onRun }: Props
   }
 
   const running = run?.status === "running";
+  const problem = error && <Note tone="error" role="alert">{t(error)}</Note>;
   return (
-    <div className="flex flex-col gap-4">
-      {canWrite ? (
-        !running && (
-          <form className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); void ask(); }}>
-            {models.length > 1 && (
-              <label className="flex flex-col gap-1 text-sm text-muted-ink">{t("workshop.model")}
-                <select className={control} value={modelKey} onChange={(event) => (setModelKey(event.target.value), reset())}>
-                  {models.map((model) => (
-                    <option key={`${model.provider_id}\n${model.model_id}`} value={`${model.provider_id}\n${model.model_id}`}>{model.label}</option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <label className="flex flex-col gap-1 text-sm text-muted-ink">{t("workshop.prompt")}
-              <textarea className={control} rows={5} maxLength={PROMPT_LIMIT} value={prompt} onChange={(event) => (setPrompt(event.target.value), reset())} />
-            </label>
-            <div>
-              <Button type="submit" variant="outline" disabled={busy || !prompt.trim() || !modelId}>{t("workshop.estimate")}</Button>
+    <div className="flex min-w-0 flex-col gap-4">
+      {!canWrite && <Note>{t("workshop.readOnly")}</Note>}
+      {canWrite && !running && (
+        <Panel title={t("workshop.brief")}>
+          <form className="flex flex-col gap-4 p-4 text-sm text-ink" onSubmit={(event) => { event.preventDefault(); void ask(); }}>
+            <Field label={t("workshop.prompt")}>
+              <Textarea className="min-h-32" maxLength={PROMPT_LIMIT} value={prompt} onChange={(event) => (setPrompt(event.target.value), reset())} />
+            </Field>
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              {models.length > 1 && (
+                <Field label={t("workshop.model")} className="w-full sm:w-56">
+                  <NativeSelect value={modelKey} onChange={(event) => (setModelKey(event.target.value), reset())}>
+                    {models.map((model) => (
+                      <option key={`${model.provider_id}\n${model.model_id}`} value={`${model.provider_id}\n${model.model_id}`}>{model.label}</option>
+                    ))}
+                  </NativeSelect>
+                </Field>
+              )}
+              <Button type="submit" variant={estimate ? "outline" : "default"} className="sm:ml-auto" disabled={busy || !prompt.trim() || !modelId}>{t("workshop.estimate")}</Button>
             </div>
-            {estimate && (
-              <div className="flex flex-col gap-2 rounded-md border border-hairline bg-well p-3">
-                {changed && <p role="status" className="text-sm text-copper">{t("workshop.estimateChanged", { usd: usd(price) })}</p>}
-                <p className="text-sm text-ink">{t("workshop.estimateIs", { usd: usd(price) })}</p>
-                <label className="flex flex-col gap-1 text-sm text-muted-ink">{t("workshop.cap")}
-                  <input className={control} type="number" step="0.5" min={estimate.min_cap_usd} max={estimate.max_cap_usd} value={cap} onChange={(event) => setCap(event.target.value)} />
-                </label>
-                <div>
+            {problem}
+          </form>
+          {estimate && (
+            <div className="flex flex-col gap-3 border-t border-hairline bg-raised/50 p-4 text-sm text-ink">
+              {changed && <Note tone="warning" role="status">{t("workshop.estimateChanged", { usd: usd(price) })}</Note>}
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <p className="font-medium tabular-nums sm:self-center">{t("workshop.estimateIs", { usd: usd(price) })}</p>
+                <div className="flex flex-wrap items-end gap-3">
+                  <Field label={t("workshop.cap")} className="w-40">
+                    <Input type="number" step="0.5" min={estimate.min_cap_usd} max={estimate.max_cap_usd} aria-invalid={!capOk} value={cap} onChange={(event) => setCap(event.target.value)} />
+                  </Field>
                   <Button type="button" disabled={busy || !capOk} onClick={() => void start()}>{t("workshop.go")}</Button>
                 </div>
               </div>
-            )}
-          </form>
-        )
-      ) : (
-        <p className="text-sm text-muted-ink">{t("workshop.readOnly")}</p>
+            </div>
+          )}
+        </Panel>
       )}
-      {error && <p role="alert" className="text-sm text-copper">{t(error)}</p>}
+      {(!canWrite || running) && problem}
       {run && (
-        <section aria-label={t("workshop.title")} className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-3 text-sm text-muted-ink">
-            <span>{t(`workshop.status.${run.status}` as MessageKey)}</span>
-            <span>{t("workshop.spent", { spent: usd(run.spent_usd), cap: usd(run.cap_usd) })}</span>
-            <span>{t("workshop.round", { n: run.rounds })}</span>
-            {running && canWrite && (
-              <Button variant="outline" onClick={() => void client.cancelHarnessRun(run.run_id).then(onRun, () => setError("workshop.error.generic"))}>{t("workshop.cancel")}</Button>
-            )}
-          </div>
-          <ul className="flex flex-col gap-2">
+        <Panel
+          title={t("workshop.activity")}
+          aside={<Badge tone={RUN_TONE[run.status]} dot={running ? "live" : undefined}>{t(`workshop.status.${run.status}` as MessageKey)}</Badge>}
+          footer={
+            <>
+              <span>{t("workshop.spent", { spent: usd(run.spent_usd), cap: usd(run.cap_usd) })}</span>
+              <span aria-hidden="true">·</span>
+              <span>{t("workshop.round", { n: run.rounds })}</span>
+              {running && canWrite && (
+                <Button variant="outline" size="sm" className="ml-auto" onClick={() => void client.cancelHarnessRun(run.run_id).then(onRun, () => setError("workshop.error.generic"))}>{t("workshop.cancel")}</Button>
+              )}
+            </>
+          }
+        >
+          {run.events.length === 0 && <p className="px-4 py-3 text-sm">{t("workshop.activity.empty")}</p>}
+          <ul className="divide-y divide-hairline">
             {run.events.map((event, index) => (
-              <li key={index} data-kind={event.kind} className={`rounded-md border px-3 py-2 text-sm ${KIND_LOOK[event.kind] ?? KIND_LOOK.message}`}>
-                <span className="mr-2 text-xs uppercase text-faint">{t(`workshop.event.${event.kind}` as MessageKey)}</span>
-                <span className="whitespace-pre-wrap">{event.text}</span>
+              <li key={index} data-kind={event.kind} className="grid gap-x-3 gap-y-1 px-4 py-2 text-sm sm:grid-cols-[6.5rem_minmax(0,1fr)]">
+                <span className="pt-px"><Badge tone={KIND_TONE[event.kind] ?? "neutral"}>{t(`workshop.event.${event.kind}` as MessageKey)}</Badge></span>
+                <span className={cn("whitespace-pre-wrap [overflow-wrap:anywhere]", event.kind === "error" ? "text-status-failed" : event.kind === "tool" || event.kind === "check" || event.kind === "probe" ? "text-muted-ink" : "text-ink")}>{event.text}</span>
               </li>
             ))}
           </ul>
           <Ending run={run} />
-        </section>
+        </Panel>
       )}
     </div>
   );
 }
-
-const control = "rounded-md border border-hairline bg-well px-3 py-2 text-sm text-ink";
 
 function errorKey(failure: unknown): MessageKey {
   return (failure instanceof TemplatesRequestError && failure.code && ERRORS[failure.code]) || "workshop.error.generic";
@@ -190,21 +196,22 @@ function errorKey(failure: unknown): MessageKey {
 
 function Ending({ run }: { run: StyleHarnessRun }) {
   const { t } = useLocale();
+  const box = "border-t border-hairline p-4";
   if (run.status === "finished") {
     return (
-      <div className="rounded-md border border-hairline bg-surface p-3">
-        <h4 className="text-sm font-semibold text-ink">{t("workshop.summary")}</h4>
-        <p className="whitespace-pre-line text-sm text-ink">{run.summary}</p>
+      <div className={`${box} text-sm text-ink`}>
+        <h3 className="font-semibold">{t("workshop.summary")}</h3>
+        <p className="whitespace-pre-line [overflow-wrap:anywhere]">{run.summary}</p>
       </div>
     );
   }
   if (run.status === "stopped_cap") {
     const values = { spent: usd(run.spent_usd), revision: run.result_revision ?? 0 };
-    return <p role="status" className="text-sm text-copper">{t(run.result_revision == null ? "workshop.stoppedNoSave" : "workshop.stopped", values)}</p>;
+    return <div className={box}><Note tone="warning" role="status">{t(run.result_revision == null ? "workshop.stoppedNoSave" : "workshop.stopped", values)}</Note></div>;
   }
   if (run.status === "failed") {
     const known = run.failure_code ? RUN_FAILURES[run.failure_code] : undefined;
-    return <p role="alert" className="text-sm text-copper">{known ? t(known) : t("workshop.failed", { code: run.failure_code ?? "unknown" })}</p>;
+    return <div className={box}><Note tone="error" role="alert">{known ? t(known) : t("workshop.failed", { code: run.failure_code ?? "unknown" })}</Note></div>;
   }
   return null;
 }

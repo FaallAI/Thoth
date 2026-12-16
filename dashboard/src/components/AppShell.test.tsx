@@ -1,10 +1,11 @@
 // The app shell and ⌘K navigation (DESIGN §4; restyle R1, D5).
 import { afterEach, expect, mock, test } from "bun:test";
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 
 import type { Me } from "@/api/auth";
+import { ActivityProvider, type ActivityClient } from "@/features/activity/activity";
 import { LocaleProvider } from "@/lib/locale";
 
 import { AppShell, NAV } from "./AppShell";
@@ -13,7 +14,11 @@ import { CommandPalette } from "./CommandPalette";
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  viewport(1024);
 });
+
+const viewport = (width: number) =>
+  (window as unknown as { happyDOM: { setViewport: (size: { width: number }) => void } }).happyDOM.setViewport({ width });
 
 const ME: Me = {
   user_id: "usr_1",
@@ -29,10 +34,15 @@ function Where() {
   return <p data-testid="where">{useLocation().pathname}</p>;
 }
 
-function shell(save?: (locale: "en" | "id") => Promise<void>, onSignOut = (_forget: boolean) => {}) {
+function shell(save?: (locale: "en" | "id") => Promise<void>, onSignOut = (_forget: boolean) => {}, waiting = 0) {
+  const activity = {
+    getInbox: async () => ({ approvals: Array.from({ length: waiting }, () => ({})), failures: [], accounts: [] }),
+    listRuns: async () => ({ items: [] }),
+  } as unknown as ActivityClient;
   return render(
     <MemoryRouter initialEntries={["/workflows"]}>
       <LocaleProvider serverLocale="en" save={save}>
+        <ActivityProvider client={activity}>
         <AppShell
           me={ME}
           switcher={<span>Haze watch</span>}
@@ -51,6 +61,7 @@ function shell(save?: (locale: "en" | "id") => Promise<void>, onSignOut = (_forg
             <Route path="*" element={<Where />} />
           </Routes>
         </AppShell>
+        </ActivityProvider>
       </LocaleProvider>
     </MemoryRouter>,
   );
@@ -91,6 +102,47 @@ test("the collapsed sidebar keeps every page reachable by name, and remembers it
   expect(within(nav).getByText("Billing").className).toContain("sr-only");
   expect(localStorage.getItem("thoth.sidebarCollapsed")).toBe("1");
   expect(screen.getByRole("button", { name: "Expand the sidebar" })).toBeDefined();
+});
+
+test("the drawer closes after a page is chosen", async () => {
+  viewport(390);
+  shell();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Menu" }));
+  const drawer = await screen.findByRole("dialog", { name: "Menu" });
+  await user.click(within(drawer).getByRole("link", { name: "Usage" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(screen.getByTestId("where").textContent).toBe("/usage");
+});
+
+test("Ctrl+B collapses the sidebar, but not while typing in a field", async () => {
+  viewport(1440);
+  shell();
+  const user = userEvent.setup();
+  const field = document.body.appendChild(document.createElement("input"));
+  field.focus();
+  await user.keyboard("{Control>}b{/Control}");
+  expect(screen.getByRole("button", { name: "Collapse the sidebar" })).toBeDefined();
+  field.remove();
+  await user.keyboard("{Control>}b{/Control}");
+  expect(screen.getByRole("button", { name: "Expand the sidebar" })).toBeDefined();
+});
+
+test("the sidebar names its groups and keeps Settings apart at the bottom", () => {
+  viewport(1440);
+  shell();
+  const nav = screen.getByRole("navigation", { name: "Main navigation" });
+  const work = within(nav).getByRole("list", { name: "Work" });
+  expect(within(work).getAllByRole("link").map((link) => link.textContent)).toEqual(["Runs", "Inbox", "Studio", "Assets", "Templates"]);
+  expect(within(within(nav).getByRole("list", { name: "Manage" })).queryByRole("link", { name: "Settings" })).toBeNull();
+  expect(within(nav).getByRole("link", { name: "Settings" })).toBeDefined();
+});
+
+test("a collapsed row still names its page and its count", async () => {
+  localStorage.setItem("thoth.sidebarCollapsed", "1");
+  shell(undefined, undefined, 2);
+  const nav = screen.getByRole("navigation", { name: "Main navigation" });
+  expect(await within(nav).findByRole("link", { name: /^Inbox.*2 waiting$/ })).toBeDefined();
 });
 
 test("⌘K opens the palette; arrows and Enter go to a page", async () => {

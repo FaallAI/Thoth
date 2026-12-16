@@ -1,10 +1,16 @@
+import { PlainInput } from "@/components/ui/plain";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { authClient, AuthRequestError, type AuthClient } from "@/api/auth";
+import { Note } from "@/components/Note";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
+
+import { AuthCard } from "./AuthCard";
 
 /** The server's code for a refused code or resend, and the copy each one reads as. */
 const CODE_ERRORS: Record<string, MessageKey> = {
@@ -80,36 +86,36 @@ export function VerifyPage({
 
   const dead = error === "expired" || error === "too_many_attempts";
   return (
-    <main className="dashboard-login">
-      <form className="dashboard-login-card" onSubmit={(event) => void submit(event)}>
-        <h1>{t("signin.verifyTitle")}</h1>
-        <p>{t("signin.verifyBody")}</p>
-        <label htmlFor="sign-in-code">{t("signin.code")}</label>
-        <input
-          id="sign-in-code"
+    <AuthCard title={t("signin.verifyTitle")} text={t("signin.verifyBody")}>
+      <form className="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
+        <Field label={t("signin.code")}><Input
+          className="h-11 text-center font-mono text-xl tracking-[.3em] md:text-xl"
+          autoFocus
           inputMode="numeric"
           autoComplete="one-time-code"
           pattern="[0-9]{6}"
           maxLength={6}
           value={code}
           onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))}
+          aria-invalid={error === "wrong_code"}
           aria-describedby={error ? "sign-in-error" : undefined}
-        />
-        <label className="dashboard-login-trust">
-          <input type="checkbox" checked={trust} onChange={(event) => setTrust(event.target.checked)} />
+        /></Field>
+        <label className="flex items-center gap-2 text-sm">
+          <PlainInput type="checkbox" className="size-4 accent-copper" checked={trust} onChange={(event) => setTrust(event.target.checked)} />
           {t("signin.trust")}
         </label>
-        {error && <p id="sign-in-error" role="alert">{t(CODE_ERRORS[error] ?? CODE_ERRORS.unavailable)}</p>}
-        {notice && !error && <p role="status">{notice}</p>}
-        {dead ? (
-          <Link to={`/login?next=${encodeURIComponent(next)}`}>{t("signin.back")}</Link>
-        ) : (
-          <Button type="submit" disabled={busy || code.length !== 6}>{t("signin.continue")}</Button>
+        {error && <div id="sign-in-error"><Note tone="error" role="alert">{t(CODE_ERRORS[error] ?? CODE_ERRORS.unavailable)}</Note></div>}
+        {notice && !error && <Note tone="ok" role="status">{notice}</Note>}
+        {!dead && (
+          <Button type="submit" size="lg" loading={busy} disabled={busy || code.length !== 6}>{t("signin.continue")}</Button>
         )}
-        <Button type="button" variant="outline" disabled={wait > 0 || dead} onClick={() => void resend()}>
-          {wait > 0 ? t("signin.resendIn", { seconds: wait }) : t("signin.resend")}
+        <Button type="button" variant="outline" size="lg" disabled={wait > 0 || dead} onClick={() => void resend()}>
+          {wait > 0 && !dead ? t("signin.resendIn", { seconds: wait }) : t("signin.resend")}
         </Button>
+        <Link className="text-center text-sm text-muted-ink underline hover:text-ink" to={`/login?next=${encodeURIComponent(next)}`}>
+          {t("signin.back")}
+        </Link>
       </form>
-    </main>
+    </AuthCard>
   );
 }

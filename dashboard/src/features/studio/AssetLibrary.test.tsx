@@ -247,7 +247,7 @@ test("the library speaks Indonesian", async () => {
 
   expect(await screen.findByRole("button", { name: "Tambahkan Klip ke timeline" })).toBeDefined();
   expect(screen.getByRole("button", { name: "Pratinjau Klip" })).toBeDefined();
-  expect(screen.getByRole("heading", { name: "Aset" })).toBeDefined();
+  expect(screen.getByRole("region", { name: "Pustaka aset draft" })).toBeDefined();
 });
 
 // Found by the e2e audit: an older draft's own assets sat two "Load more" presses behind newer ones.
@@ -400,4 +400,47 @@ test("a search with no match when everything is loaded says so plainly", async (
   fireEvent.click(screen.getByRole("button", { name: "Image" }));
   expect(screen.getByText("No match among the 2 assets loaded.")).toBeDefined();
   expect(screen.queryByText("No ready assets yet")).toBeNull();
+});
+
+// Operator, 2026-12-16: the Timeline's two asset lists were cramped and did not look alike.
+test("a row says when the draft already uses its asset", async () => {
+  mountWanted(mock(async () => page({ assets: [asset(), asset({ asset_id: "asset_spare" })], next_cursor: null })), { wanted: ["asset_video"] });
+  const used = (await screen.findByText("asset_video")).closest("li")!;
+  expect(used.textContent).toContain("In use");
+  expect(screen.getByText("asset_spare").closest("li")!.textContent).not.toContain("In use");
+});
+
+test("previewing a video opens it larger, from a fresh capability", async () => {
+  const { createEditorPreviewCapability } = mount(mock(async () => page({ next_cursor: null })));
+  fireEvent.click(await screen.findByRole("button", { name: "Preview asset_video" }));
+  const dialog = await screen.findByRole("dialog", { name: "asset_video" });
+  expect(dialog.querySelector("video")?.getAttribute("src")).toContain("/preview");
+  expect(createEditorPreviewCapability).toHaveBeenCalledTimes(1);
+});
+
+test("the list shows loading rows until the first page is in", async () => {
+  let release: (value: EditorAssetPage) => void = () => {};
+  mount(mock(() => new Promise<EditorAssetPage>((resolve) => { release = resolve; })));
+  expect(screen.getByRole("status", { name: /Loading/ })).toBeDefined();
+  release(page({ next_cursor: null }));
+  expect(await screen.findByText("asset_video")).toBeDefined();
+  expect(screen.queryByRole("status", { name: /Loading/ })).toBeNull();
+});
+
+test("a failed next page keeps the rows already loaded, and Retry asks for that page", async () => {
+  let calls = 0;
+  const list = mock(async () => {
+    calls += 1;
+    if (calls === 1) return page({ next_cursor: "page_2" });
+    if (calls === 2) throw new Error("503");
+    return page({ assets: [asset({ asset_id: "asset_later" })], next_cursor: null });
+  });
+  mount(list);
+  fireEvent.click(await screen.findByRole("button", { name: "Load more assets" }));
+  const retry = await screen.findByRole("button", { name: "Retry loading assets" });
+  expect(screen.getByText("asset_video")).toBeDefined();
+  fireEvent.click(retry);
+  expect(await screen.findByText("asset_later")).toBeDefined();
+  expect(screen.getByText("asset_video")).toBeDefined();
+  expect(JSON.stringify(list.mock.calls[2])).toContain("page_2");
 });

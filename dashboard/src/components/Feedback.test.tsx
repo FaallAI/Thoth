@@ -4,7 +4,8 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 
 import { LocaleProvider } from "@/lib/locale";
 
-import { ConfirmDialog, EmptyState, MetricTile, Skeleton } from "./Feedback";
+import { ConfirmDialog, EmptyState, LoadError, MetricTile, Skeleton } from "./Feedback";
+import { FormDialog } from "./FormDialog";
 
 afterEach(cleanup);
 
@@ -51,4 +52,24 @@ test("the confirm dialog runs the action only on confirm, then closes", async ()
   await act(async () => screen.getByRole("button", { name: "Cancel run" }).click());
   expect(onConfirm).toHaveBeenCalledTimes(1);
   expect(onOpenChange).toHaveBeenLastCalledWith(false);
+});
+
+test("a form dialog names its close button in the reader's language", async () => {
+  const onOpenChange = mock((_open: boolean) => {});
+  render(
+    <LocaleProvider serverLocale="id">
+      <FormDialog open onOpenChange={onOpenChange} title="Proyek baru">isi</FormDialog>
+    </LocaleProvider>,
+  );
+  expect(screen.getByRole("dialog", { name: "Proyek baru" })).toBeDefined();
+  await act(async () => screen.getByRole("button", { name: "Tutup" }).click());
+  expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything());
+});
+
+test("a load error offers a retry and calls it once", async () => {
+  const onRetry = mock(() => {});
+  render(<LocaleProvider serverLocale="en"><LoadError message="Usage could not load." onRetry={onRetry} /></LocaleProvider>);
+  expect(screen.getByRole("alert").textContent).toContain("Usage could not load.");
+  await act(async () => screen.getByRole("button", { name: "Try again" }).click());
+  expect(onRetry).toHaveBeenCalledTimes(1);
 });

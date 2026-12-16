@@ -58,6 +58,7 @@ function stubFetch() {
     if (path.includes("/edit-documents/document_001")) return response({ ...document, revision });
     if (path.endsWith("/render-capability")) return response({ available: true, preset_id: "p", renderer_version: "r" });
     if (path.includes("/render-jobs")) return response({ jobs: [], next_cursor: null });
+    if (path.includes("/workflows/wf_missing")) return new Response("{}", { status: 404 });
     if (path === "/api/v1/billing") return response({ workspace_id: "ws_bootstrap", unlimited: true, plan: null, period_start: null, period_end: null, workflows_used: 0, workflows_allowed: null, videos_used: 0, videos_allowed: null, plans: [], invoices: [] });
     if (path === "/api/v1/usage") return response({ workspace_id: "ws_bootstrap", month: "2026-10", workflows: 0, videos: 0, rendered_seconds: 0, stored_bytes: 0, leases: {}, quotas: [] });
     return response([]);
@@ -202,7 +203,30 @@ test("the Studio draft list keeps the ordinary page layout; only the editor goes
   render(<App />);
   await screen.findByRole("link", { name: "Heading" });
   const main = globalThis.document.getElementById("workspace")!;
-  expect(main.className).not.toContain("dashboard-page-studio");
+  expect(main.className).toContain("md:px-6");
+});
+
+test("the header is a breadcrumb; the page itself carries the title and what it is for", async () => {
+  stubFetch();
+  window.history.replaceState(null, "", "/usage");
+  const { default: App } = await import("./App");
+  render(<App />);
+  const trail = within(await screen.findByRole("banner")).getByRole("navigation", { name: "Breadcrumb" });
+  expect(trail.textContent).toBe("ManageUsage");
+  expect(within(trail).getByText("Usage").getAttribute("aria-current")).toBe("page");
+  const main = within(screen.getByRole("main"));
+  expect(main.getByRole("heading", { level: 1, name: "Usage" })).toBeDefined();
+  expect(main.getByText("What this workspace made and used this month.")).toBeDefined();
+});
+
+test("a run page names its section in the header and leads back to the list", async () => {
+  stubFetch();
+  window.history.replaceState(null, "", "/workflows/wf_missing");
+  const { default: App } = await import("./App");
+  render(<App />);
+  const header = await screen.findByRole("banner");
+  expect(within(header).getByRole("link", { name: "Runs" }).getAttribute("href")).toBe("/workflows");
+  expect(within(header).queryByRole("heading")).toBeNull();
 });
 
 test("signed out, every page goes to the login page with next", async () => {

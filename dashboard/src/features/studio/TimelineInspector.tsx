@@ -1,13 +1,16 @@
-import { useEffect, useId, useState, type ReactNode } from "react";
-import { PanelRight } from "lucide-react";
+import { useEffect, useId, useState } from "react";
+import { ArrowUpRight, Eye, EyeOff, Focus, Lock, LockOpen, MousePointerClick, MoveHorizontal, MoveVertical, PanelRight, Square, Volume2, VolumeX, X, ZoomIn, ZoomOut, type LucideIcon } from "lucide-react";
 
 import type { EditDocumentOperation, EditDocumentV2 } from "@/api/control-plane";
+import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/locale";
 import { setPositionPreset, type PositionPreset } from "./story/story_edits";
 import { slipClip, slipRange } from "./timeline_edits";
+import { IconToggle, NumberField, ReadOnlyRow, Row, Section, SelectRow, SliderRow, TextBox, TimeField, Tool } from "./InspectorFields";
+import { PanelHead } from "./PanelHead";
 import { clipLabel } from "./TimelineClip";
 import { issueSentence } from "./IssuesPanel";
-import { formatTimecode, parseTimecode, sourceSpan, timelineIssues, trackName } from "./timeline_domain";
+import { formatTimecode, sourceSpan, timelineIssues, trackName } from "./timeline_domain";
 import { MOVE_PRESETS, movePreset } from "./move_presets";
 import { speedPercent, type Move } from "@thoth/remotion-composition";
 
@@ -27,11 +30,13 @@ type Props = {
   playheadFrame?: number;
 };
 
-const field = "flex items-center justify-between gap-2 text-xs text-muted-ink";
-const input =
-  "w-28 rounded-md border border-hairline bg-well px-2 py-1 font-mono text-xs text-ink focus-visible:outline-2 focus-visible:outline-copper disabled:cursor-not-allowed disabled:opacity-40";
-const button =
-  "rounded-md border border-hairline px-2 py-1 text-xs text-ink transition-colors hover:bg-raised focus-visible:outline-2 focus-visible:outline-copper disabled:opacity-40";
+const MOVE_ICONS: Record<(typeof MOVE_PRESETS)[number], LucideIcon> = {
+  punch_in: Focus,
+  push_in: ZoomIn,
+  pan_across: MoveHorizontal,
+  scroll_down: MoveVertical,
+  pull_out: ZoomOut,
+};
 
 const newId = () => `op_${crypto.randomUUID()}`;
 
@@ -46,111 +51,6 @@ type OperationDraft = EditDocumentOperation extends infer T
     ? Omit<T, "operation_id">
     : never
   : never;
-
-/** A time a person types ("0:07.5"); an unreadable one changes nothing and shows the time again. */
-function TimeField({
-  id,
-  label,
-  frame,
-  fps,
-  disabled,
-  onCommit,
-}: {
-  id: string;
-  label: string;
-  frame: number;
-  fps: number;
-  disabled: boolean;
-  onCommit: (frame: number) => void;
-}) {
-  const shown = formatTimecode(frame, fps);
-  const [text, setText] = useState(shown);
-  useEffect(() => setText(shown), [shown]);
-  const commit = () => {
-    // Only what the person typed: the shown time is rounded, so reading it back could move the clip.
-    if (text.trim() === shown) return;
-    const next = parseTimecode(text, fps);
-    // The field shows the stored time again; an accepted edit then shows its new time.
-    setText(shown);
-    if (next === null || next === frame) return;
-    onCommit(next);
-  };
-  return (
-    <div className={field}>
-      <label htmlFor={id}>{label}</label>
-      <input
-        id={id}
-        type="text"
-        inputMode="decimal"
-        className={input}
-        value={text}
-        disabled={disabled}
-        onChange={(event) => setText(event.target.value)}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            event.preventDefault();
-            commit();
-          } else if (event.key === "Escape") {
-            setText(shown);
-          }
-        }}
-      />
-    </div>
-  );
-}
-
-/**
- * A number a person types; it commits on Enter or on leaving the field, never while typing.
- * `onCommit` answers false to refuse the value, and the field shows the stored value again.
- */
-function NumberField({
-  id,
-  label,
-  shown,
-  disabled,
-  onCommit,
-}: {
-  id: string;
-  label: string;
-  shown: string;
-  disabled: boolean;
-  onCommit: (value: number) => boolean | void;
-}) {
-  const [text, setText] = useState(shown);
-  useEffect(() => setText(shown), [shown]);
-  const commit = () => {
-    if (text.trim() === shown) return;
-    const value = Number(text.trim().replace(",", "."));
-    // The stored value shows again; an accepted edit then shows its new value.
-    setText(shown);
-    // A non-number arrives as NaN, which every field's range check refuses out loud.
-    if (text.trim()) onCommit(value);
-  };
-  return (
-    <div className={field}>
-      <label htmlFor={id}>{label}</label>
-      <input
-        id={id}
-        type="text"
-        inputMode="decimal"
-        className={input}
-        value={text}
-        disabled={disabled}
-        onChange={(event) => setText(event.target.value)}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            event.preventDefault();
-            commit();
-          } else if (event.key === "Escape") {
-            setText(shown);
-          }
-        }}
-      />
-    </div>
-  );
-}
 
 /** A fraction as a percent with at most one decimal, and back, without float noise. */
 const percentOf = (fraction: number) => String(Math.round(fraction * 1000) / 10);
@@ -234,9 +134,9 @@ function EffectsFields({
   };
   const percentField = (index: number, name: string, key: "x" | "y" | "w" | "h") => (
     <NumberField
-      key={key}
-      id={`${clip.clip_id}_mark_${index}_${key}`}
       label={`${name} ${t(`studio.effects.mark.${key}`)}`}
+      prefix={key.toUpperCase()}
+      unit="%"
       shown={percentOf(marks[index]![key] ?? 0)}
       disabled={frozen}
       onCommit={(value) => {
@@ -251,172 +151,157 @@ function EffectsFields({
 
   return (
     <>
-      <div className={field}>
-        <label htmlFor={ids.background}>{t("studio.effects.background")}</label>
-        <select
-          id={ids.background}
-          className={input}
-          value={clip.background ?? "none"}
-          disabled={frozen}
-          onChange={(event) =>
-            send({ kind: "set_clip_background", clip_id: clip.clip_id, background: event.target.value as "none" | "blur_fill" })
-          }
-        >
-          {(["none", "blur_fill"] as const).map((value) => (
-            <option key={value} value={value}>
-              {t(`studio.effects.background.${value}`)}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className={field}>
-        <label htmlFor={ids.dim}>{t("studio.effects.dim")}</label>
-        <input
-          id={ids.dim}
-          type="range"
-          min={0}
-          max={80}
-          step={5}
-          value={dim}
-          disabled={frozen}
-          aria-valuetext={`${dim}%`}
-          onChange={(event) => setDim(Number(event.target.value))}
-          onPointerUp={commitDim}
-          onKeyUp={commitDim}
-          onBlur={commitDim}
-        />
-      </div>
-      <div role="group" aria-label={t("studio.effects.moves")} className="space-y-1">
-        <span className="text-xs text-muted-ink">{t("studio.effects.moves")}</span>
-        <div className="flex flex-wrap gap-1">
-          {MOVE_PRESETS.map((kind) => (
-            <button
-              key={kind}
-              type="button"
-              className={button}
-              disabled={frozen}
-              onClick={() =>
-                setMoves(movePreset(kind, clip.duration_in_frames, fps, playheadFrame - clip.from_frame, moves))
-              }
-            >
-              {t(`studio.effects.preset.${kind}`)}
-            </button>
-          ))}
+      <SelectRow
+        id={ids.background}
+        label={t("studio.effects.background")}
+        value={clip.background ?? "none"}
+        disabled={frozen}
+        onChange={(event) =>
+          send({ kind: "set_clip_background", clip_id: clip.clip_id, background: event.target.value as "none" | "blur_fill" })
+        }
+      >
+        {(["none", "blur_fill"] as const).map((value) => (
+          <option key={value} value={value}>
+            {t(`studio.effects.background.${value}`)}
+          </option>
+        ))}
+      </SelectRow>
+      <SliderRow
+        id={ids.dim}
+        label={t("studio.effects.dim")}
+        shown={`${dim}%`}
+        min={0}
+        max={80}
+        step={5}
+        value={dim}
+        disabled={frozen}
+        onChange={(event) => setDim(Number(event.target.value))}
+        onPointerUp={commitDim}
+        onKeyUp={commitDim}
+        onBlur={commitDim}
+      />
+      <div role="group" aria-label={t("studio.effects.moves")} className="flex flex-col gap-1.5">
+        <div className="flex min-h-6 items-center justify-between text-xs text-muted-ink">
+          {t("studio.effects.moves")}
+          {moves.length ? (
+            <Button type="button" variant="ghost" size="xs" className="text-muted-ink pointer-coarse:h-11" disabled={frozen} onClick={() => setMoves([])}>
+              {t("studio.effects.clearMoves")}
+            </Button>
+          ) : null}
+        </div>
+        <div className="grid grid-cols-2 gap-1.5">
+          {MOVE_PRESETS.map((kind) => {
+            const Icon = MOVE_ICONS[kind];
+            return (
+              <Tool
+                key={kind}
+                // The long one takes a line of its own, which leaves the other four in pairs.
+                className={kind === "punch_in" ? "col-span-2" : undefined}
+                icon={<Icon aria-hidden="true" />}
+                disabled={frozen}
+                onClick={() =>
+                  setMoves(movePreset(kind, clip.duration_in_frames, fps, playheadFrame - clip.from_frame, moves))
+                }
+              >
+                {t(`studio.effects.preset.${kind}`)}
+              </Tool>
+            );
+          })}
         </div>
         {moves.map((move, index) => {
           const time = formatTimecode(move.frame, fps);
+          const remove = t("studio.effects.removeKeyframe", { time });
           return (
-            <div key={move.frame} className={field}>
-              <span className="font-mono">{`${time} · ${Math.round(move.scale * 100)}%`}</span>
-              <button
-                type="button"
-                className={button}
-                disabled={frozen}
-                aria-label={t("studio.effects.removeKeyframe", { time })}
-                onClick={() => setMoves(moves.filter((_, at) => at !== index))}
-              >
-                ×
-              </button>
+            <div key={move.frame} className="flex items-center justify-between rounded-md bg-raised/60 pr-0.5 pl-2 text-xs text-ink tabular-nums">
+              <span>{`${time} · ${Math.round(move.scale * 100)}%`}</span>
+              <Button type="button" variant="ghost" size="icon-xs" className="text-muted-ink pointer-coarse:size-11" disabled={frozen} aria-label={remove} title={remove} onClick={() => setMoves(moves.filter((_, at) => at !== index))}>
+                <X aria-hidden="true" />
+              </Button>
             </div>
           );
         })}
-        {moves.length ? (
-          <button type="button" className={button} disabled={frozen} onClick={() => setMoves([])}>
-            {t("studio.effects.clearMoves")}
-          </button>
-        ) : null}
       </div>
-      <div role="group" aria-label={t("studio.effects.marks")} className="space-y-2">
-        <span className="text-xs text-muted-ink">{t("studio.effects.marks")}</span>
-        <div className="flex gap-1">
-          <button type="button" className={button} disabled={frozen} onClick={() => addMark("box")}>
+      <div role="group" aria-label={t("studio.effects.marks")} className="flex flex-col gap-1.5">
+        <span className="pt-1.5 text-xs text-muted-ink">{t("studio.effects.marks")}</span>
+        <div className="grid grid-cols-2 gap-1.5">
+          <Tool icon={<Square aria-hidden="true" />} disabled={frozen} onClick={() => addMark("box")}>
             {t("studio.effects.addBox")}
-          </button>
-          <button type="button" className={button} disabled={frozen} onClick={() => addMark("arrow")}>
+          </Tool>
+          <Tool icon={<ArrowUpRight aria-hidden="true" />} disabled={frozen} onClick={() => addMark("arrow")}>
             {t("studio.effects.addArrow")}
-          </button>
+          </Tool>
         </div>
         {marks.map((mark, index) => {
           const name = t(`studio.effects.mark.${mark.kind}`, { n: String(index + 1) });
+          const remove = t("studio.effects.removeMark", { name });
           return (
-            <div key={index} role="group" aria-label={name} className="space-y-1 rounded-md border border-hairline p-2">
-              {percentField(index, name, "x")}
-              {percentField(index, name, "y")}
-              {mark.kind === "box" ? percentField(index, name, "w") : null}
-              {mark.kind === "box" ? percentField(index, name, "h") : null}
-              <TimeField
-                id={`${clip.clip_id}_mark_${index}_from`}
-                label={`${name} ${t("studio.effects.mark.from")}`}
-                frame={toClip(mark.from_frame)}
-                fps={fps}
-                disabled={frozen}
-                onCommit={(frame) => updateMark(index, { from_frame: Math.max(0, toSource(frame)) })}
-              />
-              <TimeField
-                id={`${clip.clip_id}_mark_${index}_to`}
-                label={`${name} ${t("studio.effects.mark.to")}`}
-                frame={toClip(mark.to_frame)}
-                fps={fps}
-                disabled={frozen}
-                onCommit={(frame) => updateMark(index, { to_frame: Math.max(1, toSource(frame)) })}
-              />
-              <div className={field}>
-                <label htmlFor={`${clip.clip_id}_mark_${index}_color`}>{t("studio.effects.mark.color")}</label>
-                <select
-                  id={`${clip.clip_id}_mark_${index}_color`}
-                  className={input}
-                  value={mark.color ?? "accent"}
+            <div key={index} role="group" aria-label={name} className="flex flex-col gap-1.5 rounded-lg border border-hairline p-2">
+              <div className="flex items-center justify-between text-xs font-medium text-ink">
+                {name}
+                <Button type="button" variant="ghost" size="icon-xs" className="text-muted-ink pointer-coarse:size-11" disabled={frozen} aria-label={remove} title={remove} onClick={() => setMarks(marks.filter((_, at) => at !== index))}>
+                  <X aria-hidden="true" />
+                </Button>
+              </div>
+              <Row label={t("studio.timeline.position")}>
+                {percentField(index, name, "x")}
+                {percentField(index, name, "y")}
+              </Row>
+              {mark.kind === "box" ? (
+                <Row label={t("studio.effects.mark.size")}>
+                  {percentField(index, name, "w")}
+                  {percentField(index, name, "h")}
+                </Row>
+              ) : null}
+              <Row label={t("studio.inspector.shown")}>
+                <TimeField
+                  label={`${name} ${t("studio.effects.mark.from")}`}
+                  frame={toClip(mark.from_frame)}
+                  fps={fps}
                   disabled={frozen}
-                  onChange={(event) => updateMark(index, { color: event.target.value as "accent" | "alert" })}
+                  onCommit={(frame) => updateMark(index, { from_frame: Math.max(0, toSource(frame)) })}
+                />
+                <TimeField
+                  label={`${name} ${t("studio.effects.mark.to")}`}
+                  prefix="–"
+                  frame={toClip(mark.to_frame)}
+                  fps={fps}
+                  disabled={frozen}
+                  onCommit={(frame) => updateMark(index, { to_frame: Math.max(1, toSource(frame)) })}
+                />
+              </Row>
+              <SelectRow
+                id={`${clip.clip_id}_mark_${index}_color`}
+                label={t("studio.effects.mark.color")}
+                value={mark.color ?? "accent"}
+                disabled={frozen}
+                onChange={(event) => updateMark(index, { color: event.target.value as "accent" | "alert" })}
+              >
+                {(["accent", "alert"] as const).map((color) => (
+                  <option key={color} value={color}>
+                    {t(`studio.effects.color.${color}`)}
+                  </option>
+                ))}
+              </SelectRow>
+              {mark.kind === "arrow" ? (
+                <SelectRow
+                  id={`${clip.clip_id}_mark_${index}_side`}
+                  label={t("studio.effects.mark.side")}
+                  value={mark.side ?? "top"}
+                  disabled={frozen}
+                  onChange={(event) => updateMark(index, { side: event.target.value as "top" | "bottom" | "left" | "right" })}
                 >
-                  {(["accent", "alert"] as const).map((color) => (
-                    <option key={color} value={color}>
-                      {t(`studio.effects.color.${color}`)}
+                  {(["top", "bottom", "left", "right"] as const).map((side) => (
+                    <option key={side} value={side}>
+                      {t(`studio.effects.side.${side}`)}
                     </option>
                   ))}
-                </select>
-              </div>
-              {mark.kind === "arrow" ? (
-                <div className={field}>
-                  <label htmlFor={`${clip.clip_id}_mark_${index}_side`}>{t("studio.effects.mark.side")}</label>
-                  <select
-                    id={`${clip.clip_id}_mark_${index}_side`}
-                    className={input}
-                    value={mark.side ?? "top"}
-                    disabled={frozen}
-                    onChange={(event) => updateMark(index, { side: event.target.value as "top" | "bottom" | "left" | "right" })}
-                  >
-                    {(["top", "bottom", "left", "right"] as const).map((side) => (
-                      <option key={side} value={side}>
-                        {t(`studio.effects.side.${side}`)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                </SelectRow>
               ) : null}
-              <button
-                type="button"
-                className={button}
-                disabled={frozen}
-                onClick={() => setMarks(marks.filter((_, at) => at !== index))}
-              >
-                {t("studio.effects.removeMark", { name })}
-              </button>
             </div>
           );
         })}
       </div>
     </>
-  );
-}
-
-/** One titled group of fields, like the TIMING, TRANSFORM and AUDIO blocks of the design. */
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section role="group" aria-label={title} className="space-y-2 border-t border-hairline pt-3">
-      <h3 className="font-mono text-[0.7rem] uppercase tracking-[0.16em] text-faint">{title}</h3>
-      {children}
-    </section>
   );
 }
 
@@ -431,33 +316,11 @@ export function TimelineInspector({
 }: Props) {
   const { t, plural } = useLocale();
   const ids = {
-    start: useId(),
-    end: useId(),
-    startTime: useId(),
-    endTime: useId(),
     volume: useId(),
-    hidden: useId(),
-    muted: useId(),
-    locked: useId(),
     ownership: useId(),
     fit: useId(),
-    cropLeft: useId(),
-    cropTop: useId(),
-    cropRight: useId(),
-    cropBottom: useId(),
-    positionX: useId(),
-    positionY: useId(),
-    scale: useId(),
-    fadeIn: useId(),
     speed: useId(),
-    sourceStart: useId(),
-    fadeOut: useId(),
-    overlayPreset: useId(),
-    overlayText: useId(),
-    overlayAccent: useId(),
-    captionStyle: useId(),
     textPlace: useId(),
-    captionCues: useId(),
   };
   const fps = document.canvas.fps;
   const clip = document.clips?.find((candidate) => candidate.clip_id === selectedClipId);
@@ -470,33 +333,6 @@ export function TimelineInspector({
   // Why the last typed value was refused; it belongs to one clip and clears with the selection.
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => setProblem(null), [selectedClipId]);
-  /** A persisted field D1 stores but has no operation to change. */
-  const readOnlyField = (id: string, label: string, value: string) => (
-    <div className={field} key={id}>
-      <label htmlFor={id}>{label}</label>
-      <input id={id} className={input} value={value} readOnly disabled />
-    </div>
-  );
-  const checkbox = (
-    id: string,
-    label: string,
-    checked: boolean,
-    disabled: boolean,
-    onChange: (on: boolean) => void,
-  ) => (
-    <div className={field}>
-      <label htmlFor={id}>{label}</label>
-      <input
-        id={id}
-        type="checkbox"
-        className="accent-copper"
-        checked={checked}
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.checked)}
-      />
-    </div>
-  );
-
   /** Refuse a typed value in place, saying what the field takes (carried minor, 2026-11-09). */
   const outOfRange = (low: number | string, high: number | string) => {
     setProblem(t("studio.timeline.outOfRange", { low: String(low), high: String(high) }));
@@ -525,33 +361,34 @@ export function TimelineInspector({
       setProblem(null);
       emit({ kind: "set_clip_crop", clip_id: video.clip_id, crop: { left: next.left, top: next.top, width, height } });
     };
-    const fields = [
-      ["left", ids.cropLeft, "studio.timeline.cropLeft"],
-      ["top", ids.cropTop, "studio.timeline.cropTop"],
-      ["right", ids.cropRight, "studio.timeline.cropRight"],
-      ["bottom", ids.cropBottom, "studio.timeline.cropBottom"],
-    ] as const;
+    const side = (name: keyof typeof sides, label: "studio.timeline.cropLeft" | "studio.timeline.cropTop" | "studio.timeline.cropRight" | "studio.timeline.cropBottom") => (
+      <NumberField
+        label={t(label)}
+        prefix={t(`studio.effects.side.${name}`)}
+        unit="%"
+        shown={percentOf(sides[name])}
+        disabled={frozen}
+        onCommit={(percent) => set(name, percent)}
+      />
+    );
     return (
-      <>
-        {fields.map(([side, id, label]) => (
-          <NumberField
-            key={side}
-            id={id}
-            label={t(label)}
-            shown={percentOf(sides[side])}
-            disabled={frozen}
-            onCommit={(percent) => set(side, percent)}
-          />
-        ))}
-        <button
-          type="button"
-          className={button}
-          disabled={frozen || !video.crop}
-          onClick={() => emit({ kind: "set_clip_crop", clip_id: video.clip_id, crop: null })}
+      <div role="group" aria-label={t("studio.timeline.crop")} className="flex flex-col gap-1.5">
+        <Row
+          label={t("studio.timeline.crop")}
+          reset={video.crop ? {
+            label: t("studio.timeline.resetCrop"),
+            disabled: frozen,
+            onClick: () => emit({ kind: "set_clip_crop", clip_id: video.clip_id, crop: null }),
+          } : undefined}
         >
-          {t("studio.timeline.resetCrop")}
-        </button>
-      </>
+          {side("left", "studio.timeline.cropLeft")}
+          {side("right", "studio.timeline.cropRight")}
+        </Row>
+        <Row label="">
+          {side("top", "studio.timeline.cropTop")}
+          {side("bottom", "studio.timeline.cropBottom")}
+        </Row>
+      </div>
     );
   };
 
@@ -562,38 +399,51 @@ export function TimelineInspector({
       emit({ kind: "set_clip_position", clip_id: video.clip_id, position: { ...position, ...next } });
     const within = (low: number, high: number, apply: (percent: number) => void) => (percent: number) =>
       percent >= low && percent <= high ? (setProblem(null), apply(percent)) : outOfRange(low, high);
+    const moved = position.x !== 0 || position.y !== 0 || position.scale !== 1;
     return (
-      <>
-        <NumberField
-          id={ids.positionX}
-          label={t("studio.timeline.positionX")}
-          shown={percentOf(position.x)}
-          disabled={frozen}
-          onCommit={within(-100, 100, (percent) => place({ x: fractionOf(percent) }))}
-        />
-        <NumberField
-          id={ids.positionY}
-          label={t("studio.timeline.positionY")}
-          shown={percentOf(position.y)}
-          disabled={frozen}
-          onCommit={within(-100, 100, (percent) => place({ y: fractionOf(percent) }))}
-        />
-        <NumberField
-          id={ids.scale}
-          label={t("studio.timeline.scale")}
-          shown={percentOf(position.scale)}
-          disabled={frozen}
-          onCommit={within(1, 400, (percent) => place({ scale: fractionOf(percent) }))}
-        />
-        <button
-          type="button"
-          className={button}
-          disabled={frozen || !video.position}
-          onClick={() => place({ x: 0, y: 0, scale: 1 })}
+      <div role="group" aria-label={t("studio.timeline.position")} className="flex flex-col gap-1.5">
+        {video.position ? (
+          <Row label={t("studio.timeline.place")}>
+            <div className="col-span-2 flex flex-wrap gap-1.5">
+              {PRESETS.map((preset) => (
+                <Tool key={preset} className="flex-auto justify-center" disabled={frozen} onClick={() => setPositionPreset(document, [video.clip_id], preset).forEach(onOperation)}>
+                  {t(`studio.inspector.position.${preset}`)}
+                </Tool>
+              ))}
+            </div>
+          </Row>
+        ) : null}
+        <Row
+          label={t("studio.timeline.position")}
+          reset={moved ? { label: t("studio.timeline.resetPosition"), disabled: frozen, onClick: () => place({ x: 0, y: 0, scale: 1 }) } : undefined}
         >
-          {t("studio.timeline.resetPosition")}
-        </button>
-      </>
+          <NumberField
+            label={t("studio.timeline.positionX")}
+            prefix="X"
+            unit="%"
+            shown={percentOf(position.x)}
+            disabled={frozen}
+            onCommit={within(-100, 100, (percent) => place({ x: fractionOf(percent) }))}
+          />
+          <NumberField
+            label={t("studio.timeline.positionY")}
+            prefix="Y"
+            unit="%"
+            shown={percentOf(position.y)}
+            disabled={frozen}
+            onCommit={within(-100, 100, (percent) => place({ y: fractionOf(percent) }))}
+          />
+        </Row>
+        <Row label={t("studio.timeline.scale")}>
+          <NumberField
+            label={t("studio.timeline.scale")}
+            unit="%"
+            shown={percentOf(position.scale)}
+            disabled={frozen}
+            onCommit={within(1, 400, (percent) => place({ scale: fractionOf(percent) }))}
+          />
+        </Row>
+      </div>
     );
   };
 
@@ -612,22 +462,19 @@ export function TimelineInspector({
       emit({ kind: "set_clip_speed", clip_id: sped.clip_id, speed });
     };
     return (
-      <div className={field}>
-        <label htmlFor={ids.speed}>{t("studio.timeline.speed")}</label>
-        <select
-          id={ids.speed}
-          className={input}
-          value={String(sped.speed ?? 1)}
-          disabled={frozen}
-          onChange={(event) => choose(Number(event.target.value) as (typeof SPEEDS)[number])}
-        >
-          {SPEEDS.map((speed) => (
-            <option key={speed} value={String(speed)}>
-              {`${speed}×`}
-            </option>
-          ))}
-        </select>
-      </div>
+      <SelectRow
+        id={ids.speed}
+        label={t("studio.timeline.speed")}
+        value={String(sped.speed ?? 1)}
+        disabled={frozen}
+        onChange={(event) => choose(Number(event.target.value) as (typeof SPEEDS)[number])}
+      >
+        {SPEEDS.map((speed) => (
+          <option key={speed} value={String(speed)}>
+            {`${speed}×`}
+          </option>
+        ))}
+      </SelectRow>
     );
   };
 
@@ -648,13 +495,15 @@ export function TimelineInspector({
       slipClip(document, slipped.clip_id, frames).operations.forEach(onOperation);
     };
     return (
-      <NumberField
-        id={ids.sourceStart}
-        label={t("studio.timeline.sourceStart")}
-        shown={String(Math.round((slipped.source_from_frame / fps) * 10) / 10)}
-        disabled={frozen}
-        onCommit={set}
-      />
+      <Row label={t("studio.timeline.sourceStartShort")}>
+        <NumberField
+          label={t("studio.timeline.sourceStart")}
+          unit={t("studio.timeline.secondsUnit")}
+          shown={String(Math.round((slipped.source_from_frame / fps) * 10) / 10)}
+          disabled={frozen}
+          onCommit={set}
+        />
+      </Row>
     );
   };
 
@@ -678,29 +527,26 @@ export function TimelineInspector({
       emit({ kind: "set_clip_fades", clip_id: faded.clip_id, fade_in_frames: next.in, fade_out_frames: next.out });
     };
     return (
-      <>
-        <NumberField
-          id={ids.fadeIn}
-          label={t("studio.timeline.fadeIn")}
-          shown={seconds(fades.in)}
-          disabled={frozen}
-          onCommit={(value) => set("in", value)}
-        />
-        <NumberField
-          id={ids.fadeOut}
-          label={t("studio.timeline.fadeOut")}
-          shown={seconds(fades.out)}
-          disabled={frozen}
-          onCommit={(value) => set("out", value)}
-        />
-      </>
+      <Row label={t("studio.timeline.fade")}>
+        {(["in", "out"] as const).map((side) => (
+          <NumberField
+            key={side}
+            label={t(side === "in" ? "studio.timeline.fadeIn" : "studio.timeline.fadeOut")}
+            prefix={t(side === "in" ? "studio.timeline.fadeInShort" : "studio.timeline.fadeOutShort")}
+            unit={t("studio.timeline.secondsUnit")}
+            shown={seconds(fades[side])}
+            disabled={frozen}
+            onCommit={(value) => set(side, value)}
+          />
+        ))}
+      </Row>
     );
   };
 
   if (rail && !clip && !track) {
     return (
       <aside
-        className="flex min-h-0 flex-col items-center border-l border-hairline bg-surface pt-4 text-faint"
+        className="flex min-h-0 flex-col items-center bg-surface pt-3 text-faint lg:border-l lg:border-hairline"
         aria-label={t("studio.timeline.inspector")}
       >
         <PanelRight aria-hidden="true" size={16} />
@@ -709,175 +555,173 @@ export function TimelineInspector({
     );
   }
 
+  const title = clip ? (labelOf?.(clip) ?? clipLabel(t, clip)) : track ? trackName(t, document, track) : t("studio.pane.inspector");
+  const end = clip ? clip.from_frame + clip.duration_in_frames : 0;
+  const issues = clip || track ? 0 : timelineIssues(document).length;
+  // The same two switches on a clip and on a track; only the operation differs.
+  const hiddenToggle = (hidden: boolean, disabled: boolean, onChange: (on: boolean) => void) => (
+    <IconToggle label={t("studio.timeline.hidden")} icon={hidden ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />} checked={hidden} disabled={disabled} onChange={onChange} />
+  );
+  const lockedToggle = (locked: boolean, onChange: (on: boolean) => void) => (
+    <IconToggle label={t("studio.timeline.lockedField")} icon={locked ? <Lock aria-hidden="true" /> : <LockOpen aria-hidden="true" />} checked={locked} onChange={onChange} />
+  );
   return (
-    <aside
-      className="min-h-0 space-y-3 overflow-auto border-l border-hairline bg-surface p-4"
-      aria-label={t("studio.timeline.inspector")}
-    >
-      {clip ? (
-        <>
-          <header>
-            <h2 className="truncate text-sm font-semibold text-ink">{labelOf?.(clip) ?? clipLabel(t, clip)}</h2>
-            {track ? (
-              <p className="text-xs text-muted-ink">{t("studio.timeline.track", { track: trackName(t, document, track) })}</p>
-            ) : null}
-          </header>
-
-          <Section title={t("studio.timeline.section.timing")}>
-            <TimeField
-              id={ids.startTime}
-              label={t("studio.timeline.startTime")}
-              frame={clip.from_frame}
-              fps={fps}
-              disabled={frozen}
-              onCommit={(frame) =>
-                emit({ kind: "move_clip", clip_id: clip.clip_id, target_track_id: clip.track_id, from_frame: frame, ripple: false })
-              }
+    <aside className="flex min-h-0 min-w-0 flex-col bg-surface lg:border-l lg:border-hairline" aria-label={t("studio.timeline.inspector")}>
+      <PanelHead title={title}>
+        {clip ? (
+          <>
+            {hiddenToggle(clip.hidden === true, frozen, (hidden) => emit({ kind: "set_clip_hidden", clip_id: clip.clip_id, hidden }))}
+            {lockedToggle(clip.locked === true, (locked) => emit({ kind: "set_clip_locked", clip_id: clip.clip_id, locked }))}
+          </>
+        ) : track ? (
+          <>
+            {hiddenToggle(track.hidden === true, track.locked === true, (hidden) => emit({ kind: "set_track_visibility", track_id: track.track_id, hidden }))}
+            <IconToggle
+              label={t("studio.timeline.muted")}
+              icon={track.muted ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
+              checked={track.muted === true}
+              disabled={track.locked === true}
+              onChange={(muted) => emit({ kind: "set_track_muted", track_id: track.track_id, muted })}
             />
-            <TimeField
-              id={ids.endTime}
-              label={t("studio.timeline.endTime")}
-              frame={clip.from_frame + clip.duration_in_frames}
-              fps={fps}
-              disabled={frozen}
-              onCommit={(frame) => emit({ kind: "trim_clip_end", clip_id: clip.clip_id, end_frame: frame })}
-            />
-            <div className={field}>
-              <label htmlFor={ids.start}>{t("studio.timeline.startFrame")}</label>
-              <span className="ml-auto font-mono text-faint">{formatTimecode(clip.from_frame, fps)}</span>
-              <input
-                id={ids.start}
-                type="number"
-                className={input}
-                min={0}
-                value={clip.from_frame}
-                disabled={frozen}
-                onChange={(event) =>
-                  emit({ kind: "trim_clip_start", clip_id: clip.clip_id, from_frame: Number(event.target.value) })
-                }
-              />
-            </div>
-            <div className={field}>
-              <label htmlFor={ids.end}>{t("studio.timeline.endFrame")}</label>
-              <span className="ml-auto font-mono text-faint">
-                {formatTimecode(clip.from_frame + clip.duration_in_frames, fps)}
-              </span>
-              <input
-                id={ids.end}
-                type="number"
-                className={input}
-                min={1}
-                value={clip.from_frame + clip.duration_in_frames}
-                disabled={frozen}
-                onChange={(event) =>
-                  emit({ kind: "trim_clip_end", clip_id: clip.clip_id, end_frame: Number(event.target.value) })
-                }
-              />
-            </div>
-          </Section>
-
-          {problem ? (
-            <p role="alert" className="text-xs text-destructive">
-              {problem}
-            </p>
-          ) : null}
-          {clip.kind === "video" ? (
-            <Section title={t("studio.timeline.section.transform")}>
-              {clip.position ? (
-                <div className="flex gap-1">
-                  {PRESETS.map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      className={button}
-                      disabled={frozen}
-                      onClick={() => setPositionPreset(document, [clip.clip_id], preset).forEach(onOperation)}
-                    >
-                      {t(`studio.inspector.position.${preset}`)}
-                    </button>
-                  ))}
-                </div>
+            {lockedToggle(track.locked === true, (locked) => emit({ kind: "set_track_locked", track_id: track.track_id, locked }))}
+          </>
+        ) : null}
+      </PanelHead>
+      <div className="min-h-0 flex-1 overflow-auto">
+        {clip ? (
+          <>
+            <div className="flex flex-wrap justify-between gap-x-3 border-b border-hairline px-4 py-2 text-xs text-muted-ink">
+              {track ? <span>{t("studio.timeline.track", { track: trackName(t, document, track) })}</span> : null}
+              <span className="tabular-nums">{t("studio.story.seconds", { seconds: (clip.duration_in_frames / fps).toFixed(1) })}</span>
+              {frozen ? (
+                <span className="mt-1 flex w-full items-center gap-1.5 text-ink">
+                  <Lock aria-hidden="true" className="size-3.5 shrink-0" />
+                  <span>{t(clip.locked ? "studio.timeline.locked" : "studio.timeline.trackLocked")}</span>
+                </span>
               ) : null}
-              <div className={field}>
-                <label htmlFor={ids.fit}>{t("studio.timeline.fit")}</label>
-                <select
-                  id={ids.fit}
-                  className={input}
-                  value={clip.fit}
+            </div>
+            {problem ? (
+              // It stays in view: the field it is about may be far down the panel.
+              <p role="alert" className="sticky top-0 z-10 border-b border-hairline bg-surface px-4 py-2 text-xs text-destructive">
+                {problem}
+              </p>
+            ) : null}
+
+            <Section title={t("studio.timeline.section.timing")}>
+              <Row label={t("studio.timeline.start")}>
+                <TimeField
+                  label={t("studio.timeline.startTime")}
+                  frame={clip.from_frame}
+                  fps={fps}
+                  disabled={frozen}
+                  onCommit={(frame) =>
+                    emit({ kind: "move_clip", clip_id: clip.clip_id, target_track_id: clip.track_id, from_frame: frame, ripple: false })
+                  }
+                />
+                <TextBox
+                  label={t("studio.timeline.startFrame")}
+                  unit="f"
+                  type="number"
+                  min={0}
+                  value={clip.from_frame}
                   disabled={frozen}
                   onChange={(event) =>
-                    emit({ kind: "set_clip_fit", clip_id: clip.clip_id, fit: event.target.value as typeof clip.fit })
+                    emit({ kind: "trim_clip_start", clip_id: clip.clip_id, from_frame: Number(event.target.value) })
                   }
-                >
-                  {(["cover", "contain", "fill"] as const).map((fit) => (
-                    <option key={fit} value={fit}>
-                      {t(`studio.timeline.fit.${fit}`)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              {speedField(clip)}
-              {sourceStartField(clip)}
-              <div role="group" aria-label={t("studio.timeline.crop")} className="space-y-2">
-                {cropFields(clip)}
-              </div>
-              <div role="group" aria-label={t("studio.timeline.position")} className="space-y-2">
-                {positionFields(clip)}
-              </div>
-              {fadeFields(clip)}
-              {clip.blur_regions?.length ? (
-                // Detected subtitles arrive switched off: muting and blurring the speech leaves
-                // the viewer neither the words nor the text until narration replaces it.
-                <div className={field}>
-                  <span>{plural("studio.timeline.subtitles", clip.blur_regions.length)}</span>
-                  {clip.blur_enabled ? (
-                    <button
-                      type="button"
-                      className={button}
-                      disabled={frozen}
-                      onClick={() => emit({ kind: "set_clip_blur", clip_id: clip.clip_id, blur_enabled: false })}
-                    >
-                      {t("studio.timeline.removeBlur")}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className={button}
-                      disabled={frozen}
-                      onClick={() => {
-                        emit({ kind: "set_clip_blur", clip_id: clip.clip_id, blur_enabled: true });
-                        emit({ kind: "set_track_muted", track_id: clip.track_id, muted: true });
-                      }}
-                    >
-                      {t("studio.timeline.blurAndMute")}
-                    </button>
-                  )}
-                </div>
+                />
+              </Row>
+              <Row label={t("studio.timeline.end")}>
+                <TimeField
+                  label={t("studio.timeline.endTime")}
+                  frame={end}
+                  fps={fps}
+                  disabled={frozen}
+                  onCommit={(frame) => emit({ kind: "trim_clip_end", clip_id: clip.clip_id, end_frame: frame })}
+                />
+                <TextBox
+                  label={t("studio.timeline.endFrame")}
+                  unit="f"
+                  type="number"
+                  min={1}
+                  value={end}
+                  disabled={frozen}
+                  onChange={(event) =>
+                    emit({ kind: "trim_clip_end", clip_id: clip.clip_id, end_frame: Number(event.target.value) })
+                  }
+                />
+              </Row>
+              {clip.kind === "video" || clip.kind === "audio" ? (
+                <>
+                  {speedField(clip)}
+                  {sourceStartField(clip)}
+                  {fadeFields(clip)}
+                </>
               ) : null}
             </Section>
-          ) : null}
 
-          {clip.kind === "video" ? (
-            <Section title={t("studio.timeline.section.effects")}>
-              <EffectsFields
-                clip={clip}
-                fps={fps}
-                frozen={frozen}
-                playheadFrame={playheadFrame}
-                onOperation={onOperation}
-                onProblem={setProblem}
-              />
-            </Section>
-          ) : null}
+            {clip.kind === "video" ? (
+              <>
+                <Section title={t("studio.timeline.section.transform")}>
+                  <SelectRow
+                    id={ids.fit}
+                    label={t("studio.timeline.fit")}
+                    value={clip.fit}
+                    disabled={frozen}
+                    onChange={(event) =>
+                      emit({ kind: "set_clip_fit", clip_id: clip.clip_id, fit: event.target.value as typeof clip.fit })
+                    }
+                  >
+                    {(["cover", "contain", "fill"] as const).map((fit) => (
+                      <option key={fit} value={fit}>
+                        {t(`studio.timeline.fit.${fit}`)}
+                      </option>
+                    ))}
+                  </SelectRow>
+                  {positionFields(clip)}
+                  {cropFields(clip)}
+                  {clip.blur_regions?.length ? (
+                    // Detected subtitles arrive switched off: muting and blurring the speech leaves
+                    // the viewer neither the words nor the text until narration replaces it.
+                    <div className="flex flex-col gap-1.5 pt-1.5 text-xs text-muted-ink">
+                      <span>{plural("studio.timeline.subtitles", clip.blur_regions.length)}</span>
+                      {clip.blur_enabled ? (
+                        <Tool className="justify-center" disabled={frozen} onClick={() => emit({ kind: "set_clip_blur", clip_id: clip.clip_id, blur_enabled: false })}>
+                          {t("studio.timeline.removeBlur")}
+                        </Tool>
+                      ) : (
+                        <Tool
+                          className="justify-center"
+                          disabled={frozen}
+                          onClick={() => {
+                            emit({ kind: "set_clip_blur", clip_id: clip.clip_id, blur_enabled: true });
+                            emit({ kind: "set_track_muted", track_id: clip.track_id, muted: true });
+                          }}
+                        >
+                          {t("studio.timeline.blurAndMute")}
+                        </Tool>
+                      )}
+                    </div>
+                  ) : null}
+                </Section>
+                <Section title={t("studio.timeline.section.effects")}>
+                  <EffectsFields
+                    clip={clip}
+                    fps={fps}
+                    frozen={frozen}
+                    playheadFrame={playheadFrame}
+                    onOperation={onOperation}
+                    onProblem={setProblem}
+                  />
+                </Section>
+              </>
+            ) : null}
 
-          {clip.kind === "audio" ? (
-            <Section title={t("studio.timeline.section.audio")}>
-              <div className={field}>
-                <label htmlFor={ids.volume}>{t("studio.timeline.volume")}</label>
-                <input
+            {clip.kind === "audio" ? (
+              <Section title={t("studio.timeline.section.audio")}>
+                <SliderRow
                   id={ids.volume}
-                  type="range"
-                  className="w-28 accent-copper"
+                  label={t("studio.timeline.volume")}
+                  shown={`${Math.round((clip.volume ?? 1) * 100)}%`}
                   min={0}
                   max={1}
                   step={0.1}
@@ -887,36 +731,23 @@ export function TimelineInspector({
                     emit({ kind: "set_clip_volume", clip_id: clip.clip_id, volume: Number(event.target.value) })
                   }
                 />
-              </div>
-              {speedField(clip)}
-              {sourceStartField(clip)}
-              {fadeFields(clip)}
-            </Section>
-          ) : clip.kind !== "video" ? (
-            // A video sounds through its track mute; every other clip has no sound of its own.
-            <Section title={t("studio.timeline.section.audio")}>
-              <p className="text-xs text-faint">{t("studio.timeline.noAudio")}</p>
-            </Section>
-          ) : null}
+              </Section>
+            ) : null}
 
-          {clip.kind === "overlay" ? (
-            <Section title={t("studio.timeline.section.content")}>
-              {readOnlyField(ids.overlayPreset, t("studio.timeline.overlayPreset"), clip.preset_id)}
-              {readOnlyField(ids.overlayText, t("studio.timeline.overlayText"), clip.parameters?.text ?? NOT_SET)}
-              {readOnlyField(
-                ids.overlayAccent,
-                t("studio.timeline.overlayAccent"),
-                clip.parameters?.accent_slot ?? NOT_SET,
-              )}
-            </Section>
-          ) : null}
-          {clip.kind === "text" ? (
-            <Section title={t("studio.timeline.section.content")}>
-              <div className={field}>
-                <label htmlFor={ids.textPlace}>{t("studio.inspector.headingPlace")}</label>
-                <select
+            {clip.kind === "overlay" ? (
+              <Section title={t("studio.timeline.section.content")}>
+                <dl className="flex flex-col gap-1">
+                  <ReadOnlyRow label={t("studio.timeline.overlayPreset")} value={clip.preset_id} />
+                  <ReadOnlyRow label={t("studio.timeline.overlayText")} value={clip.parameters?.text ?? NOT_SET} />
+                  <ReadOnlyRow label={t("studio.timeline.overlayAccent")} value={clip.parameters?.accent_slot ?? NOT_SET} />
+                </dl>
+              </Section>
+            ) : null}
+            {clip.kind === "text" ? (
+              <Section title={t("studio.timeline.section.content")}>
+                <SelectRow
                   id={ids.textPlace}
-                  className={input}
+                  label={t("studio.inspector.headingPlace")}
                   // Any older slot draws mid-frame, so it reads as Middle, as in Story.
                   value={TEXT_PLACES.some(([slot]) => slot === clip.style_slot) ? clip.style_slot : "title"}
                   disabled={frozen}
@@ -933,37 +764,29 @@ export function TimelineInspector({
                       {t(`studio.inspector.position.${label}`)}
                     </option>
                   ))}
-                </select>
-              </div>
-            </Section>
-          ) : null}
-          {clip.kind === "caption" ? (
-            <Section title={t("studio.timeline.section.content")}>
-              {readOnlyField(ids.captionStyle, t("studio.timeline.captionStyle"), clip.style_slot)}
-              {readOnlyField(
-                ids.captionCues,
-                t("studio.timeline.captionCues"),
-                clip.cues.length
-                  ? clip.cues
-                      .map((cue) => `${cue.from_frame}–${cue.from_frame + cue.duration_in_frames} ${cue.text}`)
-                      .join(" · ")
-                  : NOT_SET,
-              )}
-            </Section>
-          ) : null}
+                </SelectRow>
+              </Section>
+            ) : null}
+            {clip.kind === "caption" ? (
+              <Section title={t("studio.timeline.section.content")}>
+                <dl>
+                  <ReadOnlyRow label={t("studio.timeline.captionStyle")} value={clip.style_slot} />
+                </dl>
+                <ul aria-label={t("studio.timeline.captionCues")} className="flex flex-col gap-1 text-xs leading-5">
+                  {clip.cues.map((cue, index) => (
+                    <li key={index} className="grid grid-cols-[5rem_minmax(0,1fr)] gap-1.5">
+                      <span className="text-muted-ink tabular-nums">{formatTimecode(clip.from_frame + cue.from_frame, fps)}</span>
+                      <span className="min-w-0 break-words text-ink">{cue.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              </Section>
+            ) : null}
 
-          <Section title={t("studio.timeline.section.clip")}>
-            {checkbox(ids.hidden, t("studio.timeline.hidden"), clip.hidden === true, frozen, (hidden) =>
-              emit({ kind: "set_clip_hidden", clip_id: clip.clip_id, hidden }),
-            )}
-            {checkbox(ids.locked, t("studio.timeline.lockedField"), clip.locked === true, false, (locked) =>
-              emit({ kind: "set_clip_locked", clip_id: clip.clip_id, locked }),
-            )}
-            <div className={field}>
-              <label htmlFor={ids.ownership}>{t("studio.timeline.ownership")}</label>
-              <select
+            <Section title={t("studio.timeline.section.clip")}>
+              <SelectRow
                 id={ids.ownership}
-                className="rounded-md border border-hairline bg-well px-2 py-1 text-xs text-ink focus-visible:outline-2 focus-visible:outline-copper disabled:opacity-40"
+                label={t("studio.timeline.ownership")}
                 value={clip.ownership}
                 disabled={frozen}
                 onChange={(event) =>
@@ -979,48 +802,46 @@ export function TimelineInspector({
                     {t(`studio.timeline.ownership.${value}`)}
                   </option>
                 ))}
-              </select>
-            </div>
-          </Section>
-          {clipIssues.length ? (
-            <Section title={t("studio.issues.forClip", { count: clipIssues.length })}>
-              <ul className="space-y-1 text-xs text-status-waiting">
-                {clipIssues.map((issue) => (
-                  <li key={issue.issue_id}>{issueSentence(t, document, issue)}</li>
-                ))}
-              </ul>
+              </SelectRow>
             </Section>
-          ) : null}
-        </>
-      ) : track ? (
-        <>
-          <header>
-            <h2 className="truncate text-sm font-semibold text-ink">{trackName(t, document, track)}</h2>
-          </header>
+            {clipIssues.length ? (
+              <Section title={t("studio.issues.forClip", { count: clipIssues.length })}>
+                <ul className="space-y-1 text-xs text-status-waiting">
+                  {clipIssues.map((issue) => (
+                    <li key={issue.issue_id}>{issueSentence(t, document, issue)}</li>
+                  ))}
+                </ul>
+              </Section>
+            ) : null}
+          </>
+        ) : track ? (
           <Section title={t("studio.timeline.section.track")}>
-            {checkbox(ids.hidden, t("studio.timeline.hidden"), track.hidden === true, track.locked === true, (hidden) =>
-              emit({ kind: "set_track_visibility", track_id: track.track_id, hidden }),
-            )}
-            {checkbox(ids.muted, t("studio.timeline.muted"), track.muted === true, track.locked === true, (muted) =>
-              emit({ kind: "set_track_muted", track_id: track.track_id, muted }),
-            )}
-            {checkbox(ids.locked, t("studio.timeline.lockedField"), track.locked === true, false, (locked) =>
-              emit({ kind: "set_track_locked", track_id: track.track_id, locked }),
-            )}
+            <dl>
+              <ReadOnlyRow label={t("studio.inspector.clips")} value={String(track.clip_ids?.length ?? 0)} />
+            </dl>
             {track.clip_ids?.length === 0 && track.locked !== true ? (
-              <button
-                type="button"
-                className={button}
-                onClick={() => emit({ kind: "remove_empty_track", track_id: track.track_id })}
-              >
+              <Tool className="justify-center" onClick={() => emit({ kind: "remove_empty_track", track_id: track.track_id })}>
                 {t("studio.timeline.removeEmptyTrack")}
-              </button>
+              </Tool>
             ) : null}
           </Section>
-        </>
-      ) : (
-        <p className="text-xs text-muted-ink">{t("studio.timeline.selectSomething")}</p>
-      )}
+        ) : (
+          <>
+            <div className="flex items-center gap-2.5 border-b border-hairline px-4 py-3 text-[13px] text-ink">
+              <MousePointerClick aria-hidden="true" className="size-4 shrink-0 text-muted-ink" />
+              <p>{t("studio.timeline.selectSomething")}</p>
+            </div>
+            <Section title={t("studio.inspector.draft")}>
+              <dl className="flex flex-col gap-1">
+                <ReadOnlyRow label={t("studio.inspector.draftLength")} value={formatTimecode(document.canvas.duration_in_frames, fps)} />
+                <ReadOnlyRow label={t("studio.inspector.frameSize")} value={`${document.canvas.width} × ${document.canvas.height} · ${fps} fps`} />
+                <ReadOnlyRow label={t("studio.inspector.clips")} value={String(document.clips?.length ?? 0)} />
+                <ReadOnlyRow label={t("studio.inspector.toCheck")} value={issues ? String(issues) : t("studio.issues.none")} />
+              </dl>
+            </Section>
+          </>
+        )}
+      </div>
     </aside>
   );
 }
