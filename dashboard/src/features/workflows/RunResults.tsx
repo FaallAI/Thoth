@@ -1,12 +1,14 @@
 // A finished run's results (DESIGN §8.6): the main, real card crops, footage, figures, comments.
-import { Building2, Check, Heart, ImageIcon, User, Users } from "lucide-react";
+import { Building2, Check, Heart, ImageIcon, Play, User, Users } from "lucide-react";
 import type { ReactNode } from "react";
 
 import type { ControlPlaneClient } from "@/api/control-plane";
+import { MediaPreview } from "@/components/MediaPreview";
 import { PlatformIcon } from "@/components/PlatformIcon";
 import { Badge } from "@/components/ui/badge";
 import { useLocale } from "@/lib/locale";
 import { PLATFORM_NAMES } from "@/lib/platforms";
+import { cn } from "@/lib/utils";
 
 /** The parts of a Content Set (schema 1) this page shows; the server validates the whole. */
 type Media = { location: string; media_type: string; duration_seconds?: number | null };
@@ -41,6 +43,18 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/** A thumbnail too small for a player's controls: pressing it opens the video larger. */
+function Clip({ name, url, className }: { name: string; url: string; className: string }) {
+  return (
+    <div className="group relative shrink-0">
+      <MediaPreview kind="video" name={name} url={url} className={cn("rounded-md bg-well", className)} />
+      <span aria-hidden="true" className="pointer-events-none absolute inset-0 m-auto grid size-8 place-items-center rounded-full bg-bg/80 text-ink group-has-[[role=img]]:hidden">
+        <Play className="size-3.5" />
+      </span>
+    </div>
+  );
+}
+
 export function RunResults({
   set,
   workflowId,
@@ -67,7 +81,7 @@ export function RunResults({
       <Section title={t("results.main")}>
         <div className="flex items-center gap-4">
           {main.video ? (
-            <video src={url(main.video)} preload="metadata" muted controls className="h-28 w-20 shrink-0 rounded-md bg-well object-cover" />
+            <Clip name={main.title ?? `@${main.owner_handle}`} url={url(main.video)} className="h-28 w-20 pointer-coarse:h-28 pointer-coarse:w-20" />
           ) : still ? (
             <img src={url(still)} alt="" className="h-28 w-20 shrink-0 rounded-md bg-well object-cover object-top" />
           ) : null}
@@ -118,8 +132,8 @@ export function RunResults({
           <div className="flex flex-wrap gap-3">
             {set.footage.map((clip) => (
               <div key={clip.video.location} className="relative">
-                <video src={url(clip.video)} preload="metadata" muted controls className="size-28 rounded-md bg-well object-cover" aria-label={`@${clip.owner_handle}`} />
-                <span className="absolute bottom-1.5 left-1.5 grid size-6 place-items-center rounded-full bg-bg/80 text-ink">
+                <Clip name={`@${clip.owner_handle}`} url={url(clip.video)} className="size-28 pointer-coarse:size-28" />
+                <span className="pointer-events-none absolute bottom-1.5 left-1.5 grid size-6 place-items-center rounded-full bg-bg/80 text-ink">
                   <PlatformIcon platform={clip.platform} label className="size-3.5" />
                 </span>
               </div>

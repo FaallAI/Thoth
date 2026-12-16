@@ -1,6 +1,6 @@
 // Run detail (DESIGN §8.3-8.6): live progress, the approval card, failure and results.
 import { afterEach, expect, mock, test } from "bun:test";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 
@@ -230,6 +230,11 @@ test("a finished run shows its results from the content set, and its log on dema
   expect(screen.getAllByText("Not captured")).toHaveLength(2);
   expect(screen.getByAltText("Post").getAttribute("src")).toBe("/media/wf_1/reports/wf_1/cards/post.png");
   expect(screen.getByText("Show activity (1 steps)")).toBeDefined();
+  // A clip is a picture to press: the browser's own controls do not fit a thumbnail (live audit 2026-12-16).
+  expect(document.querySelectorAll("video[controls]")).toHaveLength(0);
+  fireEvent.click(screen.getByRole("button", { name: "Preview @a" }));
+  expect((await screen.findByRole("dialog")).querySelector("video[controls]")?.getAttribute("src")).toBe("/media/wf_1/reports/wf_1/footage/1.mp4");
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
   expect(screen.getByRole("button", { name: "Download content set" })).toBeDefined();
 });
 
