@@ -440,6 +440,7 @@ Studio turns a Content Set, or later an auto-draft, into a video.
 **Editor layout (2026-12-16):**
 - **Header, two bars:** the document (back, title, save state, undo, style, narration, menu, main action), then the jobs and the Story or Timeline switch. Below 1024 px each bar is 52 px high.
 - **Side panels are tabs:** Materials and Script on the left; Inspector and Assist on the right; Draft assets and Library in Timeline. Both sides fold at every desktop width.
+- **The Timeline Inspector is one grid:** a label column, then one or two fields that belong together, in sections that fold (`InspectorFields.tsx`). With nothing selected it sums up the draft.
 - **One copper action per job:** Request review in Edit, the decision in Review, the render in Render.
 - **Escape** closes an open header menu and gives the focus back to its button.
 - `features/studio/studio.css` is the only Studio stylesheet. It is keyed on classes, never on a visible label, so it works in both languages.

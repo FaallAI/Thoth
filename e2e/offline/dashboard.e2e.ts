@@ -392,3 +392,49 @@ test('the Timeline asset lists look alike, fit their column and preview from the
   expect(await browser.evaluate(overflow)).toBeLessThanOrEqual(0);
   expect(await browser.evaluate(errors)).toEqual([]);
 });
+
+test('the Timeline inspector lines up, stays in its panel and folds from the keyboard', async ({ app, browser }) => {
+  await app.open('/studio/demo/desk');
+  const press = (names: string[], last = false) => browser.evaluate(([labels, end]) => {
+    const found = Array.from(document.querySelectorAll<HTMLElement>('button, [role="tab"], [role="radio"]')).filter((node) => node.offsetParent && (labels as string[]).includes(node.textContent!.trim()));
+    (end ? found.at(-1) : found[0])?.click();
+    return found.length > 0;
+  }, [names, last] as const);
+  await expect.poll(() => press(['Timeline'])).toBe(true);
+  const phone = await browser.evaluate(() => innerWidth < 1024);
+  // Below 1024 the editor shows one pane at a time, and the Timeline is one of them.
+  if (phone) {
+    await expect.poll(() => press(['Assets', 'Aset'])).toBe(true);
+    await press(['Timeline'], true);
+  }
+  // The clip that carries every kind of field: a crop, a place, moves and a mark.
+  const clip = '#timeline-clip-clip_footage_001';
+  await expect.poll(() => browser.evaluate((value) => Boolean(document.querySelector<HTMLElement>(value)?.offsetParent), clip)).toBe(true);
+  await browser.evaluate((value) => document.querySelector<HTMLElement>(value)!.click(), clip);
+  if (phone) expect(await press(['Inspector', 'Inspektor'], true)).toBe(true);
+  const panel = '#studio-region-inspector aside';
+  const fields = () => browser.evaluate((value) => {
+    const aside = document.querySelector(value)!.getBoundingClientRect();
+    const boxes = Array.from(document.querySelectorAll<HTMLElement>(value + ' details :is(input, select, button)')).filter((node) => node.offsetParent);
+    return {
+      many: boxes.length > 25,
+      out: boxes.filter((node) => node.getBoundingClientRect().left < aside.left || node.getBoundingClientRect().right > aside.right).length,
+      cut: boxes.filter((node) => node.matches('input[type="text"], input[type="number"]') && node.scrollWidth > node.clientWidth + 1).length,
+      // A finger needs 44 px, so below 1024 every field is as tall as the buttons beside it.
+      short: innerWidth < 1024 ? boxes.filter((node) => (node.closest('label') ?? node).getBoundingClientRect().height < 43 && !node.matches('[type="range"]')).length : 0,
+    };
+  }, panel);
+  await expect.poll(fields).toEqual({ many: true, out: 0, cut: 0, short: 0 });
+  const first = panel + ' details';
+  const open = () => browser.evaluate((value) => document.querySelector<HTMLDetailsElement>(value)!.open, first);
+  expect(await open()).toBe(true);
+  await browser.evaluate((value) => document.querySelector<HTMLElement>(value + ' > summary')!.focus(), first);
+  await browser.keyboard.press('Enter');
+  await expect.poll(open).toBe(false);
+  await browser.keyboard.press('Enter');
+  await expect.poll(open).toBe(true);
+  await browser.evaluate(settle);
+  await app.screenshot('timeline-inspector');
+  expect(await browser.evaluate(overflow)).toBeLessThanOrEqual(0);
+  expect(await browser.evaluate(errors)).toEqual([]);
+});

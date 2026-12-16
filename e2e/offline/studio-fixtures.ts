@@ -30,7 +30,9 @@ const video = (id: string, track: string, from: number, length: number, asset_id
 const clips = [
   video('clip_main_000', 'track_main_video', 0, 210, 'asset_main', 'main', { scene_id: 'scene_main', hold_after_source: true }),
   video('clip_footage_000', 'track_main_video', 210, 60, 'asset_footage_1', 'footage', { scene_id: 'scene_footage' }),
-  video('clip_footage_001', 'track_main_video', 270, 60, 'asset_footage_2', 'footage', { scene_id: 'scene_footage' }),
+  video('clip_footage_001', 'track_main_video', 270, 60, 'asset_footage_2', 'footage', { scene_id: 'scene_footage', dim: .2, crop: { left: .1, top: 0, width: .85, height: 1 }, position: { x: .05, y: 0, scale: 1.1 },
+    moves: [{ frame: 0, scale: 1, x: 0, y: 0, ease: 'linear' }, { frame: 59, scale: 1.12, x: 0, y: 0, ease: 'linear' }],
+    emphasis: { highlight: false, arrow: false, marks: [{ kind: 'box', x: .35, y: .35, w: .3, h: .3, side: 'top', from_frame: 0, to_frame: 60, color: 'accent' }] } }),
   video('clip_post_card_000', 'track_b_roll', 90, 60, 'asset_card', 'post_card', { scene_id: 'scene_main', fit: 'contain' }),
   video('clip_comment_card_000', 'track_b_roll', 150, 60, 'asset_comment', 'comment_card', { scene_id: 'scene_main', fit: 'contain', locked: true }),
   clip('clip_hook', 'text', 'track_text', 0, 90, { source_role: 'hook', heading: 'The harbor opens again', body: 'Two ferries, one new pier', style_slot: 'title_top' }),

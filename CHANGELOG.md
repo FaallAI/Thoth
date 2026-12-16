@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-12-16 - Rebuild the Timeline inspector
+
+- The operator found the Timeline's Inspector empty without a selection and untidy with one: every field sat on a line of its own. Fields now share one grid with their partner (start and end as time and frame, X and Y, the crop's sides, fade in and out), with the unit inside the field. Sections fold away. Moves and marks are icon buttons in pairs.
+- Hidden and Locked moved to the panel's head as icon switches (still checkboxes by role); a track has Muted there too. Reset shows only when there is something to reset. Sliders show their value. A refused value's message stays in view while the panel scrolls.
+- New states: with nothing selected the panel sums up the draft (length, frame size, clips, issues); a locked clip or track says why its fields are closed.
+- Caption cues read as a list with their time in the video, not frame numbers in one cut-off field. The Audio section that only said a clip has no sound is gone.
+- Tests changed for this: the read-only overlay and caption fields, the Timing section's times, and the no-sound section. No operation, range or API call changed.
+- Verified: 2,247 dashboard tests, `tsc -b`, oxlint with 0 errors, the app and preview frame build, and 216 of 216 offline browser tests. The live and write e2e suites were not run.
+- Next steps: the operator looks at the panel. Push, pull request, merge, deploy and the live audit each need their own approval.
+
 ## 2026-12-16 - Rebuild the Timeline's two asset lists
 
 - The operator found Draft assets and Library in the Timeline lacking. Stage 3b had recoloured them without redesigning them. Both now share one toolbar (search, one action, the kind filter in one row) that stays in view, and one 52 px row, so about five assets show where two did. The column opens at 18 rem instead of 14.

@@ -1,7 +1,7 @@
 /// <reference types="bun-types" />
 
 import { afterEach, expect, test } from "bun:test";
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 
 import { render } from "@/test-render";
 
@@ -190,6 +190,7 @@ test("reports an audio clip's volume and fades for the current selection", () =>
 
 test("reports persisted overlay and caption fields as read-only values", () => {
   const document = typedTimelineDocument();
+  document.clips!.find((clip) => clip.clip_id === "clip_caption")!.from_frame = 60;
   const view = render(
     <TimelineInspector
       document={document}
@@ -199,11 +200,10 @@ test("reports persisted overlay and caption fields as read-only values", () => {
     />,
   );
 
-  const preset = screen.getByLabelText("Overlay preset") as HTMLInputElement;
-  expect(preset.value).toBe("lower_third");
-  expect(preset.disabled).toBe(true);
-  expect((screen.getByLabelText("Overlay text") as HTMLInputElement).value).toBe("Headline");
-  expect((screen.getByLabelText("Overlay accent") as HTMLInputElement).value).toBe("accent_primary");
+  const value = (term: string) => screen.getByText(term).nextElementSibling!.textContent;
+  expect(value("Overlay preset")).toBe("lower_third");
+  expect(value("Overlay text")).toBe("Headline");
+  expect(value("Overlay accent")).toBe("accent_primary");
 
   view.rerender(
     <TimelineInspector
@@ -214,10 +214,10 @@ test("reports persisted overlay and caption fields as read-only values", () => {
     />,
   );
 
-  expect((screen.getByLabelText("Caption style") as HTMLInputElement).value).toBe("caption_default");
-  expect((screen.getByLabelText("Caption cues") as HTMLInputElement).value).toBe(
-    "0–30 First cue · 30–90 Second cue",
-  );
+  expect(value("Caption style")).toBe("caption_default");
+  // One line per cue, at its time in the video (a cue counts from its clip), not frame numbers in one cut-off field.
+  const cues = within(screen.getByRole("list", { name: "Caption cues" })).getAllByRole("listitem");
+  expect(cues.map((cue) => cue.textContent)).toEqual(["0:02.0First cue", "0:03.0Second cue"]);
 });
 
 
@@ -274,8 +274,9 @@ test("a clip's fields come in timing, transform and clip sections", () => {
   for (const name of ["Timing", "Transform", "Clip"]) {
     expect(screen.getByRole("group", { name })).toBeDefined();
   }
-  expect(screen.getByRole("group", { name: "Timing" }).textContent).toContain("0:03.0");
-  expect(screen.getByRole("group", { name: "Timing" }).textContent).toContain("0:07.0");
+  const timing = within(screen.getByRole("group", { name: "Timing" }));
+  expect((timing.getByLabelText("Start time") as HTMLInputElement).value).toBe("0:03.0");
+  expect((timing.getByLabelText("End time") as HTMLInputElement).value).toBe("0:07.0");
 });
 
 test("position presets place a clip the way Story mode does", () => {
@@ -287,10 +288,9 @@ test("position presets place a clip the way Story mode does", () => {
   );
 });
 
-test("a clip with no sound of its own says where the sound is", () => {
+test("a clip with no sound of its own has no Audio section", () => {
   mount({ clipId: "clip_caption" }, typedTimelineDocument());
-  const audio = screen.getByRole("group", { name: "Audio" });
-  expect(audio.textContent).toContain("This clip has no sound. Select a narration or music clip.");
+  expect(screen.queryByRole("group", { name: "Audio" })).toBeNull();
   expect(screen.queryByLabelText("Volume")).toBeNull();
 });
 
@@ -662,4 +662,48 @@ test("a text clip's heading position offers Card and sends set_text_place", () =
   expect([...place.options].map((option) => option.textContent)).toEqual(["Top", "Middle", "Lower third", "Card"]);
   fireEvent.change(place, { target: { value: "card" } });
   expect(payload(operations[0]!)).toEqual({ kind: "set_text_place", operation_id: "op", clip_id: "clip_001", style_slot: "card" });
+});
+
+// Operator, 2026-12-16: the panel read as one long pile of fields, and as nothing with no selection.
+test("with nothing selected the panel sums up the draft", () => {
+  mount({});
+  const draft = screen.getByRole("group", { name: "This draft" });
+  const value = (term: string) => within(draft).getByText(term).nextElementSibling!.textContent;
+  const { canvas, clips } = timelineDocument();
+  expect(value("Frame size")).toBe(`${canvas.width} × ${canvas.height} · ${canvas.fps} fps`);
+  expect(value("Clips")).toBe(String(clips!.length));
+});
+
+test("every section folds away and starts open", () => {
+  mount({ clipId: "clip_main" });
+  for (const name of ["Timing", "Transform", "Effects", "Clip"]) {
+    const section = screen.getByRole("group", { name }) as HTMLDetailsElement;
+    expect(section.tagName).toBe("DETAILS");
+    expect(section.open).toBe(true);
+  }
+});
+
+test("a reset shows only when there is something to reset", () => {
+  mount({ clipId: "clip_main" });
+  expect(screen.queryByRole("button", { name: "Reset crop" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Reset position" })).toBeNull();
+  cleanup();
+  const { operations } = mount({ clipId: "clip_main" }, withMain({ position: { x: 0.1, y: 0, scale: 1 } }));
+  fireEvent.click(screen.getByRole("button", { name: "Reset position" }));
+  expect(payload(operations[0]!)).toMatchObject({ kind: "set_clip_position", position: { x: 0, y: 0, scale: 1 } });
+});
+
+test("a locked clip says why its fields are closed", () => {
+  mount({ clipId: "clip_locked" });
+  expect(screen.getByText("Locked — unlock the clip to edit it")).toBeDefined();
+  cleanup();
+  const document = timelineDocument();
+  document.tracks.find((track) => track.track_id === document.clips!.find((clip) => clip.clip_id === "clip_main")!.track_id)!.locked = true;
+  mount({ clipId: "clip_main" }, document);
+  expect(screen.getByText("The track is locked. Unlock it to edit this clip.")).toBeDefined();
+});
+
+test("a slider says its value", () => {
+  mount({ clipId: "clip_main" }, withMain({ dim: 0.4 }));
+  expect(screen.getByRole("group", { name: "Effects" }).textContent).toContain("40%");
 });
