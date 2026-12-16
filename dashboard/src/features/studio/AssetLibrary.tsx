@@ -1,12 +1,17 @@
-import { PlainButton, PlainInput } from "@/components/ui/plain";
+import { LoaderCircle, Upload } from "lucide-react";
+
+import { Skeleton } from "@/components/Feedback";
+import { MediaPreview } from "@/components/MediaPreview";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { PlainInput } from "@/components/ui/plain";
 import { useLocale } from "@/lib/locale";
 import { useEffect, useRef, useState, type RefObject } from "react";
 
 import type { ControlPlaneClient, EditorAsset } from "@/api/control-plane";
 import type { MessageKey } from "@/lib/i18n";
 
+import { AssetRow, AssetTools } from "./AssetList";
 import { failure } from "./StudioImportGate";
-import { Thumbnail } from "./story/MaterialsPanel";
 import { numberRepeats, type AssetKind } from "./studio_labels";
 import { ASSET_DRAG_TYPE } from "./timeline_domain";
 
@@ -46,9 +51,6 @@ function mergeById(current: EditorAsset[], page: EditorAsset[]): EditorAsset[] {
   for (const asset of page) merged.set(asset.asset_id, asset);
   return [...merged.values()];
 }
-
-const action =
-  "rounded-md border border-hairline px-2 py-0.5 text-xs transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40";
 
 export function AssetLibrary({
   client,
@@ -118,16 +120,14 @@ export function AssetLibrary({
       .finally(() => setUploading(false));
   };
 
-  const preview = (assetId: string) => {
+  /** A fresh address for one asset; undefined when the document moved on meanwhile. */
+  const preview = async (assetId: string) => {
     const generation = generationRef.current;
-    void client
-      .createEditorPreviewCapability(projectId, assetId)
-      .then((capability) => {
-        if (generation !== generationRef.current) return;
-        // The locator goes straight to the player; it is never rendered or stored.
-        callbacks.current.onPreviewSource(assetId, capability.preview_url);
-      })
-      .catch(() => undefined);
+    const capability = await client.createEditorPreviewCapability(projectId, assetId);
+    if (generation !== generationRef.current) return undefined;
+    // The locator goes straight to the player; it is never rendered as text or stored.
+    callbacks.current.onPreviewSource(assetId, capability.preview_url);
+    return capability.preview_url;
   };
 
   const rows = assets
@@ -149,11 +149,23 @@ export function AssetLibrary({
     .filter((row) => (filter === "all" || row.asset.kind === filter) && (!needle || row.name.toLowerCase().includes(needle)));
 
   return (
-    <section className="studio-assets min-h-0 overflow-auto p-3" aria-label={t("studio.assets.region")}>
-      {upload && onAdd ? (
-        <div className="mb-2 space-y-1">
-          <label className={`${action} inline-block cursor-pointer focus-within:ring-2 focus-within:ring-ring`}>
-            {t("studio.inventory.upload")}
+    <section className="studio-assets flex min-h-0 flex-col" aria-label={t("studio.assets.region")}>
+      <AssetTools
+        search={t("studio.assets.search")}
+        query={query}
+        onQuery={setQuery}
+        filterLabel={t("studio.assets.filter")}
+        filters={FILTERS.map((id) => ({ id, label: t(`studio.assets.filter.${id}`) }))}
+        filter={filter}
+        onFilter={setFilter}
+      >
+        {upload && onAdd ? (
+          <label
+            title={t("studio.inventory.upload")}
+            className={buttonVariants({ variant: "outline", size: "icon", className: "relative shrink-0 cursor-pointer focus-within:outline-2 focus-within:outline-copper pointer-coarse:size-11" })}
+          >
+            {uploading ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Upload aria-hidden="true" />}
+            <span className="sr-only">{t("studio.inventory.upload")}</span>
             <PlainInput
               type="file"
               className="sr-only"
@@ -166,108 +178,64 @@ export function AssetLibrary({
               }}
             />
           </label>
-          {uploadFailure ? (
-            <p role="alert" className="text-xs text-destructive">
-              {t(uploadFailure)}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
-      <div className="mb-2 space-y-1">
-        <PlainInput
-          type="search"
-          aria-label={t("studio.assets.search")}
-          placeholder={t("studio.assets.search")}
-          className="h-8 w-full rounded-lg px-2.5 text-sm"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-        <div role="group" aria-label={t("studio.assets.filter")} className="flex flex-wrap gap-1">
-          {FILTERS.map((value) => (
-            <PlainButton
-              key={value}
-              type="button"
-              className={`${action} ${filter === value ? "bg-raised text-ink" : "text-muted-ink"}`}
-              aria-pressed={filter === value}
-              onClick={() => setFilter(value)}
-            >
-              {t(`studio.assets.filter.${value}`)}
-            </PlainButton>
+        ) : null}
+      </AssetTools>
+      <div className="min-h-0 flex-1 overflow-y-auto p-1">
+        {uploadFailure ? (
+          <p role="alert" className="px-2 py-1.5 text-xs text-status-failed">
+            {t(uploadFailure)}
+          </p>
+        ) : null}
+        <ul className="flex flex-col">
+          {shown.map(({ asset, detail, name }) => (
+            <AssetRow
+              key={asset.asset_id}
+              name={name}
+              detail={detail}
+              used={wanted?.includes(asset.asset_id)}
+              className={onAdd ? "cursor-grab" : undefined}
+              draggable={Boolean(onAdd)}
+              onDragStart={(event) => {
+                event.dataTransfer.setData(ASSET_DRAG_TYPE, asset.asset_id);
+                event.dataTransfer.effectAllowed = "copy";
+              }}
+              preview={
+                <MediaPreview
+                  kind={asset.kind}
+                  name={name}
+                  label={t("studio.assets.previewNamed", { label: name })}
+                  url={previews?.[asset.asset_id]}
+                  load={() => preview(asset.asset_id)}
+                />
+              }
+              addLabel={t("studio.assets.addNamed", { label: name })}
+              onAdd={onAdd && (() => onAdd(asset))}
+            />
           ))}
-        </div>
+        </ul>
+        {loading && assets.length === 0 ? <Skeleton rows={4} className="p-2" /> : null}
+        {/* Search and the filter see the loaded pages only, so an empty result says what was searched. */}
+        {shown.length === 0 && !loading && !failed ? (
+          <p className="px-4 py-6 text-center text-xs text-muted-ink">
+            {rows.length === 0
+              ? t("studio.assets.none")
+              : t(cursor ? "studio.assets.noMatchMore" : "studio.assets.noMatch", { count: String(rows.length) })}
+          </p>
+        ) : null}
+        {failed ? (
+          <div role="alert" className="m-1 flex flex-col items-start gap-2 rounded-lg border border-status-failed/25 bg-status-failed/10 p-3 text-xs text-status-failed">
+            <p>{t("studio.assets.unavailable")}</p>
+            {/* The rows already loaded stay; the retry asks again for the page that failed. */}
+            <Button type="button" variant="outline" size="sm" loading={loading} onClick={() => (assets.length && cursor ? load(cursor) : setAttempt((value) => value + 1))}>
+              {t("studio.assets.retry")}
+            </Button>
+          </div>
+        ) : cursor ? (
+          <Button type="button" variant="ghost" size="sm" className="my-1 w-full text-muted-ink" loading={loading} onClick={() => load(cursor)}>
+            {t("studio.assets.more")}
+          </Button>
+        ) : null}
       </div>
-      {failed ? (
-        <div role="alert" className="space-y-2 text-xs text-destructive">
-          <p>{t("studio.assets.unavailable")}</p>
-          <PlainButton
-            type="button"
-            className={action}
-            onClick={() => setAttempt((value) => value + 1)}
-          >
-            {t("studio.assets.retry")}
-          </PlainButton>
-        </div>
-      ) : (
-        <>
-          <ul className="space-y-2">
-            {shown.map(({ asset, detail, name }) => (
-              <li
-                key={asset.asset_id}
-                className={`flex gap-2 rounded-lg border border-hairline bg-well p-2 text-xs ${onAdd ? "cursor-grab" : ""}`}
-                draggable={Boolean(onAdd)}
-                onDragStart={(event) => {
-                  event.dataTransfer.setData(ASSET_DRAG_TYPE, asset.asset_id);
-                  event.dataTransfer.effectAllowed = "copy";
-                }}
-              >
-                <Thumbnail kind={asset.kind} preview={previews?.[asset.asset_id]} />
-                <div className="min-w-0 flex-1">
-                <span className="block font-medium break-words text-foreground">{name}</span>
-                <span className="block text-muted-foreground">{detail}</span>
-                <div className="mt-1 flex flex-wrap gap-1">
-                  {onAdd ? (
-                    <PlainButton
-                      type="button"
-                      className={`${action} min-h-7`}
-                      aria-label={t("studio.assets.addNamed", { label: name })}
-                      onClick={() => onAdd(asset)}
-                    >
-                      {t("studio.assets.add")}
-                    </PlainButton>
-                  ) : null}
-                  <PlainButton
-                    type="button"
-                    className={`${action} min-h-7`}
-                    aria-label={t("studio.assets.previewNamed", { label: name })}
-                    onClick={() => preview(asset.asset_id)}
-                  >
-                    {t("studio.assets.preview")}
-                  </PlainButton>
-                </div>
-                </div>
-              </li>
-            ))}
-          </ul>
-          {/* Search and the filter see the loaded pages only, so an empty result says what was searched. */}
-          {shown.length === 0 && !loading ? (
-            <p className="text-xs text-muted-foreground">
-              {rows.length === 0
-                ? t("studio.assets.none")
-                : t(cursor ? "studio.assets.noMatchMore" : "studio.assets.noMatch", { count: String(rows.length) })}
-            </p>
-          ) : null}
-          {cursor ? (
-            <PlainButton
-              type="button"
-              className={`${action} mt-2`}
-              disabled={loading}
-              onClick={() => load(cursor)}
-            >
-              {t("studio.assets.more")}
-            </PlainButton>
-          ) : null}
-        </>
-      )}
     </section>
   );
 }

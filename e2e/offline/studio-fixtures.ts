@@ -5,7 +5,12 @@ const ASSETS = resolve(import.meta.dir, '../../packages/remotion-composition/pro
 const MEDIA: Record<string, [file: string, type: string]> = {
   asset_main: ['video.mp4', 'video/mp4'], asset_footage_1: ['landscape.mp4', 'video/mp4'], asset_footage_2: ['video.mp4', 'video/mp4'],
   asset_card: ['image.png', 'image/png'], asset_comment: ['image.png', 'image/png'], asset_voice: ['audio.wav', 'audio/wav'], asset_score: ['audio.wav', 'audio/wav'],
+  asset_spare_video: ['landscape.mp4', 'video/mp4'], asset_spare_image: ['image.png', 'image/png'],
 };
+/** In the project, but in no clip of the draft. */
+const SPARE = ['asset_spare_video', 'asset_spare_image'];
+/** The picture of the library is missing on purpose: its row has to stay. */
+const LIBRARY: Record<string, string> = { whoosh: 'asset_voice', bed: 'asset_score', clip: 'asset_main' };
 const at = '2026-12-10T09:00:00Z';
 const BASE = '/api/v1/projects/demo/';
 const DOC = BASE + 'edit-documents/desk';
@@ -45,7 +50,7 @@ const desk = {
   ],
   tracks: [track('track_main_video', 'main_video', 'Main video', 0), track('track_b_roll', 'b_roll', 'B-roll', 1), track('track_text', 'overlay', 'Text', 2), track('track_caption', 'caption', 'Captions', 3),
     track('track_narration', 'narration', 'Narration', 4), track('track_score', 'music', 'Music', 5, { muted: true })],
-  clips, asset_refs: Object.keys(MEDIA).map((id) => { const { media_type: _, ...rest } = ref(id); return rest; }),
+  clips, asset_refs: Object.keys(MEDIA).filter((id) => !SPARE.includes(id)).map((id) => { const { media_type: _, ...rest } = ref(id); return rest; }),
 };
 
 const item = (item_id: string, role: string, media_kind: string, disposition: string, more = {}) => ({ item_id, role, order: 0, label: item_id, platform: 'youtube', media_kind, scene_id: null, reason: null, disposition, ...more });
@@ -104,7 +109,8 @@ export function studioResponse(method: string, path: string, state: string | nul
     if (path === '/api/v1/styles/harness/estimate') return json({ estimate_usd: 1.25, default_cap_usd: 5, min_cap_usd: 1, max_cap_usd: 10 });
     return undefined;
   }
-  const media = MEDIA[path.match(/^\/api\/v1\/projects\/demo\/editor-assets\/(\w+)\/preview$/)?.[1] ?? ''];
+  const media = MEDIA[path.match(/^\/api\/v1\/projects\/demo\/editor-assets\/(\w+)\/preview$/)?.[1]
+    ?? LIBRARY[path.match(/^\/api\/v1\/library\/(\w+)\/media$/)?.[1] ?? ''] ?? ''];
   if (media) return new Response(Bun.file(resolve(ASSETS, media[0])), { headers: { 'content-type': media[1] } });
   switch (path) {
     case DOC: return json(desk);

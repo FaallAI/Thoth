@@ -110,6 +110,7 @@ type Props = {
         | "restartNarration"
         | "listLibrary"
         | "addLibraryItemToProject"
+        | "libraryMediaUrl"
         | "listStudioReviewComments"
         | "createStudioReviewComment"
         | "listStudioReviewDecisions"
@@ -157,7 +158,7 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
   const inspectorRegionOpen = inspectorOpen;
   const sceneWidthId = useId();
   const inspectorWidthId = useId();
-  const [sceneBoardWidth, setSceneBoardWidth] = useState(14);
+  const [sceneBoardWidth, setSceneBoardWidth] = useState(18);
   const [inspectorWidth, setInspectorWidth] = useState(20);
   const selectedScene = state.draft.scenes.find((scene) => scene.scene_id === state.selectedSceneId);
   const timeline = isTimelineDocument(state.draft) ? state.draft : undefined;
@@ -1219,9 +1220,9 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
                 </div>
                 {/* The workspace asset library (spec 2026-11-13). */}
                 {client.listLibrary && client.addLibraryItemToProject ? (
-                  <div className="min-h-0 flex-1 overflow-hidden p-3" hidden={assetTab !== "library"}>
+                  <div className="min-h-0 flex-1 overflow-hidden" hidden={assetTab !== "library"}>
                   <LibraryPanel
-                    client={{ listLibrary: client.listLibrary, addLibraryItemToProject: client.addLibraryItemToProject }}
+                    client={{ listLibrary: client.listLibrary, addLibraryItemToProject: client.addLibraryItemToProject, libraryMediaUrl: client.libraryMediaUrl }}
                     projectId={projectId}
                     onAdd={
                       timelineReadOnly

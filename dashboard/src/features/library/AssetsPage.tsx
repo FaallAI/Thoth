@@ -1,7 +1,7 @@
 // The workspace asset library (spec 2026-11-13): SFX, clips, backsound and images every draft of
 // this workspace can use. Many files upload at once; one refused file never stops the others.
-import { AudioLines, ChevronDown, ChevronsUpDown, ChevronUp, EyeOff, Film, ImageIcon, Library, Music, Pause, Play, Search, SearchX, Trash2, Upload as UploadIcon, X, type LucideIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, ChevronsUpDown, ChevronUp, Library, Search, SearchX, Trash2, Upload as UploadIcon, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 
 import {
   controlPlaneClient,
@@ -11,7 +11,7 @@ import {
   type WorkspaceAsset,
 } from "@/api/control-plane";
 import { ConfirmDialog, EmptyState, LoadError, Skeleton } from "@/components/Feedback";
-import { FormDialog } from "@/components/FormDialog";
+import { MediaPreview } from "@/components/MediaPreview";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -21,18 +21,13 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
 
+import { LIBRARY_KINDS, mediaKind, searchable } from "./library";
+
 type LibraryClient = Pick<
   ControlPlaneClient,
   "listLibrary" | "uploadLibraryItem" | "updateLibraryItem" | "deleteLibraryItem" | "libraryMediaUrl"
 >;
 
-const KINDS: { kind: LibraryKind | "all"; label: MessageKey; icon: LucideIcon }[] = [
-  { kind: "all", label: "library.kind.all", icon: Library },
-  { kind: "sfx", label: "library.kind.sfx", icon: AudioLines },
-  { kind: "clip", label: "library.kind.clip", icon: Film },
-  { kind: "backsound", label: "library.kind.backsound", icon: Music },
-  { kind: "image", label: "library.kind.image", icon: ImageIcon },
-];
 const ACCEPT = "audio/mpeg,audio/wav,video/mp4,video/webm,image/png,image/jpeg,image/webp";
 /** Uploads in flight at once. */
 const PARALLEL = 3;
@@ -71,51 +66,6 @@ function kindsFor(asset: WorkspaceAsset): LibraryKind[] {
   if (asset.media_type.startsWith("image/")) return ["image"];
   if (asset.media_type.startsWith("video/")) return ["clip"];
   return (asset.duration_seconds ?? 0) <= 15 ? ["sfx", "backsound"] : ["backsound"];
-}
-
-function searchable(asset: WorkspaceAsset): string {
-  const values = Object.values(asset.labels ?? {}).flatMap((value) => (Array.isArray(value) ? value : [value]));
-  return [asset.name, ...values.filter((value) => typeof value === "string")].join(" ").toLowerCase();
-}
-
-/** The small square before a name: sound plays in place, a clip or a picture opens larger. */
-function Preview({ asset, url }: { asset: WorkspaceAsset; url: string }) {
-  const { t } = useLocale();
-  const [failedUrl, setFailedUrl] = useState<string>();
-  const [playing, setPlaying] = useState(false);
-  const [open, setOpen] = useState(false);
-  const audio = useRef<HTMLAudioElement>(null);
-  const onError = () => { setPlaying(false); setFailedUrl(url); };
-  const name = { name: asset.name };
-  const tile = "grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-hairline bg-raised text-ink transition-colors hover:border-input focus-visible:outline-2 focus-visible:outline-copper pointer-coarse:size-11 [&_svg]:size-4";
-  if (failedUrl === url) {
-    return <span role="img" aria-label={t("library.previewUnavailable")} title={t("library.previewUnavailable")} className={`${tile} text-muted-ink hover:border-hairline`}><EyeOff aria-hidden="true" /></span>;
-  }
-  if (asset.kind === "sfx" || asset.kind === "backsound") {
-    return (
-      <>
-        <PlainButton type="button" className={tile} aria-label={t(playing ? "library.pause" : "library.play", name)}
-          onClick={() => (playing ? audio.current?.pause() : void audio.current?.play().catch(onError))}>
-          {playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
-        </PlainButton>
-        <audio ref={audio} src={url} preload="none" onError={onError} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
-      </>
-    );
-  }
-  return (
-    <>
-      <PlainButton type="button" className={tile} aria-label={t("library.preview", name)} onClick={() => setOpen(true)}>
-        {asset.kind === "image"
-          ? <img src={url} alt="" loading="lazy" onError={onError} className="size-full object-cover" />
-          : <video src={url} muted preload="metadata" onError={onError} className="size-full object-cover" />}
-      </PlainButton>
-      <FormDialog open={open} onOpenChange={setOpen} title={asset.name}>
-        {asset.kind === "image"
-          ? <img src={url} alt={asset.name} className="max-h-[70dvh] w-full rounded-lg bg-well object-contain" />
-          : <video src={url} controls className="max-h-[70dvh] w-full rounded-lg bg-well" />}
-      </FormDialog>
-    </>
-  );
 }
 
 function Row({
@@ -158,7 +108,7 @@ function Row({
           className="size-4 accent-[var(--copper)]"
         />
       </label>
-      <Preview asset={asset} url={client.libraryMediaUrl(asset.asset_id)} />
+      <MediaPreview kind={mediaKind(asset.kind)} name={asset.name} url={client.libraryMediaUrl(asset.asset_id)} />
       <div className="flex min-w-0 flex-col">
         <Input
           aria-label={t("library.name", { name: asset.name })}
@@ -190,7 +140,7 @@ function Row({
         disabled={kinds.length < 2}
         onChange={(event) => save({ kind: event.target.value as LibraryKind })}
       >
-        {KINDS.filter((entry) => kinds.includes(entry.kind as LibraryKind)).map((entry) => (
+        {LIBRARY_KINDS.filter((entry) => kinds.includes(entry.kind as LibraryKind)).map((entry) => (
           <option key={entry.kind} value={entry.kind}>
             {t(entry.label)}
           </option>
@@ -298,7 +248,7 @@ export function AssetsPage({ client = controlPlaneClient }: { client?: LibraryCl
             value={kind}
             onValueChange={(value) => setKind(value)}
             className="bg-transparent p-0 *:min-h-8 *:gap-2 lg:w-full lg:flex-col lg:*:w-full lg:*:justify-start [&_svg]:size-4"
-            items={KINDS.map(({ kind: value, label, icon: Icon }) => ({
+            items={LIBRARY_KINDS.map(({ kind: value, label, icon: Icon }) => ({
               value,
               label: <><Icon aria-hidden="true" />{t(label)}<span aria-hidden="true" className="text-xs text-muted-ink tabular-nums lg:ml-auto">{value === "all" ? items.length : items.filter((asset) => asset.kind === value).length}</span></>,
             }))}

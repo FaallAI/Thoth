@@ -359,3 +359,36 @@ test('the editor reflows to 320 pixels without a sideways scroll', async ({ app,
   await expect.poll(() => browser.evaluate(() => document.querySelectorAll('.studio-canvas').length)).toBe(1);
   expect(await browser.evaluate(overflow)).toBeLessThanOrEqual(0);
 });
+
+test('the Timeline asset lists look alike, fit their column and preview from the keyboard', async ({ app, browser }) => {
+  await app.open('/studio/demo/desk');
+  const press = (names: string[]) => browser.evaluate((labels) => {
+    const found = Array.from(document.querySelectorAll<HTMLElement>('button, [role="tab"]')).find((node) => node.offsetParent && labels.includes(node.textContent!.trim()));
+    found?.click();
+    return Boolean(found);
+  }, names);
+  await expect.poll(() => press(['Timeline'])).toBe(true);
+  if (await browser.evaluate(() => innerWidth < 1024)) await expect.poll(() => press(['Assets', 'Aset'])).toBe(true);
+  // Rows, rows past the column's edge, and rows without a preview square, in the list on screen.
+  const list = () => browser.evaluate(() => {
+    const column = document.querySelector('[data-asset-column]')!.getBoundingClientRect();
+    const rows = Array.from(document.querySelectorAll<HTMLElement>('[data-asset-column] li')).filter((row) => row.offsetParent);
+    return {
+      rows: rows.length,
+      wide: rows.filter((row) => row.scrollWidth > row.clientWidth || row.getBoundingClientRect().right > column.right + 1).length,
+      bare: rows.filter((row) => !row.querySelector(':is(button, [role="img"]) :is(svg, img, video)')).length,
+    };
+  });
+  await expect.poll(async () => (await list()).rows).toBe(9);
+  expect(await list()).toEqual({ rows: 9, wide: 0, bare: 0 });
+  await browser.evaluate(() => document.querySelector<HTMLElement>('.studio-assets li button')!.focus());
+  await browser.keyboard.press('Enter');
+  await expect.poll(() => browser.evaluate(() => document.querySelectorAll('[role="dialog"] video[controls]').length)).toBe(1);
+  await browser.keyboard.press('Escape');
+  await expect.poll(() => browser.evaluate(() => document.querySelectorAll('[role="dialog"]').length)).toBe(0);
+  await expect.poll(() => browser.evaluate(() => Boolean(document.activeElement?.matches('.studio-assets li button')))).toBe(true);
+  expect(await press(['Library', 'Pustaka'])).toBe(true);
+  await expect.poll(list).toEqual({ rows: 4, wide: 0, bare: 0 });
+  expect(await browser.evaluate(overflow)).toBeLessThanOrEqual(0);
+  expect(await browser.evaluate(errors)).toEqual([]);
+});

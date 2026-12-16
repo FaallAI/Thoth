@@ -401,3 +401,28 @@ test("a search with no match when everything is loaded says so plainly", async (
   expect(screen.getByText("No match among the 2 assets loaded.")).toBeDefined();
   expect(screen.queryByText("No ready assets yet")).toBeNull();
 });
+
+// Operator, 2026-12-16: the Timeline's two asset lists were cramped and did not look alike.
+test("a row says when the draft already uses its asset", async () => {
+  mountWanted(mock(async () => page({ assets: [asset(), asset({ asset_id: "asset_spare" })], next_cursor: null })), { wanted: ["asset_video"] });
+  const used = (await screen.findByText("asset_video")).closest("li")!;
+  expect(used.textContent).toContain("In use");
+  expect(screen.getByText("asset_spare").closest("li")!.textContent).not.toContain("In use");
+});
+
+test("previewing a video opens it larger, from a fresh capability", async () => {
+  const { createEditorPreviewCapability } = mount(mock(async () => page({ next_cursor: null })));
+  fireEvent.click(await screen.findByRole("button", { name: "Preview asset_video" }));
+  const dialog = await screen.findByRole("dialog", { name: "asset_video" });
+  expect(dialog.querySelector("video")?.getAttribute("src")).toContain("/preview");
+  expect(createEditorPreviewCapability).toHaveBeenCalledTimes(1);
+});
+
+test("the list shows loading rows until the first page is in", async () => {
+  let release: (value: EditorAssetPage) => void = () => {};
+  mount(mock(() => new Promise<EditorAssetPage>((resolve) => { release = resolve; })));
+  expect(screen.getByRole("status", { name: /Loading/ })).toBeDefined();
+  release(page({ next_cursor: null }));
+  expect(await screen.findByText("asset_video")).toBeDefined();
+  expect(screen.queryByRole("status", { name: /Loading/ })).toBeNull();
+});

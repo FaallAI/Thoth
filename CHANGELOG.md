@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this changelog.
 
+## 2026-12-16 - Rebuild the Timeline's two asset lists
+
+- The operator found Draft assets and Library in the Timeline lacking. Stage 3b had recoloured them without redesigning them. Both now share one toolbar (search, one action, the kind filter in one row) that stays in view, and one 52 px row, so about five assets show where two did. The column opens at 18 rem instead of 14.
+- A row's square plays a sound or opens a picture or a clip larger, in both tabs and on the Assets page, from one shared `MediaPreview`. Before, Preview in Draft assets only filled the small square, and Library had no preview.
+- Draft assets mark what the draft already uses. Library gained search by name and label, and a link that opens the Assets page in a new tab.
+- Fixed: a library that failed to load looked empty; a second press while an item was being copied added it twice; a failed "Load more" hid the rows already loaded; both lists showed nothing while loading.
+- Verified: 2,241 dashboard tests, `tsc -b`, oxlint with 0 errors, the app and preview frame build, and 208 of 208 offline browser tests. Not checked against the live API's own media.
+- Next steps: the operator looks at both tabs. Push, pull request, merge, deploy and the live audit each need their own approval.
+
 ## 2026-12-16 - Redesign the Studio editor and finish the visual parity check (Stages 3b and 4)
 
 - The operator asked for the Studio editor and the style workshop to be redesigned too, and for the pages to sit closer to the Visual Parity blocks. Both are done; the design is in §13 of the visual parity spec.
