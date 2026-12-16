@@ -1,6 +1,7 @@
 // The workshop's chat column: ask a model for a style, see what it costs, confirm, and follow the
 // run. Event text is model-written: always rendered as text.
-import { useEffect, useState } from "react";
+import { Calculator, Contrast, MoveDiagonal, PanelTop, Type } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 import { TemplatesRequestError, type HarnessEstimate, type HarnessModel, type StyleHarnessRun, type TemplatesClient } from "@/api/templates-skills";
 import { Note } from "@/components/Note";
@@ -9,12 +10,20 @@ import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, NativeSelect } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
 import { cn } from "@/lib/utils";
 
+import { PromptComposer, PromptExamples, PromptSetting } from "./PromptComposer";
+
 const PROMPT_LIMIT = 4_000;
+/** One for each part a model can write: captions, heading, transition and background. */
+const EXAMPLES = [
+  { id: "captions", icon: <Type /> },
+  { id: "heading", icon: <PanelTop /> },
+  { id: "transition", icon: <MoveDiagonal /> },
+  { id: "background", icon: <Contrast /> },
+] as const;
 const ERRORS: Record<string, MessageKey> = {
   style_harness_not_configured: "workshop.error.notConfigured",
   style_harness_unpriced: "workshop.error.unpriced",
@@ -65,6 +74,7 @@ export function WorkshopChat({ client, canWrite, templateId, run, onRun }: Props
   const [changed, setChanged] = useState(false);
   const [error, setError] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
+  const composer = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     if (!canWrite) return;
@@ -84,7 +94,12 @@ export function WorkshopChat({ client, canWrite, templateId, run, onRun }: Props
   const capOk = estimate !== null && capValue >= estimate.min_cap_usd && capValue <= estimate.max_cap_usd;
   const reset = () => (setEstimate(null), setChanged(false), setError(null));
 
+  const ready = !busy && prompt.trim() !== "" && modelId !== "";
+  const write = (value: string) => (setPrompt(value), reset());
+  const examples = EXAMPLES.map(({ id, icon }) => ({ id, icon, title: t(`workshop.example.${id}`), text: t(`workshop.example.${id}.prompt`) }));
+
   async function ask() {
+    if (!ready) return;
     setBusy(true);
     reset();
     try {
@@ -124,23 +139,32 @@ export function WorkshopChat({ client, canWrite, templateId, run, onRun }: Props
       {!canWrite && <Note>{t("workshop.readOnly")}</Note>}
       {canWrite && !running && (
         <Panel title={t("workshop.brief")}>
-          <form className="flex flex-col gap-4 p-4 text-sm text-ink" onSubmit={(event) => { event.preventDefault(); void ask(); }}>
-            <Field label={t("workshop.prompt")}>
-              <Textarea className="min-h-32" maxLength={PROMPT_LIMIT} value={prompt} onChange={(event) => (setPrompt(event.target.value), reset())} />
-            </Field>
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              {models.length > 1 && (
-                <Field label={t("workshop.model")} className="w-full sm:w-56">
-                  <NativeSelect value={modelKey} onChange={(event) => (setModelKey(event.target.value), reset())}>
-                    {models.map((model) => (
-                      <option key={`${model.provider_id}\n${model.model_id}`} value={`${model.provider_id}\n${model.model_id}`}>{model.label}</option>
-                    ))}
-                  </NativeSelect>
-                </Field>
-              )}
-              <Button type="submit" variant={estimate ? "outline" : "default"} className="sm:ml-auto" disabled={busy || !prompt.trim() || !modelId}>{t("workshop.estimate")}</Button>
+          <form className="flex flex-col gap-5 p-4 text-sm text-ink" onSubmit={(event) => { event.preventDefault(); void ask(); }}>
+            {!run && <PromptExamples examples={examples} prompt={prompt} limit={PROMPT_LIMIT} onPick={(text) => { write(text); composer.current?.focus(); }} />}
+            <div className="flex flex-col gap-2">
+              {problem}
+              <PromptComposer
+                ref={composer}
+                label={t("workshop.prompt")}
+                placeholder={t("workshop.placeholder")}
+                limit={PROMPT_LIMIT}
+                value={prompt}
+                onChange={write}
+                onSend={() => void ask()}
+                sendHint={t("workshop.send")}
+                readOnly={busy}
+                settings={models.length > 1 && (
+                  <PromptSetting label={t("workshop.model")}>
+                    <NativeSelect className="flex-1" aria-label={t("workshop.model")} value={modelKey} onChange={(event) => (setModelKey(event.target.value), reset())}>
+                      {models.map((model) => (
+                        <option key={`${model.provider_id}\n${model.model_id}`} value={`${model.provider_id}\n${model.model_id}`}>{model.label}</option>
+                      ))}
+                    </NativeSelect>
+                  </PromptSetting>
+                )}
+                action={<Button type="submit" variant={estimate ? "outline" : "default"} icon={<Calculator aria-hidden="true" />} disabled={!ready}>{t("workshop.estimate")}</Button>}
+              />
             </div>
-            {problem}
           </form>
           {estimate && (
             <div className="flex flex-col gap-3 border-t border-hairline bg-raised/50 p-4 text-sm text-ink">

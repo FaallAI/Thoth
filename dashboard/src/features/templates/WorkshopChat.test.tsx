@@ -32,7 +32,7 @@ async function open(client = api(), props: Record<string, unknown> = {}) {
 }
 
 const type = (value: string) => fireEvent.change(screen.getByLabelText("What should the style look like?"), { target: { value } });
-const press = async (name: string) => { await act(async () => { fireEvent.click(screen.getByRole("button", { name })); }); };
+const press = async (name: string | RegExp) => { await act(async () => { fireEvent.click(screen.getByRole("button", { name })); }); };
 
 test("estimate, then Continue, starts a run with the confirmed estimate and cap", async () => {
   const { client, onRun } = await open();
@@ -123,6 +123,38 @@ test("a read-scope user sees no prompt box and no cancel", async () => {
   expect(screen.queryByLabelText("What should the style look like?")).toBeNull();
   expect(screen.queryByRole("button", { name: "Cancel run" })).toBeNull();
   expect(screen.getByText("Spent $0.40 of $5.00")).toBeTruthy();
+});
+
+test("an example fills the box without asking the server, and the person's own words stay above it", async () => {
+  const { client } = await open();
+  const box = screen.getByLabelText("What should the style look like?") as HTMLTextAreaElement;
+  await press(/^Pop captions/);
+  const first = box.value;
+  expect(first).toContain("word by word");
+  await press(/^Clean wipe/);
+  expect(box.value).not.toContain(first);
+  type("make it loud");
+  await press(/^Pop captions/);
+  expect(box.value).toBe(`make it loud\n\n${first}`);
+  expect(client.harnessEstimate).not.toHaveBeenCalled();
+});
+
+test("Ctrl+Enter estimates and never starts a run", async () => {
+  const { client } = await open();
+  const box = screen.getByLabelText("What should the style look like?");
+  fireEvent.keyDown(box, { key: "Enter", ctrlKey: true });
+  expect(client.harnessEstimate).not.toHaveBeenCalled();
+  type("make it loud");
+  await act(async () => { fireEvent.keyDown(box, { key: "Enter", ctrlKey: true }); });
+  await act(async () => { fireEvent.keyDown(box, { key: "Enter", ctrlKey: true }); });
+  expect(client.harnessEstimate).toHaveBeenCalledTimes(2);
+  expect(client.startHarnessRun).not.toHaveBeenCalled();
+});
+
+test("the examples leave once the style has a run", async () => {
+  await open(api(), { run: harnessRun({ status: "finished" }) });
+  expect(screen.getByLabelText("What should the style look like?")).toBeTruthy();
+  expect(screen.queryByText("Start with an example")).toBeNull();
 });
 
 test("the prompt is capped at 4000 characters", async () => {
