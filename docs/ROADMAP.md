@@ -1,16 +1,17 @@
-# Roadmap and Priorities
+# Adrie roadmap and priorities
 
 This file is the single list of work that is not done yet, in the order it should be done. The
 migration stages keep their detail in
 [python-scout-migration-roadmap.md](python-scout-migration-roadmap.md); finished work is recorded
 in `CHANGELOG.md`. Update this file when an item finishes or the operator changes an order.
 
-As of 2026-10-19. Nothing is in flight: every PR through #29 is merged, and the stack runs
-`master` at `08df791` from `ghcr.io/faallai/*`. The repository lives at `FaallAI/Thoth`.
+The dated snapshots below describe earlier releases. For current setup and
+deployment instructions, use the [documentation index](README.md). See the
+[changelog](../CHANGELOG.md) for the transition to [EpitomicLabs/Adrie](https://github.com/EpitomicLabs/Adrie).
 
 ## Status as of 2026-10-31
 
-The stack runs `master` at `716b580` (PR #97). This section maps the items below to what has
+At that date the stack ran `master` at `716b580` (PR #97). This section maps the items below to what has
 shipped since 2026-10-19; the items themselves keep their original wording and order.
 
 | Item | Status on 2026-10-31 |

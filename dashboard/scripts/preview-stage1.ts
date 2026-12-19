@@ -81,7 +81,7 @@ async function backend(request: Request, url: URL) {
     for (const [key, value] of Object.entries(dashboardHeaders)) responseHeaders.set(key, value);
     return new Response(response.body, { status: response.status, headers: responseHeaders });
   } catch {
-    return new Response("The local Thoth gateway is unavailable.", { status: 502, headers: dashboardHeaders });
+    return new Response("The local Adrie gateway is unavailable.", { status: 502, headers: dashboardHeaders });
   }
 }
 
@@ -120,4 +120,4 @@ Bun.serve({
   },
 });
 
-console.log(`Dashboard preview at ${dashboard.origin} using Thoth at ${stage1.origin}`);
+console.log(`Dashboard preview at ${dashboard.origin} using Adrie at ${stage1.origin}`);

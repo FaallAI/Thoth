@@ -119,7 +119,7 @@ export function ActivityProvider({
   const waiting = (inbox?.approvals?.length ?? 0) + (inbox?.failures?.length ?? 0) + (inbox?.accounts?.length ?? 0);
 
   useEffect(() => {
-    document.title = waiting > 0 ? `(${waiting}) Thoth` : "Thoth";
+    document.title = waiting > 0 ? `(${waiting}) Adrie` : "Adrie";
   }, [waiting]);
 
   const acknowledge = useCallback(

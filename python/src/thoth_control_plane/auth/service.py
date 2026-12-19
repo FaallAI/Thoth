@@ -54,7 +54,7 @@ RESEND_AFTER = timedelta(seconds=60)
 DAILY_CODES = 10
 TOKEN_LIMIT = 20
 TOUCH_EVERY = timedelta(minutes=1)
-CODE_SUBJECT = "Your Thoth sign-in code"
+CODE_SUBJECT = "Your Adrie sign-in code"
 
 
 @dataclass(frozen=True)
@@ -486,7 +486,7 @@ class SignInService:
             now + CODE_TTL,
         )
         body = (
-            f"Your Thoth sign-in code is {code}.\n\n"
+            f"Your Adrie sign-in code is {code}.\n\n"
             "It expires in 10 minutes. If you did not try to sign in, ignore this email.\n"
         )
         try:

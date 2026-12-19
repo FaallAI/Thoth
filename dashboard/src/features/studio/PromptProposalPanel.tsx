@@ -1,3 +1,4 @@
+import { Bloom } from "@/components/Bloom";
 import { Button } from "@/components/ui/button";
 import { Field, NativeSelect } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -590,6 +591,7 @@ export function PromptProposalPanel(props: Props) {
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <Button
           variant="outline"
+          icon={<Bloom className="text-bloom" />}
           disabled={!improveGate.allowed || identityMissing}
           onClick={() => generate("improve", improveGate)}
         >
@@ -597,6 +599,7 @@ export function PromptProposalPanel(props: Props) {
         </Button>
         <Button
           variant="outline"
+          icon={<Bloom className="text-bloom" />}
           disabled={!translateGate.allowed || identityMissing}
           onClick={() => generate("translate", translateGate)}
         >
@@ -618,7 +621,7 @@ export function PromptProposalPanel(props: Props) {
         <div className="flex flex-col gap-2 text-sm" aria-label={t("studio.prompt.ai.review")}>
           <div role="status" aria-atomic="true">
             {proposal.status === "queued" || proposal.status === "running"
-              ? t("studio.prompt.ai.running")
+              ? <span className="inline-flex items-center gap-2"><Bloom active className="text-bloom" />{t("studio.prompt.ai.running")}</span>
               : proposal.status === "succeeded"
                 ? t("studio.prompt.ai.ready")
                 : proposal.status === "failed"

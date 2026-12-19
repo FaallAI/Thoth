@@ -1,4 +1,18 @@
-# Thoth Dashboard: Design
+# Adrie dashboard design
+
+## Product identity
+
+Use [Light Pen and Bloom](../design/adrie-logo/README.md) for the current identity.
+Light Pen identifies Adrie on the sign-in page, project switcher and browser tab.
+Bloom identifies generative controls in Studio and Templates. Keep action labels
+visible. During generation, show a text status and animate Bloom only when the
+user allows motion. Ordinary loading and navigation keep their existing icons.
+
+## Original design direction
+
+The numbered sections below preserve the baseline from October 2026. The
+[dashboard](../dashboard/README.md) and [changelog](../CHANGELOG.md) record
+the implementation since then.
 
 Status: direction approved by the operator on 2026-10-25, together with the rulings in §12.
 
@@ -8,7 +22,7 @@ This is the single design reference for the dashboard. The `.pen` designs are ma
 - the current dashboard code (`dashboard/src`) and API (`python/src/thoth_control_plane/api`);
 - `docs/ROADMAP.md`;
 - the UI audit of 2026-10-18;
-- `design/thoth-dashboard.pen`, the current design file, about 50 frames;
+- [the original design file](../design/thoth-dashboard.pen) and [later studies](../design/README.md);
 - Temporal Python SDK docs read through Context7: activity heartbeat details and `describe().pending_activities`, `workflow.set_current_details`.
 
 ---
@@ -51,7 +65,7 @@ This is the single design reference for the dashboard. The `.pen` designs are ma
 | `/studio`, `/studio/:project/:doc` | Studio documents and editor | redesigned as framed panels (§13.1, 2026-12-16) |
 | `/accounts`, `/accounts/proxies` | Source accounts and proxies (admin) | restyle |
 | `/usage`, `/billing`, `/settings/tokens` | Workspace management | design (none in the `.pen` file today) |
-| `/login`, `/login/verify` | Sign-in (Google or GitHub, emailed code) | design |
+| `/login`, `/login/verify` | Configured sign-in methods and email verification | design |
 
 **Navigation:**
 - **Sidebar**, top to bottom:
@@ -243,7 +257,7 @@ Each stage reports **steps**. A step is a short sentence, optionally with a coun
   - opened, it is a popover listing every active run in the workspace, each with its compact stepper and current step.
 - **Notifications:**
   - toasts for approval needed, run done and run failed;
-  - the browser tab title shows "(1) Thoth" while a decision waits;
+  - the browser tab title shows "(1) Adrie" while a decision waits;
   - optional desktop notification after the person opts in.
 - **Accessibility:** step updates go to an `aria-live="polite"` region at no more than one announcement per stage change, never per countdown tick.
 - **Polling cadence:**
@@ -312,7 +326,7 @@ This is for the implementation spec, not the design file.
   - the main (video, title, owner, attribution verdict "Original" or "Repost of @…");
   - the cards (post, profile, profile page, comments with the count of page and embed cards);
   - footage clips;
-  - figures, which in Thoth means the **people, organisations or communities the post is about**. Each shows a name, a type icon and a role ("Sabran · person · Governor of Central Kalimantan"). Figures are never statistics.
+  - figures, which in Adrie means the **people, organisations or communities the post is about**. Each shows a name, a type icon and a role ("Sabran · person · Governor of Central Kalimantan"). Figures are never statistics.
   - kept comments, each marked when it has a card.
 - **Card previews** show the real crops (post, profile, profile page, comment cards). An empty slot says "Not captured" and why.
 - **Primary action:** "Open in Studio", which imports and opens the draft. Secondary: download the Content Set JSON.
@@ -335,7 +349,9 @@ This is for the implementation spec, not the design file.
   - "go-live deferred" is stated honestly while billing is off.
 - **Tokens:** a list, plus a create dialog showing the token once.
 
-**8.11 Sign-in.** Google, GitHub, then the emailed code. A centred single column with the Thoth wordmark (the existing feather mark).
+**8.11 Sign-in.** Place Light Pen beside the Adrie name and centre the sign-in card.
+Show only the methods offered by `/auth/providers`. Google and GitHub can lead to
+email verification. Development password sign-in skips that step.
 
 ## 9. Management in the dashboard
 

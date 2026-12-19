@@ -1,8 +1,12 @@
 # End-to-end tests of the dashboard
 
+For live frontend edits, use [Vite with the local API](../docs/RUNNING.md#dashboard-with-hot-reload).
+The previews below serve compiled files. Rebuild after a frontend change and run
+only one preview on port `5187` at a time.
+
 ## Branch preview with the running Stage 1 backend
 
-With the local Thoth gateway at `http://localhost:8088`, run the following
+With the local Adrie gateway at `http://localhost:8088`, run the following
 from the worktree's `dashboard/` directory in PowerShell.
 
 ```powershell
@@ -11,7 +15,7 @@ bun run build
 bun scripts/preview-stage1.ts
 ```
 
-Open `http://localhost:5187` and sign in through Thoth. The preview serves the
+Open `http://localhost:5187` and sign in through Adrie. The preview serves the
 branch build and forwards authentication and API requests to the local gateway.
 The Studio frame is served on a separate loopback origin with the production
 frame policy. Stop the offline fixture server first if it occupies port 5187.
@@ -25,8 +29,8 @@ when browsing manually. The editor fixture is at `/studio/demo/harbor`.
 
 With the server running and the locked e2e dependencies installed, run
 `npx e2e run --config offline/dashboard.config.ts --workers 1` from `e2e/`.
-Both targets run without credentials or model calls. Screenshots and the report
-are written to `offline/.e2e/`.
+The four viewport sizes run in English and Indonesian without credentials or model
+calls. Screenshots and the report are written to `offline/.e2e/`.
 
 Browser tests with [e2e](https://github.com/tester-army/e2e). `AGENTS.md` (E2E audits) holds the rules.
 
@@ -40,7 +44,8 @@ Plain `npx e2e run` includes `story-assist`, so name the files to stay model-fre
 
 ## Setup
 
-From Windows, with the local stack up and a WSL session held open so its ports forward:
+From `e2e/` on Windows, install the locked packages and browser. Live tests also
+need the local stack and a WSL session to forward its ports.
 
 ```bash
 npm ci --ignore-scripts
@@ -49,10 +54,12 @@ npx e2e-web install chromium
 
 ## Read-only tests
 
+Supply `THOTH_DEV_TOKEN` from a read-only developer token in the test environment.
+Use the Studio route of a narrated draft for `THOTH_E2E_NARRATED_DRAFT`.
+
 ```bash
-E2E_TELEMETRY_DISABLED=1 \
-THOTH_DEV_TOKEN=...        # read scope: thoth-control tokens create --scope read
-THOTH_E2E_NARRATED_DRAFT=/studio/<project_id>/<document_id> \
+export E2E_TELEMETRY_DISABLED=1
+export THOTH_E2E_NARRATED_DRAFT='/studio/<project_id>/<document_id>'
 npx e2e run tests/studio-audit-fixes.e2e.ts tests/studio-media.e2e.ts tests/studio-shell-v2.e2e.ts --target w1440
 ```
 
@@ -66,7 +73,7 @@ npx e2e run tests/studio-audit-fixes.e2e.ts tests/studio-media.e2e.ts tests/stud
 - `e2e-write-project`: the id of a project made only for this.
 
 ```bash
-E2E_TELEMETRY_DISABLED=1 THOTH_E2E_WRITE_PROJECT=<project_id> \
+E2E_TELEMETRY_DISABLED=1 THOTH_E2E_WRITE_PROJECT='<project_id>' \
 npx e2e run tests-write/studio-write.e2e.ts --config e2e.write.config.ts --target rw1440 --workers 1
 ```
 

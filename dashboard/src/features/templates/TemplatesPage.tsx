@@ -1,7 +1,8 @@
 // Style templates, installable skills and the gallery (spec 2026-11-29, 6). A workspace edits its
 // own templates and skills; built-in styles are duplicated, never edited; nothing reaches the
 // gallery without its creator's approval.
-import { ChevronRight, Clapperboard, Copy, Download, Ellipsis, Images, LayoutGrid, MessagesSquare, Mic, Package, PenLine, Plus, Sparkles, Trash2, Upload, WandSparkles } from "lucide-react";
+import { Bloom } from "@/components/Bloom";
+import { ChevronRight, Clapperboard, Copy, Download, Ellipsis, Images, LayoutGrid, MessagesSquare, Mic, Package, PenLine, Plus, Sparkles, Trash2, Upload } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
@@ -144,7 +145,7 @@ const SLOT_STATES = ["draft", "failed", "probed", "approved"] as const;
 const ORIGINS = [
   { value: "built_in", icon: <Package /> },
   { value: "custom", icon: <PenLine /> },
-  { value: "prompt", icon: <WandSparkles /> },
+  { value: "prompt", icon: <Bloom /> },
   { value: "gallery", icon: <Images /> },
 ] as const;
 type Origin = "all" | (typeof ORIGINS)[number]["value"];
@@ -191,7 +192,7 @@ function TemplatesTab({ client, canWrite, projects, projectId, onOpenWorkshop }:
         actions={
           <>
             {onOpenWorkshop && <Button variant="outline" onClick={() => onOpenWorkshop()}>{t("templates.workshop.open")}</Button>}
-            <Button icon={<WandSparkles aria-hidden="true" />} onClick={() => setGenerating(true)}>{t("templates.generate.open")}</Button>
+            <Button icon={<Bloom />} onClick={() => setGenerating(true)}>{t("templates.generate.open")}</Button>
           </>
         }
         railLabel={t("templates.rail")}
@@ -225,7 +226,7 @@ function TemplatesTab({ client, canWrite, projects, projectId, onOpenWorkshop }:
                           <>
                             <Button variant="outline" size="sm" onClick={() => setEditing({ template, create: false })}>{t("templates.edit")}</Button>
                             <CardMenu name={template.name}>
-                              {onOpenWorkshop && <DropdownMenuItem onClick={() => onOpenWorkshop(template.template_id)}><WandSparkles aria-hidden="true" />{t("templates.promptEdit")}</DropdownMenuItem>}
+                              {onOpenWorkshop && <DropdownMenuItem onClick={() => onOpenWorkshop(template.template_id)}><Bloom />{t("templates.promptEdit")}</DropdownMenuItem>}
                               <DropdownMenuItem onClick={() => duplicate(template)}><Copy aria-hidden="true" />{t("templates.duplicate")}</DropdownMenuItem>
                               <DropdownMenuItem variant="destructive" onClick={() => setArchiving(template)}><Trash2 aria-hidden="true" />{t("templates.archive")}</DropdownMenuItem>
                             </CardMenu>
@@ -429,7 +430,7 @@ function skillError(error: unknown): MessageKey {
 }
 
 const TARGET_ICON: Record<SkillTarget, ReactNode> = {
-  narration_script: <Mic />, planner: <Clapperboard />, story_assist: <MessagesSquare />, prompt_edit: <WandSparkles />,
+  narration_script: <Mic />, planner: <Clapperboard />, story_assist: <MessagesSquare />, prompt_edit: <Bloom />,
 };
 
 function SkillsTab({ client }: { client: TemplatesClient }) {

@@ -83,7 +83,11 @@ test("the panel shows it is thinking while the call runs", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: "Suggest for Hook" }));
   expect(screen.getByRole("status").textContent).toContain("Thinking");
+  const indicator = screen.getByRole("status").querySelector("svg");
+  expect(indicator?.getAttribute("aria-hidden")).toBe("true");
+  expect(indicator?.classList.contains("bloom-active")).toBe(true);
   await act(async () => finish(proposal));
+  expect(document.querySelector(".bloom-active")).toBeNull();
   expect(screen.queryByText(/Thinking/)).toBeNull();
 });
 

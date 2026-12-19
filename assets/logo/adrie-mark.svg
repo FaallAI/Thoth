@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>Adrie</title>
+  <rect width="100" height="100" rx="23" fill="#191A1D"/>
+  <g transform="translate(10 10) scale(.8)">
+    <path fill="#F8F7F2" d="M5 80V48A45 45 0 0 1 95 48V95H66V48A16 16 0 0 0 34 48V51Z"/>
+    <path fill="#E59A3C" d="M6 95L40 61L55 58L52 78L35 95Z"/>
+  </g>
+</svg>

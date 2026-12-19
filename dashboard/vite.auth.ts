@@ -10,9 +10,22 @@ export function injectDevToken(request: HeaderTarget, env: Record<string, string
   if (token) request.setHeader("Authorization", `Bearer ${token}`);
 }
 
+// Stage 1 checks Origin against its own URL. Only translate the dev server's
+// exact loopback origin. Leave originless requests to the API's normal checks.
+export function localStageOrigin(host: string | undefined, origin: string | undefined, port: number | undefined) {
+  if (origin === undefined) return undefined;
+  if (!port || (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`)) return null;
+  return origin === `http://${host}` ? "http://localhost:8088" : null;
+}
+
 export function devProxy(target = "http://127.0.0.1:8000"): Record<string, ProxyOptions> {
   const withToken: ProxyOptions = {
     target,
+    bypass(req) {
+      const origin = localStageOrigin(req.headers.host, req.headers.origin, req.socket.localPort);
+      if (origin === null) return false;
+      if (origin) req.headers.origin = origin;
+    },
     configure: (proxy) => proxy.on("proxyReq", (request) => injectDevToken(request)),
   };
   return { "/api/v1": withToken, "/auth": { ...withToken } };

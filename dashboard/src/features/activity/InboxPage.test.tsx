@@ -13,7 +13,7 @@ import { InboxBell, RunTray } from "./TopBarActivity";
 
 afterEach(() => {
   cleanup();
-  document.title = "Thoth";
+  document.title = "Adrie";
 });
 
 const projects = [{ project_id: "p1", name: "Haze watch", created_at: "", updated_at: "" }];

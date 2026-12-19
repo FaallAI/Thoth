@@ -1,65 +1,62 @@
 <p align="center">
-  <img src="assets/logo/thoth-logo.svg" alt="Thoth — AI short-form video strategist" width="520">
+  <img src="assets/logo/adrie-logo.svg" width="460" alt="Adrie by Epitomic">
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square" alt="License"></a>
-  <img src="https://img.shields.io/badge/python-3.11--3.13-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python">
-  <img src="https://img.shields.io/badge/bun-React%2019-000000?style=flat-square&logo=bun&logoColor=white" alt="Bun">
+  <strong>Turn a source post into an editable short-form video.</strong>
 </p>
 
 <p align="center">
-  🚧 <strong>Work in progress</strong> — under active development; APIs and behavior may change.
+  <a href="docs/RUNNING.md">Run locally</a> ·
+  <a href="docs/README.md">Documentation</a> ·
+  <a href="docs/DESIGN.md">Dashboard design</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
 </p>
 
----
+Adrie helps editors trace a post back to its creator, gather footage, and cut a
+vertical video. It supports sources from TikTok, Instagram, X, YouTube, and Threads.
+The project is under active development.
 
-> *Named after **Thoth**, the ibis-headed Egyptian god — keeper of writing and wisdom, and the scribe of the gods. A tool that **writes, narrates, and spreads** stories.*
+## From source to video
 
-**Thoth** turns a viral post into a short-form video. A run acquires the source post (TikTok,
-Instagram, X, YouTube, Threads), traces the original creator, gathers footage and materials,
-and assembles a Content Set that opens in **Studio**, where the video is edited and rendered
-with Remotion.
+1. **Start a run.** Choose a project and paste a source URL in Runs.
+2. **Review the material.** Follow progress, resolve requests in Inbox, and inspect
+   the attribution and footage collected in the Content Set.
+3. **Edit in Studio.** Import the Content Set, refine the story and timing, and
+   review generated suggestions before applying them.
+4. **Render.** Use the Remotion renderer to produce the finished video.
 
-## Components
+## Preview the dashboard
 
-| Path | What it is |
-|---|---|
-| [`python/`](python/README.md) | The control plane: a FastAPI `/api/v1` and a Temporal worker that run every workflow (acquisition, attribution, footage, assembly) |
-| [`dashboard/`](dashboard/) | The React 19 + TypeScript dashboard and Studio, built with Bun |
-| [`renderer/`](renderer/), [`packages/`](packages/) | The Remotion render service and its composition packages |
-| `compose.stage1.*.yml`, [`docker/`](docker/), [`deploy/`](deploy/) | The Stage 1 Docker stack, its offline smokes, and the Caddy `web` container |
+If the local Stage 1 stack is running, open [the dashboard](http://localhost:8088).
+For live frontend changes, use the same API on port `8000` and start Vite from
+the repository root.
 
-The Rust engine and the TypeScript Scout layer were retired in October 2026; their history is
-in [`CHANGELOG.md`](CHANGELOG.md).
+```sh
+cd dashboard
+bun install --frozen-lockfile
+npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
+```
 
-## Running it
+Open [the development dashboard](http://127.0.0.1:5173/login).
+The API determines which sign-in options appear. This preview uses real workspace
+data. For a first setup, sign-in help, or a preview with synthetic data, see
+[Running Adrie](docs/RUNNING.md).
 
-- **Stage 1 stack (Docker):** [docs/operations/stage1-local-docker.md](docs/operations/stage1-local-docker.md),
-  deployed with `make deploy` from WSL. The dashboard is served at **http://localhost:8088**;
-  people sign in with Google or GitHub and an emailed code.
-- **Local development:** [docs/RUNNING.md](docs/RUNNING.md) — Temporal, FastAPI, the worker and
-  the Vite dev server, plus the `thoth-control` client.
-- **Dashboard hot reload:** run Vite with a personal developer token (`thoth-control tokens create`)
-  and open http://localhost:5173:
+## Repository map
 
-  ```
-  THOTH_DEV_TOKEN=thoth_pat_... bun --cwd=dashboard run dev
-  ```
+| Area | What lives there |
+| --- | --- |
+| [Dashboard](dashboard/README.md) | React 19, TypeScript, Studio, and the isolated style preview |
+| [Control plane](python/README.md) | FastAPI, Temporal workflows, acquisition, attribution, and assembly |
+| [Renderer](renderer/) and [shared packages](packages/) | Remotion rendering, compositions, and the style SDK |
+| [Deployment](docs/operations/stage1-local-docker.md) | Docker Compose, Caddy, service images, and operational checks |
+| [End-to-end tests](e2e/README.md) | Browser tests and the offline dashboard with synthetic projects |
+| [Brand assets](design/adrie-logo/README.md) | Light Pen product identity and Bloom generative symbol |
 
-`make help` lists the task runner's targets: Python tests and lint, dashboard tests and build,
-offline smokes, and the deploy.
-
-## Documentation
-
-| Document | What's in it |
-|---|---|
-| **[docs/python-control-plane.md](docs/python-control-plane.md)** | Topology, configuration, the v1 HTTP contract, events, sign-in and developer access, approvals, redaction, the soak |
-| **[docs/ROADMAP.md](docs/ROADMAP.md)** | Work not done yet, in order |
-| **[docs/DESIGN.md](docs/DESIGN.md)** | Dashboard and Studio design reference |
-| **[docs/adr/](docs/adr/)** · **[docs/decisions/](docs/decisions/)** | Architecture decisions |
-| **[CHANGELOG.md](CHANGELOG.md)** · **[BLUEPRINT.md](BLUEPRINT.md)** | Change history · architecture and subsystem status |
+From WSL, run `make help` to list repository tasks. The [documentation index](docs/README.md)
+links to setup, verification, architecture, and operations.
 
 ## License
 
-This project is licensed under the GNU General Public License v3.0 - see the [LICENSE](LICENSE) file for details.
+[GNU General Public License v3.0](LICENSE)

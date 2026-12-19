@@ -1,4 +1,4 @@
-# pen.dev prompts: Thoth dashboard v2
+# pen.dev prompts: Adrie dashboard v2
 
 Use these prompts in order, one at a time, in pen.dev. Each one stands on its own, because the pen.dev assistant cannot read this repository. The source of truth is `docs/DESIGN.md`.
 
@@ -15,7 +15,7 @@ Use these prompts in order, one at a time, in pen.dev. Each one stands on its ow
 Create a NEW document saved as design/thoth-dashboard-v2.pen. Do not open, edit, copy over, or
 delete anything in design/thoth-dashboard.pen; it is the read-only reference.
 
-This file will hold the redesign of "Thoth", a dark web dashboard that turns a social media post
+This file will hold the redesign of "Adrie", a dark web dashboard that turns a social media post
 (TikTok, X, Instagram, YouTube) into a content set and then a short video. Desktop reference width
 1440, narrow width 430. Layout: top bar 64 high, left sidebar 232 wide (collapsible to 64), content
 gutter 24.
@@ -124,7 +124,7 @@ Screenshot each of A-D.
 
 ```text
 Create the reusable "App shell" from instances: Top bar (64h, fill bg, bottom hairline border):
-left the Thoth wordmark (text "Thoth" 16/600 with a small feather icon) and a project switcher
+left the Adrie wordmark (text "Adrie" 16/600 with a small feather icon) and a project switcher
 button ("Haze watch" + chevron); center a search field "Search runs, documents… ⌘K"; right a
 "Run tray" button (status-running dot + "2 running · 1 waiting"), a bell icon with a status-waiting
 badge "1", and a 32px avatar. Also an "Avatar menu - open" variant: account name and email, "Language"
@@ -245,7 +245,7 @@ Using the App shell and existing components, design:
    and the one-time "Copy your token now" state.
 4) "Accounts (admin)": table of source accounts - platform icon, label, health pill, cooldown
    countdown, proxy (masked), leases today "3 / 40", last outcome; a "Proxies" tab.
-5) "Sign in": centered column, Thoth wordmark, "Continue with Google", "Continue with GitHub",
+5) "Sign in": centered column, Adrie wordmark, "Continue with Google", "Continue with GitHub",
    then a "Check your email" code step.
 Screenshot each.
 ```
@@ -586,7 +586,7 @@ The dashboard restyle comes after that.
 This brief came out of the 2026-11-01 Studio audit, and the result is in the `Studio shell v2 · …` and `Shell v2 · …` frames of `design/thoth-dashboard-v2.pen`. Review then corrected the frames: the font is Geist rather than the Inter this brief names; only the selected beat outlined; the Timeline's tools and inspector fields kept; Assist as an action; cards follow the voice. Spec: `docs/superpowers/specs/2026-11-01-studio-shell-v2-design.md`.
 
 ```text
-Redesign the responsive shell of Thoth Studio, a dark-theme video editor for vertical (9:16) social videos. Keep the existing visual language: near-black surfaces, warm orange accent, Inter for UI text, mono for timecodes and track names, 10 px radii. Deliver frames at 1440, 1024 and 430 px wide, in English, with one Indonesian variant at 1024 to check longer labels. Text is never truncated without a tooltip.
+Redesign the responsive shell of Adrie Studio, a dark-theme video editor for vertical (9:16) social videos. Keep the existing visual language: near-black surfaces, warm orange accent, Inter for UI text, mono for timecodes and track names, 10 px radii. Deliver frames at 1440, 1024 and 430 px wide, in English, with one Indonesian variant at 1024 to check longer labels. Text is never truncated without a tooltip.
 
 Context: Studio has two editing modes on the same draft.
 - Story: a materials list (left), a 9:16 preview (centre), a beat inspector (right), and a beat strip across the bottom (Hook, Main, Evidence, Reactions, Footage, Outro tiles with durations, plus "Add beat").
