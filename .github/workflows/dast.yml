@@ -55,8 +55,8 @@ jobs:
           umask 077
           {
             echo "COMPOSE_PROJECT_NAME=thoth-dast"
-            echo "THOTH_IMAGE=ghcr.io/faallai/thoth:master"
-            echo "THOTH_WEB_IMAGE=ghcr.io/faallai/thoth-web:master"
+            echo "THOTH_IMAGE=ghcr.io/epitomiclabs/adrie:master"
+            echo "THOTH_WEB_IMAGE=ghcr.io/epitomiclabs/adrie-web:master"
             echo "THOTH_STAGE1_DATA_ROOT=${root}"
             echo "THOTH_SITE_ORIGIN=${SITE}"
             echo "THOTH_CONTROL_PLANE_API_KEY=$(openssl rand -hex 24)"

@@ -25,16 +25,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [thoth, thoth-remotion-renderer, thoth-web]
+        image: [adrie, adrie-remotion-renderer, adrie-web]
     steps:
       - name: Free runner disk
-        # The thoth image carries Camoufox, the browsers and the speech models.
+        # The adrie image carries Camoufox, the browsers and the speech models.
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
 
       - name: Scan the master image
         # Read from the registry layer by layer, so the 16 GB image is never pulled whole.
         env:
-          IMAGE: ghcr.io/faallai/${{ matrix.image }}:master
+          IMAGE: ghcr.io/epitomiclabs/${{ matrix.image }}:master
           TRIVY_USERNAME: ${{ github.actor }}
           TRIVY_PASSWORD: ${{ github.token }}
         run: |

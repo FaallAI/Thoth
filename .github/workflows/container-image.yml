@@ -26,9 +26,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  REGISTRY_IMAGE: ghcr.io/faallai/thoth
-  RENDERER_REGISTRY_IMAGE: ghcr.io/faallai/thoth-remotion-renderer
-  WEB_REGISTRY_IMAGE: ghcr.io/faallai/thoth-web
+  REGISTRY_IMAGE: ghcr.io/epitomiclabs/adrie
+  RENDERER_REGISTRY_IMAGE: ghcr.io/epitomiclabs/adrie-remotion-renderer
+  WEB_REGISTRY_IMAGE: ghcr.io/epitomiclabs/adrie-web
 
 jobs:
   quality:
@@ -324,7 +324,7 @@ jobs:
             type=ref,event=tag
             type=raw,value=latest,enable=${{ github.ref == 'refs/heads/master' }}
           labels: |
-            org.opencontainers.image.title=Thoth Stage 1 compatibility runtime
+            org.opencontainers.image.title=Adrie Stage 1 compatibility runtime
             org.opencontainers.image.description=Python acquisition and production workers
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -362,7 +362,7 @@ jobs:
             type=ref,event=branch
             type=ref,event=tag
           labels: |
-            org.opencontainers.image.title=Thoth isolated Remotion renderer
+            org.opencontainers.image.title=Adrie isolated Remotion renderer
             org.opencontainers.image.description=Browser and encoder for one saved revision
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -393,7 +393,7 @@ jobs:
             type=ref,event=branch
             type=ref,event=tag
           labels: |
-            org.opencontainers.image.title=Thoth dashboard web
+            org.opencontainers.image.title=Adrie dashboard web
             org.opencontainers.image.description=The dashboard SPA behind Caddy
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -470,9 +470,9 @@ jobs:
       packages: read
     env:
       COMPOSE_FILE_ARGS: --env-file stage1.ci.env -f compose.stage1.local.yml
-      THOTH_IMAGE_REF: ghcr.io/faallai/thoth@${{ needs.publish-image.outputs.digest }}
-      THOTH_RENDERER_IMAGE_REF: ghcr.io/faallai/thoth-remotion-renderer@${{ needs.publish-image.outputs.renderer_digest }}
-      THOTH_WEB_IMAGE_REF: ghcr.io/faallai/thoth-web@${{ needs.publish-image.outputs.web_digest }}
+      THOTH_IMAGE_REF: ghcr.io/epitomiclabs/adrie@${{ needs.publish-image.outputs.digest }}
+      THOTH_RENDERER_IMAGE_REF: ghcr.io/epitomiclabs/adrie-remotion-renderer@${{ needs.publish-image.outputs.renderer_digest }}
+      THOTH_WEB_IMAGE_REF: ghcr.io/epitomiclabs/adrie-web@${{ needs.publish-image.outputs.web_digest }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

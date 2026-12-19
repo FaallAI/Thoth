@@ -1,8 +1,8 @@
-# Python workflow control plane operations
+# Adrie control plane operations
 
-The Python control plane is the v1 product boundary for one source-investigation workflow.
-It is the dashboard's only backend: no dashboard page and no control-plane route reaches the Rust
-server (removed 2026-10-18). The frozen Rust media engine retires at Stage 10.
+The Python control plane serves the dashboard through FastAPI and runs workflows
+through Temporal. For a dashboard preview with an existing backend, start with
+[Running Adrie](RUNNING.md#dashboard-with-hot-reload).
 
 ## Local topology
 
@@ -15,8 +15,7 @@ Run each process from its indicated directory in a separate terminal.
 | Temporal Python worker | `thoth-control-plane` task queue | From `python/`: `uv run python -m thoth_control_plane.worker` | `Ctrl+C`; the worker asks Temporal to reschedule unfinished work |
 | React dashboard | `127.0.0.1:5173` | From `dashboard/`: `bun run dev --host 127.0.0.1` | `Ctrl+C` |
 
-Use Temporal's development server only for local work. It is separate from the existing Rust
-`thoth worker`, whose SQLite queue and lifecycle remain documented in [RUNNING.md](RUNNING.md).
+Use Temporal's development server only for local work.
 Start Temporal before FastAPI and the Python worker. Stop the dashboard, FastAPI, worker, then
 Temporal so the durable service remains available while clients and workers drain.
 
@@ -45,7 +44,7 @@ the value.
 | `THOTH_SOURCE_ATTRIBUTION_ENABLED` | FastAPI | Default `true`. `false` starts `identify_original` workflows without the attribution stage. |
 | `THOTH_TEMPORAL_TARGET` | FastAPI, Python worker | Temporal gRPC target; default `localhost:7233`. |
 | `THOTH_TEMPORAL_NAMESPACE` | FastAPI, Python worker | Temporal namespace; default `default`. |
-| `VITE_CONTROL_PLANE_URL` | Dashboard build/dev server | FastAPI origin, normally `http://127.0.0.1:8000`. |
+| `VITE_CONTROL_PLANE_URL` | Dashboard build/dev server | Optional direct API origin. Leave unset for same-origin requests through Vite or Caddy. |
 
 For Vite development, leave `VITE_CONTROL_PLANE_URL` unset: the dev server proxies `/api/v1` to
 the local control plane, avoiding a browser CORS preflight. Set a
@@ -72,14 +71,14 @@ history, logs, diagnostics, screenshots, reports, or verification output.
 ### Stage 1 compatibility container
 
 GitHub Actions builds the Linux AMD64 compatibility image at
-`ghcr.io/faallai/thoth`. A branch or version tag is only a discovery aid; deployment and the
+`ghcr.io/epitomiclabs/adrie`. A branch or version tag is only a discovery aid; deployment and the
 Stage 1 change record must use the immutable digest printed in the successful **Container image**
 workflow summary. In PowerShell, pull the selected build without putting runtime secrets in the
 command:
 
 ```powershell
 $ImageDigest = Read-Host "Paste the sha256 digest from the successful workflow summary"
-$Image = "ghcr.io/faallai/thoth@$ImageDigest"
+$Image = "ghcr.io/epitomiclabs/adrie@$ImageDigest"
 docker pull $Image
 docker image inspect $Image --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}'
 ```
@@ -90,7 +89,7 @@ FastAPI process from the exact same digest by overriding the command with
 0.0.0.0 --port 8000`.
 
 Scout and its CDP sidecar are retired (operator, 2026-10-30), so the API and the worker are the
-only THOTH roles. Set `THOTH_FFMPEG=/usr/bin/ffmpeg` plus `THOTH_FFPROBE=/usr/bin/ffprobe` on the
+only Adrie control-plane roles. Set `THOTH_FFMPEG=/usr/bin/ffmpeg` plus `THOTH_FFPROBE=/usr/bin/ffprobe` on the
 worker. Provision `/var/lib/thoth/artifacts` and `/var/lib/thoth/account-profiles` as UID/GID
 `10001:10001`, or use an equivalent `fsGroup: 10001` or init-container ownership step. Do not run
 either process as root and do not make the mounts world-writable.
@@ -282,8 +281,9 @@ soak dataset.
 
 ## v1 HTTP contract
 
-Every response carries `X-Thoth-Contract-Version: 1`. All state-changing endpoints require
-`Authorization: Bearer …`; workflow creation also requires a non-empty `Idempotency-Key`.
+The dashboard uses a signed-in session. CLI clients send a bearer credential.
+Workflow creation requires a non-empty `Idempotency-Key`. For the full list of
+routes and request schemas, see the [OpenAPI contract](../python/openapi.json).
 
 | Method and path | Purpose |
 | --- | --- |
@@ -294,7 +294,6 @@ Every response carries `X-Thoth-Contract-Version: 1`. All state-changing endpoin
 | `GET /api/v1/workflows/{workflow_id}/events` | Read the current snapshot and ordered SSE replay. |
 | `POST /api/v1/workflows/{workflow_id}/approve` | Record the exact active approval decision. |
 | `POST /api/v1/workflows/{workflow_id}/cancel` | Idempotently request cancellation. |
-| `POST /api/v1/workflows/{workflow_id}/retry` | Request retry from a validated stage. Currently returns `503` because no durable checkpoint policy is implemented. |
 | `GET /api/v1/workflows/{workflow_id}/artifacts/{artifact_id}` | Authorize through workflow ownership and stream one referenced artifact. |
 | `GET /api/v1/projects/{project_id}/workflows/{workflow_id}/studio-import` | Read-only: what opening the run in Studio would import, what Studio leaves out, and the drafts already made from it. |
 | `POST /api/v1/projects/{project_id}/workflows/{workflow_id}/studio-import` | With `Idempotency-Key`: create (or replay) a Studio draft from the run's Content Set, assigning an unassigned run to the project. Each media item is reused by checksum or probed in place and copied server side into `uploads/<project>/`; an item that fails stays unresolved, and a replay of the key retries it. Stage 5c-1 adds overlay roles (`slide`, `profile_card`, `comment_card`) placed over the main scene once the main is attached (`main_not_attached` until then); a comment card the reaction beat has no room for ends `excluded` with outcome `not_placed`. Detected subtitle regions land on the clip as `blur_regions` with `blur_enabled = false`, switched by the `set_clip_blur` edit operation. Stage 5c-2 adds the style A roles: `post_card` (an overlay from 0 s for its reading time, the profile card moving after it), and `profile_page`, `creator_footage` and `creator_photo`, each a scene after the main (the page and photos held 3 s, letterboxed). A Content Set assembled with them (`style_a`) lists a missing post card or profile page as "Not captured". Refusals: `409 content_set_unavailable`, `409 content_set_invalid`, `409 workflow_in_other_project`, `404`, `503`. |
@@ -312,10 +311,9 @@ between copying an upload or import and registering it. By default the sweep onl
 `THOTH_UPLOAD_SWEEP_DELETE=true` lets it delete them. Every batch is checked against the database
 before anything is deleted, so if the database cannot answer, nothing is deleted.
 
-The retryable flag on a failure states whether the failed activity is safe to consider for a
-future checkpointed retry. It is not permission to rerun now. Until artifact fingerprint and
-side-effect checkpoint validation exist, the Temporal gateway rejects retry rather than risk a
-duplicate publish, download, or other side effect.
+The `retryable` flag describes a failure. The workflow API does not expose a
+stage retry operation. If the outcome of workflow creation is unknown, use the
+original idempotency key and unchanged request body to recover the same workflow.
 
 ## Events and reconnect
 
@@ -356,11 +354,13 @@ The stack serves the dashboard from the `web` container (`compose.stage1.web.yml
 | Google | The email is verified by Google, ends in `@THOTH_AUTH_GOOGLE_DOMAIN`, and any `hd` claim equals that domain |
 | GitHub | The primary email is verified, and the user is an `active` member of `THOTH_AUTH_GITHUB_ORG` |
 
-The rule is checked again on every sign-in.
+These rules apply to restricted signup and are checked on each provider sign-in.
+With `THOTH_AUTH_PUBLIC_SIGNUP=true`, domain and organization restrictions are
+lifted. Email verification still applies.
 
-**Development sign-in** (operator, 2026-11-25): with `THOTH_AUTH_DEV_USERNAME`,
-`THOTH_AUTH_DEV_PASSWORD` and `THOTH_AUTH_DEV_EMAIL` set, the login page also shows a username
-and password form.
+**Development sign-in.** Configure the editor database, `THOTH_AUTH_SECRET`,
+`THOTH_AUTH_DEV_USERNAME`, `THOTH_AUTH_DEV_PASSWORD` and `THOTH_AUTH_DEV_EMAIL`
+to offer a username and password form on a private development stack.
 - **Account:** it signs into the account with that email, creating it when missing. Like the
   bootstrap CLI, a new account claims the bootstrap workspace while it has no owner.
 - **No code:** no provider, no SMTP and no emailed code are needed.
@@ -368,16 +368,14 @@ and password form.
   constant time and waits 1 s after a wrong pair. It has no lockout, so never expose it on a public
   site. The API logs a warning at start while it is on.
 
-After the provider, a 6-digit code goes to that verified email.
+After Google or GitHub sign-in, a 6-digit code goes to the verified email.
 - **Code limits:** valid 10 minutes, 5 attempts, a resend no sooner than 60 s, and at most 10 codes
   a day.
 - **Trusted browser:** once a code succeeds, the browser is trusted for 30 days and later
   sign-ins there skip the code.
 - **Sessions:** 12 h, renewed on use, and never longer than 7 days in all.
 
-Every signed-in user still acts as the data actor `owner` and sees the one shared dataset.
-Per-user workspaces arrive in SaaS sub-project 2, so keep the domain and the organization limited
-to people you trust.
+The account's [workspace](#workspaces) determines which projects it can access.
 
 ### Settings
 
@@ -398,14 +396,14 @@ to people you trust.
 | `THOTH_SMTP_PORT` | FastAPI | SMTP server port; default 587 (STARTTLS). 465 means implicit TLS. |
 | `THOTH_SMTP_USERNAME` | FastAPI | SMTP user. |
 | `THOTH_SMTP_PASSWORD` | FastAPI | SMTP password (secret). |
-| `THOTH_SMTP_FROM` | FastAPI | The sender, for example `Thoth <no-reply@example.com>`. |
-| `THOTH_AUTH_WORKSPACE_TOKENS` | FastAPI | `true` allows minting workspace tokens for external developers. Keep it off until multi-tenancy and billing exist. A workspace token works only while its creator is an active owner or admin of that workspace; owners and admins list and revoke them at `GET`/`DELETE /api/v1/workspace/tokens`, with the flag on or off. |
+| `THOTH_SMTP_FROM` | FastAPI | The sender, for example `Adrie <no-reply@example.com>`. |
+| `THOTH_AUTH_WORKSPACE_TOKENS` | FastAPI | `true` enables workspace token creation. A token requires its creator to remain an active owner or admin. Owners and admins can still list and revoke tokens when creation is disabled. |
 
 Every variable is optional, and an empty value means not configured:
-- a provider is offered only when its client ID, secret and rule are set, together with
-  `THOTH_AUTH_SECRET`, the editor database and SMTP;
-- without SMTP nobody can finish signing in, so sign-in fails closed;
-- developer tokens and the service key keep working either way.
+- Google and GitHub require their client credentials, an admission rule or public
+  signup, `THOTH_AUTH_SECRET`, the editor database and SMTP.
+- Development password sign-in works without SMTP.
+- Developer tokens and the service key have separate authentication paths.
 
 ### Creating the OAuth apps (operator)
 
@@ -464,27 +462,26 @@ use is recorded in `auth_events` at most once a minute.
 
 ### Local development without signing in
 
-The server has no bypass. Put a personal token in your own shell environment and run the dev
-server:
-
-```bash
-THOTH_DEV_TOKEN=thoth_pat_... bun --cwd=dashboard run dev
-```
+For token-based development, supply a personal token as `THOTH_DEV_TOKEN` in the
+server environment before starting [Vite](RUNNING.md#dashboard-with-hot-reload).
+Use the narrowest scope needed and bind Vite to loopback.
 
 The Vite proxy adds `Authorization: Bearer $THOTH_DEV_TOKEN` to `/api/v1` and `/auth` requests.
 It is not a `VITE_` variable, so it never enters a bundle, and `vite build` refuses to run while
 `VITE_CONTROL_PLANE_API_KEY` is set.
 
-To test the real sign-in through Vite instead, set `THOTH_SITE_ORIGIN=http://localhost:5173` on
-the API.
+For browser sign-in, unset `THOTH_DEV_TOKEN` and keep the local API's
+`THOTH_SITE_ORIGIN=http://localhost:8088`. The [Vite proxy](../dashboard/vite.auth.ts)
+checks the request's host, origin and listening port before translating a matching
+loopback origin. See [sign-in help](RUNNING.md#sign-in-and-troubleshooting).
 
 ### Workspaces
 
-Every user works in their own workspace. The first user the operator command creates owns the
-bootstrap workspace, which holds every record made before workspaces existed, and owning it makes
-a platform admin. A sign-in never claims it, even on an empty database (audit 2026-10-30): run the
-operator command for the operator first. Every other user gets a personal workspace on their first
-sign-in.
+The bootstrap workspace holds records created before workspaces existed. Its owner
+has platform administration privileges. Create the intended operator account first.
+The operator CLI and development password sign-in can both assign an unclaimed
+bootstrap workspace when creating a user. New Google and GitHub accounts receive
+personal workspaces.
 
 - Projects belong to a workspace, and every route under `/api/v1/projects/{project_id}` answers
   404 `project_not_found` for another workspace's project, exactly as for a missing one.
@@ -591,8 +588,8 @@ before an approval; a rejection writes the script again with the operator's note
 the `narrations` table (migration 0027) and is read through
 `/api/v1/projects/{project_id}/edit-documents/{document_id}/narration` (`/decision`,
 `/beats/{beat}`, `/beats/{beat}/revoice`). While a narration runs, the draft's `PATCH` answers
-`409 narration_in_progress`. The project preset is `/projects/{project_id}/narration-preset`; the
-shared SFX library is `GET /api/v1/sfx` and is seeded with `thoth-control sfx seed`.
+`409 narration_in_progress`. The project preset is available at
+`/api/v1/projects/{project_id}/narration-preset`.
 
 ## Scout retirement
 

@@ -484,7 +484,7 @@ def create_app(
                     await task
 
     app = FastAPI(
-        title="Thoth Control Plane",
+        title="Adrie Control Plane",
         version=CONTRACT_VERSION,
         lifespan=lifespan,
     )

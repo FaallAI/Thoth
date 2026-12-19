@@ -1,3 +1,4 @@
+import { Bloom } from "@/components/Bloom";
 import { PlainButton } from "@/components/ui/plain";
 import { useState, type Dispatch } from "react";
 import { TriangleAlert } from "lucide-react";
@@ -82,7 +83,7 @@ export function AssistPanel({ request, baseRevision, beat, document, ready, disp
       <p className="text-xs text-muted-ink">{t("studio.assist.intro")}</p>
       {proposal ? (
         <div className="flex flex-col gap-2 rounded-md border border-studio-ai/50 bg-studio-ai/10 p-3 text-sm text-ink">
-          <p className="font-medium">{proposal.title}</p>
+          <p className="flex items-center gap-2 font-medium"><Bloom className="text-bloom" />{proposal.title}</p>
           <p className="text-xs text-muted-ink">{proposal.reason}</p>
           <p className="text-xs text-faint">{t("studio.assist.proposed")}</p>
           <p className="rounded bg-well px-2 py-1.5">{text}</p>
@@ -113,8 +114,8 @@ export function AssistPanel({ request, baseRevision, beat, document, ready, disp
           </div>
         </div>
       ) : thinking ? (
-        <p role="status" className="flex items-center gap-2 text-sm text-studio-ai">
-          <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-studio-ai" />
+        <p role="status" className="flex items-center gap-2 text-sm text-bloom">
+          <Bloom active className="text-bloom" />
           {t("studio.assist.thinking")}
         </p>
       ) : (

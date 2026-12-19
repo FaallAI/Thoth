@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
 import config from "./vite.config";
-import { injectDevToken, refuseBundledKey } from "./vite.auth.ts";
+import { localStageOrigin, injectDevToken, refuseBundledKey } from "./vite.auth.ts";
 
 test("proxies the control plane and the sign-in routes", () => {
   const proxy = config.server?.proxy as Record<string, { target: string }>;
@@ -29,4 +29,13 @@ test("a build refuses a control-plane key in the bundle environment", () => {
     if (saved === undefined) delete process.env.VITE_CONTROL_PLANE_API_KEY;
     else process.env.VITE_CONTROL_PLANE_API_KEY = saved;
   }
+});
+
+test("only matching loopback browser origins can use Stage 1 session routes", () => {
+  expect(localStageOrigin("127.0.0.1:5173", "http://127.0.0.1:5173", 5173)).toBe("http://localhost:8088");
+  expect(localStageOrigin("localhost:5173", "http://localhost:5173", 5173)).toBe("http://localhost:8088");
+  expect(localStageOrigin("localhost:5173", "http://localhost:8088", 5173)).toBeNull();
+  expect(localStageOrigin("localhost:5173", "http://localhost:5173", 5174)).toBeNull();
+  expect(localStageOrigin("other.test:5173", "http://other.test:5173", 5173)).toBeNull();
+  expect(localStageOrigin("localhost:5173", undefined, 5173)).toBeUndefined();
 });

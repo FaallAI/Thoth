@@ -1,4 +1,7 @@
-# Stage 1 Local Docker Operations
+# Adrie Stage 1 local Docker operations
+
+If the stack is already running and you only need dashboard hot reload, follow
+[Running Adrie](../RUNNING.md#dashboard-with-hot-reload). No deployment is needed.
 
 This runbook covers the local Docker deployment of the Stage 1 control plane defined by
 `compose.stage1.local.yml`. Every live action below is an explicit operator decision. Nothing in
@@ -239,7 +242,7 @@ verdict. Bind every new aggregate report in the operator change record to all si
 
 | Identity | What it is |
 | --- | --- |
-| Acquisition digest | The deployed `ghcr.io/faallai/thoth@sha256:…` every THOTH role runs |
+| Acquisition digest | The deployed `ghcr.io/epitomiclabs/adrie@sha256:…` shared by the API and worker |
 | Acquisition implementation commit | The commit that built that digest |
 | Evaluator implementation commit | The commit containing the `TikTokSoakPolicy` and `evaluate_tiktok_soak` implementation that generated the report |
 | Embedded policy values | The window, run-count, parity, and rate values recorded inside that report |
@@ -295,7 +298,7 @@ soak window in flight is frozen: do not apply any of this to it.
    of an aggregate report" above.
 4. Validate the operator inputs against that digest with `stage1-local-preflight --provider-env-file`
    before pulling, then render the merged Compose pair with `config --quiet`.
-5. Deploy every THOTH role — the API and the worker — on that one digest. A mixed
+5. Deploy both the API and worker on that one digest. A mixed
    deployment invalidates the window before it starts.
 6. Keep the existing persistent state: the artifact root, the account profiles, and the PostgreSQL
    volumes carry forward. Do not recreate them for a version change.

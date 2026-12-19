@@ -276,6 +276,8 @@ test('sign-in shows what the server offers and fits the page', async ({ app, bro
     await expect.poll(() => browser.evaluate(() => document.querySelectorAll('main h1').length)).toBe(1);
     await expect.poll(() => browser.evaluate(() => document.querySelectorAll('main [role="status"]').length)).toBe(0);
     expect(await browser.evaluate(() => [document.querySelectorAll('main input').length, document.querySelectorAll('main a[href^="/auth/login/"]').length])).toEqual([inputs, links]);
+    await expect.poll(() => browser.evaluate(() => document.querySelector<HTMLImageElement>('main img[src="/favicon.svg"]')?.naturalWidth)).toBeGreaterThan(0);
+    if (state === '?state=one') await app.screenshot('light-pen-login');
     expect(await browser.evaluate(overflow)).toBeLessThanOrEqual(0);
   }
   expect(await browser.evaluate(errors)).toEqual([]);
@@ -397,13 +399,14 @@ test('the template library fits the page, filters from the keyboard and keeps it
   expect(await browser.evaluate(errors)).toEqual([]);
 });
 
-test('a template is drafted from a prompt without leaving the keyboard or the screen', async ({ app, browser }) => {
+test('a template is drafted from a prompt without leaving the keyboard or the screen', async ({ app, browser, screen }) => {
   const dialog = '[role="dialog"] ';
   const text = (selector: string) => browser.evaluate((value) => document.querySelector(value)?.textContent ?? '', selector);
   const open = async (path: string) => {
     await app.open(path);
     await expect.poll(() => browser.evaluate(() => document.querySelectorAll('main li[aria-label]').length)).toBe(4);
-    await browser.evaluate(() => document.querySelector<HTMLElement>('main section section button:has(.lucide-wand-sparkles)')!.click());
+    const action = await browser.evaluate(indonesian) ? 'Buat dengan prompt' : 'Generate with prompt';
+    await screen.getByRole('button', action).tap();
     // The composer has the focus, so a person can type at once.
     await expect.poll(() => browser.evaluate(() => document.activeElement?.tagName)).toBe('TEXTAREA');
   };
@@ -447,6 +450,13 @@ test('the style workshop fits the page in every state', async ({ app, browser })
   for (const state of ['', '&state=empty', '&state=running', '&state=capped', '&state=failed', '&state=nomodel']) {
     await app.open('/templates/workshop?template=mine' + state);
     await expect.poll(() => browser.evaluate(() => document.querySelectorAll('main h2').length)).toBeGreaterThan(0);
+    if (state === '&state=running') {
+      await expect.poll(() => browser.evaluate(() => {
+        const icon = document.querySelector('main svg.bloom-active[aria-hidden="true"]');
+        const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        return icon && getComputedStyle(icon).animationName === (reduced ? 'none' : 'adrie-bloom');
+      })).toBe(true);
+    }
     await browser.evaluate(settle);
     expect(await browser.evaluate(overflow)).toBeLessThanOrEqual(0);
     await app.screenshot('workshop' + (state.split('=')[1] ?? ''));

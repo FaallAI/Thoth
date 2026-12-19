@@ -13,7 +13,7 @@ from thoth_control_plane.operations.stage1_local_preflight import (
 runner = CliRunner()
 
 REPOSITORY_ROOT = Path("C:/Users/operator/checkouts/CLIPPER")
-VALID_IMAGE = "ghcr.io/faallai/thoth@sha256:" + "a1" * 32
+VALID_IMAGE = "ghcr.io/epitomiclabs/adrie@sha256:" + "a1" * 32
 
 VALID_ENVIRONMENT = {
     "THOTH_IMAGE": VALID_IMAGE,
@@ -31,20 +31,21 @@ def _environment(**overrides: str) -> dict[str, str]:
     return {**VALID_ENVIRONMENT, **overrides}
 
 
-def test_approved_environment_passes() -> None:
-    check_stage1_local_environment(_environment(), repository_root=REPOSITORY_ROOT)
+@pytest.mark.parametrize("image", [VALID_IMAGE, "ghcr.io/faallai/thoth@sha256:" + "a1" * 32])
+def test_approved_environment_passes(image: str) -> None:
+    check_stage1_local_environment(_environment(THOTH_IMAGE=image), repository_root=REPOSITORY_ROOT)
 
 
 @pytest.mark.parametrize(
     "image",
     [
-        "ghcr.io/faallai/thoth:latest",
-        "ghcr.io/faallai/thoth:sha-1c904a7",
-        "ghcr.io/faallai/thoth",
-        "ghcr.io/faallai/thoth@sha256:" + "A1" * 32,
-        "ghcr.io/faallai/thoth@sha256:" + "a1" * 31,
-        "ghcr.io/faallai/other@sha256:" + "a1" * 32,
-        "docker.io/faallai/thoth@sha256:" + "a1" * 32,
+        "ghcr.io/epitomiclabs/adrie:latest",
+        "ghcr.io/epitomiclabs/adrie:sha-1c904a7",
+        "ghcr.io/epitomiclabs/adrie",
+        "ghcr.io/epitomiclabs/adrie@sha256:" + "A1" * 32,
+        "ghcr.io/epitomiclabs/adrie@sha256:" + "a1" * 31,
+        "ghcr.io/epitomiclabs/other@sha256:" + "a1" * 32,
+        "docker.io/epitomiclabs/adrie@sha256:" + "a1" * 32,
         VALID_IMAGE + " extra",
         "",
     ],
@@ -96,7 +97,7 @@ def test_missing_or_placeholder_secret_is_rejected(secret: str, value: str) -> N
 
 def test_failure_messages_never_echo_the_offending_value() -> None:
     values = _environment(
-        THOTH_IMAGE="ghcr.io/faallai/thoth:secret-looking-tag",
+        THOTH_IMAGE="ghcr.io/epitomiclabs/adrie:secret-looking-tag",
         THOTH_CONTROL_PLANE_API_KEY="super-secret-api-key",
     )
 
@@ -158,7 +159,7 @@ def test_preflight_command_accepts_an_approved_environment(tmp_path: Path) -> No
 def test_preflight_command_rejects_a_mutable_image_without_echoing_values(tmp_path: Path) -> None:
     env_file = _write_environment(
         tmp_path,
-        THOTH_IMAGE="ghcr.io/faallai/thoth:latest",
+        THOTH_IMAGE="ghcr.io/epitomiclabs/adrie:latest",
         THOTH_CONTROL_PLANE_API_KEY="super-secret-api-key",
     )
 

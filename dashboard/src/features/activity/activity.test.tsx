@@ -10,7 +10,7 @@ import { ActivityProvider, useActivity, type ActivityClient } from "./activity";
 
 afterEach(() => {
   cleanup();
-  document.title = "Thoth";
+  document.title = "Adrie";
 });
 
 const run = (id: string, status: WorkflowRun["status"]): WorkflowRun => ({
@@ -68,7 +68,7 @@ test("runs that start waiting, finish or fail are told once; the first read only
 
 test("the tab title counts what waits in the inbox", async () => {
   setup([[]], {}, { approvals: [{ workflow_id: "w", project_id: null, display_url: "u", platform: "x", status: "awaiting_approval", updated_at: "" }], failures: [], accounts: [] });
-  await waitFor(() => expect(document.title).toBe("(1) Thoth"));
+  await waitFor(() => expect(document.title).toBe("(1) Adrie"));
 });
 
 // e2e audit 2026-11-05: the tray lagged the run page both ways, up to its 10 s beat. The run page

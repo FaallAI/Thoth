@@ -201,7 +201,7 @@ async def test_client_sends_a_plain_api_request() -> None:
 
     await FxEmbedClient(get, base_url="https://fx.test").status(POST_ID)
     assert sent["stealthy_headers"] is False and sent["impersonate"] is None
-    assert sent["headers"]["User-Agent"].startswith("Thoth/")
+    assert sent["headers"]["User-Agent"].startswith("Adrie/")
 
 
 @pytest.mark.parametrize(

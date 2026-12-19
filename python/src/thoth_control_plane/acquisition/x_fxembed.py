@@ -22,7 +22,7 @@ from thoth_control_plane.acquisition.threads_service import RequestFetchError, _
 logger = logging.getLogger(__name__)
 
 DEFAULT_FXEMBED_URL = "https://api.fxtwitter.com"
-USER_AGENT = "Thoth/1.0 (+https://github.com/FaallAI/Thoth)"
+USER_AGENT = "Adrie/1.0 (+https://github.com/EpitomicLabs/Adrie)"
 # A plain API: no browser impersonation, no stealth headers, an honest User-Agent.
 OPTIONS: dict[str, Any] = {
     "timeout": 30,

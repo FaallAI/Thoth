@@ -1,3 +1,4 @@
+import { Bloom } from "@/components/Bloom";
 import { Button } from "@/components/ui/button";
 // The narration's status in Studio's header (spec 2026-11-01, Studio shell v2, goal 2): it says
 // where the narration stands and what can be done next, instead of a button that looks dead.
@@ -155,7 +156,7 @@ export function NarrationStatus({ client, projectId, documentId, state, variant,
       {summary ? (
         <p className="flex items-center gap-2 px-2 py-1 text-[13px] text-ink">
           {isNarrationActive(state) && state?.status !== "awaiting_approval" ? (
-            <LoaderCircle aria-hidden="true" size={14} className="animate-spin text-muted-ink" />
+            <Bloom active className="text-bloom" />
           ) : (
             <Mic aria-hidden="true" size={14} className="text-status-done" />
           )}
@@ -173,7 +174,7 @@ export function NarrationStatus({ client, projectId, documentId, state, variant,
       ) : null}
       {state?.status === "cancelled" ? <p className="px-2 text-xs text-muted-ink">{t("studio.narration.cancelled")}</p> : null}
       {summary === null ? (
-        <Button type="button" variant="outline" size="sm" className="self-start" disabled={busy} onClick={create}>
+        <Button type="button" variant="outline" size="sm" className="self-start" icon={<Bloom active={busy} className="text-bloom" />} disabled={busy} onClick={create}>
           {t("studio.narration.create")}
         </Button>
       ) : null}

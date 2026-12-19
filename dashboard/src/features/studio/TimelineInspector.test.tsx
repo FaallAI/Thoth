@@ -355,7 +355,7 @@ test("a selected track reads by its plain name, never its raw kind", () => {
 test("who edits a clip reads in plain words", () => {
   mount({ clipId: "clip_main" });
   const select = screen.getByLabelText("Edited by") as HTMLSelectElement;
-  expect([...select.options].map((option) => option.textContent)).toEqual(["Thoth", "You", "Nobody (locked)"]);
+  expect([...select.options].map((option) => option.textContent)).toEqual(["Adrie", "You", "Nobody (locked)"]);
 });
 
 // Final review 2026-11-08 #2: frame 7 shows as 0:00.2, which reads back as frame 6.

@@ -3,6 +3,19 @@
 @import "shadcn/tailwind.css";
 @import "./features/studio/studio.css";
 
+@media (prefers-reduced-motion: no-preference) {
+    .bloom-active {
+        transform-origin: center;
+        animation: adrie-bloom 3.6s cubic-bezier(.42, 0, .3, 1) infinite;
+    }
+
+    @keyframes adrie-bloom {
+        from { transform: rotate(0) scale(.94); }
+        50% { transform: rotate(36deg) scale(1.02); }
+        to { transform: rotate(72deg) scale(.94); }
+    }
+}
+
 @custom-variant dark (&:is(.dark *));
 
 /* Utilities over the canonical tokens of docs/DESIGN.md §5.1 (restyle spec R1). */
@@ -28,6 +41,7 @@
     --color-status-idle: var(--status-idle);
     /* Studio only. */
     --color-studio-ai: var(--studio-ai);
+    --color-bloom: #e59a3c;
     --color-playhead: var(--playhead);
     /* shadcn roles, mapped onto the canonical tokens in :root. */
     --color-sidebar-ring: var(--sidebar-ring);

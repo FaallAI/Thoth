@@ -255,7 +255,7 @@ test("the New run dialog says what a start does", async () => {
   await userEvent.setup().click(screen.getByRole("button", { name: "New run" }));
   const dialog = await screen.findByRole("dialog");
   const described = document.getElementById(dialog.getAttribute("aria-describedby") ?? "");
-  expect(described?.textContent).toBe("Thoth fetches the post behind this link and prepares the materials for a video.");
+  expect(described?.textContent).toBe("Adrie fetches the post behind this link and prepares the materials for a video.");
 });
 
 test("an empty project invites a link, and a filtered list says nothing matches", async () => {

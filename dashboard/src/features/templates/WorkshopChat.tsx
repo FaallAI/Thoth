@@ -1,5 +1,6 @@
 // The workshop's chat column: ask a model for a style, see what it costs, confirm, and follow the
 // run. Event text is model-written: always rendered as text.
+import { Bloom } from "@/components/Bloom";
 import { useEffect, useState } from "react";
 
 import { TemplatesRequestError, type HarnessEstimate, type HarnessModel, type StyleHarnessRun, type TemplatesClient } from "@/api/templates-skills";
@@ -151,7 +152,7 @@ export function WorkshopChat({ client, canWrite, templateId, run, onRun }: Props
                   <Field label={t("workshop.cap")} className="w-40">
                     <Input type="number" step="0.5" min={estimate.min_cap_usd} max={estimate.max_cap_usd} aria-invalid={!capOk} value={cap} onChange={(event) => setCap(event.target.value)} />
                   </Field>
-                  <Button type="button" disabled={busy || !capOk} onClick={() => void start()}>{t("workshop.go")}</Button>
+                  <Button type="button" icon={<Bloom />} disabled={busy || !capOk} onClick={() => void start()}>{t("workshop.go")}</Button>
                 </div>
               </div>
             </div>
@@ -162,7 +163,12 @@ export function WorkshopChat({ client, canWrite, templateId, run, onRun }: Props
       {run && (
         <Panel
           title={t("workshop.activity")}
-          aside={<Badge tone={RUN_TONE[run.status]} dot={running ? "live" : undefined}>{t(`workshop.status.${run.status}` as MessageKey)}</Badge>}
+          aside={
+            <span className="inline-flex items-center gap-2">
+              {running && <Bloom active className="text-bloom" />}
+              <Badge tone={RUN_TONE[run.status]}>{t(`workshop.status.${run.status}` as MessageKey)}</Badge>
+            </span>
+          }
           footer={
             <>
               <span>{t("workshop.spent", { spent: usd(run.spent_usd), cap: usd(run.cap_usd) })}</span>
@@ -200,7 +206,7 @@ function Ending({ run }: { run: StyleHarnessRun }) {
   if (run.status === "finished") {
     return (
       <div className={`${box} text-sm text-ink`}>
-        <h3 className="font-semibold">{t("workshop.summary")}</h3>
+        <h3 className="flex items-center gap-2 font-semibold"><Bloom className="text-bloom" />{t("workshop.summary")}</h3>
         <p className="whitespace-pre-line [overflow-wrap:anywhere]">{run.summary}</p>
       </div>
     );

@@ -3,7 +3,7 @@ import { controlPlaneClient, type ControlPlaneClient, type Project } from "@/api
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Feather, FolderOpen, Plus } from "lucide-react";
+import { FolderOpen, Plus } from "lucide-react";
 import { ALL_PROJECTS } from "@/lib/active-project";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale";
@@ -102,11 +102,7 @@ export function ProjectSwitcher({
             ? "w-full min-w-0 gap-2 overflow-hidden border-transparent bg-transparent p-1.5 font-semibold hover:bg-raised data-[size=default]:h-9 group-data-[rail=true]:size-8 group-data-[rail=true]:p-1 group-data-[rail=true]:data-[size=default]:h-8"
             : "w-44"}
         >
-          {compact && (
-            <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
-              <Feather className="size-3.5" />
-            </span>
-          )}
+          {compact && <img src="/favicon.svg" alt="" className="size-6 shrink-0" />}
           <SelectValue placeholder={t("ps.none")} />
         </SelectTrigger>
         <SelectContent

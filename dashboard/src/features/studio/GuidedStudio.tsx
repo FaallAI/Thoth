@@ -1,7 +1,8 @@
+import { Bloom } from "@/components/Bloom";
 import { Button } from "@/components/ui/button";
 import { PlainButton, PlainInput } from "@/components/ui/plain";
 import { useEffect, useId, useMemo, useReducer, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { PanelBottom, PanelLeft, PanelRight, Redo2, Sparkles, Undo2 } from "lucide-react";
+import { PanelBottom, PanelLeft, PanelRight, Redo2, Undo2 } from "lucide-react";
 
 import type {
   AssetGlance,
@@ -1428,7 +1429,7 @@ function Editor({ client, projectId, documentId, documentTitle, projectName, wor
                         label={t("studio.editor.rightTabs")}
                         items={[
                           { id: "inspector", label: t("studio.pane.inspector") },
-                          { id: "assist", label: <><Sparkles aria-hidden="true" className="size-3.5 text-studio-ai" /> {t("studio.assist.toggle")}</> },
+                          { id: "assist", label: <><Bloom className="text-bloom" /> {t("studio.assist.toggle")}</> },
                         ]}
                         selected={assistOn ? "assist" : "inspector"}
                         onSelect={(tab) => setAssistOn(tab === "assist")}

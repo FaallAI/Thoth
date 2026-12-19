@@ -1,56 +1,42 @@
-# React + TypeScript + Vite
+# Adrie dashboard
 
-## Python v1 workflow dashboard
+The React 19 and TypeScript application hosts Runs, Inbox, Studio, Assets,
+Templates, and workspace administration. It calls the Python control plane
+through `/api/v1` and uses `/auth` for browser sessions.
 
-The dashboard uses generated OpenAPI types and the Python control plane's `/api/v1` contract.
-The browser signs in (Google or GitHub, then an emailed code) and never holds an API key. For
-local development, run `THOTH_DEV_TOKEN=thoth_pat_... bun run dev`: the Vite proxy adds that
-personal token to `/api/v1` and `/auth` requests. `vite build` refuses to run while
-`VITE_CONTROL_PLANE_API_KEY` is set.
+## Local development
 
-Generate/check the client and verify the dashboard with:
+Follow [Running Adrie](../docs/RUNNING.md#dashboard-with-hot-reload) to connect
+Vite to the local API. For sample projects without a live backend, use the
+[offline preview](../e2e/README.md#offline-redesign-preview).
 
-```powershell
-bun run generate:control-plane-types
+Run these commands inside `dashboard/`. The lockfile belongs to Bun.
+
+```sh
+bun install --frozen-lockfile
 bun test
-bun run build
 bun run lint
+bun run build
 ```
 
-The dashboard talks only to the Python control plane. The Discovery, Content Set, Profiles, and
-Legacy Console pages that used the Rust server were removed on 2026-10-18; they return in Python
-(see `docs/ROADMAP.md`). The ordinary v1 screen exposes Source, Style, Review, Progress, Decisions,
-Results, Cancel, and Retry rather than Scout executor flags or stdout-driven state. See
-[`docs/python-control-plane.md`](../docs/python-control-plane.md) for the four-process local stack,
-SSE reconnect rule, authorization, redaction, and adapter retirement gate.
+The build runs `tsc -b` and produces both `dist/` and `dist-frame/`. The second
+bundle hosts Studio style previews on a separate origin. To check approved
+style modules with the running stack, follow the [two-origin preview setup](../e2e/README.md#branch-preview-with-the-running-stage-1-backend).
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+## Where to edit
 
-Currently, two official plugins are available:
+| Path | Responsibility |
+| --- | --- |
+| [src/App.tsx](src/App.tsx) | Routes, session boundary, and active project |
+| [src/components/](src/components/) | Shell, shared controls, and the Bloom symbol |
+| [src/features/](src/features/) | Page and editor behavior |
+| [src/lib/i18n.ts](src/lib/i18n.ts) | English and Indonesian messages |
+| [src/index.css](src/index.css) | Theme tokens and motion preferences |
+| [src/api/](src/api/) | API clients and generated contract types |
+| [vite.auth.ts](vite.auth.ts) | Local proxy and build-time credential guard |
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+After changing the [OpenAPI contract](../python/openapi.json), run
+`bun run generate:control-plane-types` and review the generated diff.
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
-
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+See [dashboard design](../docs/DESIGN.md) and [brand assets](../design/adrie-logo/README.md)
+for icon usage, contrast, and motion.
